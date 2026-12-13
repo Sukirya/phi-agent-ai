@@ -1,6 +1,3 @@
-//! OpenAI Chat Completions (`/v1/chat/completions`) request, response, and
-//! stream handling.
-
 use std::collections::{BTreeMap, HashMap};
 
 use base64::Engine;
@@ -29,11 +26,8 @@ pub(super) fn build_body(
         "stream": stream,
     });
     if stream {
-        // Ask for the final usage chunk; compatible providers ignore it.
         body["stream_options"] = json!({ "include_usage": true });
     }
-    // Reasoning models reject `max_tokens`; newer Chat Completions
-    // models use `max_completion_tokens`.
     if reasoning {
         body["max_completion_tokens"] = json!(prepared.max_tokens);
     } else {
@@ -45,8 +39,6 @@ pub(super) fn build_body(
         }
     }
     if let Some(effort) = prepared.effort {
-        // Every current model accepts a reasoning effort; providers
-        // that do not know the field ignore it.
         body["reasoning_effort"] = json!(effort.as_str());
     }
     if !req.tools.is_empty() {
@@ -92,8 +84,6 @@ fn messages_to_chat(messages: &[ChatMessage], images: &HashMap<String, Vec<u8>>)
                         _ => {}
                     }
                 }
-                // Tool results belong immediately after the assistant tool
-                // calls; emit them before any new user text.
                 for (tool_use_id, content) in tool_results {
                     out.push(json!({
                         "role": "tool",
@@ -213,8 +203,6 @@ pub(super) fn parse(value: &Value) -> Result<ProtocolResponse, ModelError> {
 
     let usage = &value["usage"];
     let prompt_tokens = usage["prompt_tokens"].as_u64();
-    // OpenAI includes cached tokens in `prompt_tokens`; DeepSeek exposes them
-    // as `prompt_cache_hit_tokens`. Normalize to non-cached input tokens.
     let cache_read_tokens = usage["prompt_tokens_details"]["cached_tokens"]
         .as_u64()
         .or_else(|| usage["prompt_cache_hit_tokens"].as_u64())

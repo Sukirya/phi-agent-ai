@@ -4,17 +4,14 @@ use std::sync::{Arc, Mutex};
 
 use tokio_util::sync::CancellationToken;
 
-use phi_contracts::SLOT_RUNTIME_SKELETON;
+use phi_contracts::capabilities::RuntimeDeps;
 use phi_contracts::ports::{RunStatus, RuntimePort, StartRunRequest, ThinkingEffort};
-use phi_contracts::services::Services;
 use phi_domain::agent::{AgentRole, WorkMode};
 use phi_domain::events::DomainEvent;
 use phi_domain::view::RunState;
 use phi_i18n as i18n;
 use phi_kernel::event_bus::EventBus;
-use phi_kernel::lifecycle::{Plugin, PluginContext};
 use phi_kernel::ports::{BlobPort, IdPort, LogPort};
-use phi_kernel::registry::Contribution;
 
 mod compaction;
 mod context;
@@ -36,7 +33,7 @@ pub struct LoopPlugin {
     ids: Arc<dyn IdPort>,
     log: Arc<dyn LogPort>,
     blob: Arc<dyn BlobPort>,
-    services: Arc<Services>,
+    deps: RuntimeDeps,
     running: Arc<Mutex<HashMap<String, RunControl>>>,
 }
 
@@ -46,42 +43,23 @@ impl LoopPlugin {
         ids: Arc<dyn IdPort>,
         log: Arc<dyn LogPort>,
         blob: Arc<dyn BlobPort>,
-        services: Arc<Services>,
+        deps: RuntimeDeps,
     ) -> Self {
         Self {
             bus,
             ids,
             log,
             blob,
-            services,
+            deps,
             running: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 }
 
-impl Plugin for LoopPlugin {
-    fn id(&self) -> &'static str {
-        "plugin-loop"
-    }
-
-    fn activate(&self, _ctx: &PluginContext) -> Result<Vec<Contribution>, String> {
-        Ok(vec![Contribution {
-            plugin_id: self.id().to_string(),
-            slot: SLOT_RUNTIME_SKELETON.to_string(),
-            id: "react".to_string(),
-        }])
-    }
-}
-
 impl RuntimePort for LoopPlugin {
     fn start_run(&self, req: StartRunRequest) -> Result<String, String> {
-        let session = self.services.session().ok_or_else(|| {
-            i18n::t("Session store is not available (session.store slot is missing)")
-        })?;
-        let model = self
-            .services
-            .model()
-            .ok_or_else(|| i18n::t("Model gateway is not available"))?;
+        let session = self.deps.session.clone();
+        let model = self.deps.model.clone();
         if !req.workspace.is_dir() {
             return Err(i18n::t("Workspace does not exist or is not a directory"));
         }
@@ -279,7 +257,7 @@ impl RuntimePort for LoopPlugin {
             bus: self.bus.clone(),
             ids: self.ids.clone(),
             blob: self.blob.clone(),
-            services: self.services.clone(),
+            deps: self.deps.clone(),
             running: self.running.clone(),
             run_id: run_id.clone(),
             session_id: req.session_id,
@@ -345,15 +323,13 @@ struct RunContext {
     bus: Arc<EventBus>,
     ids: Arc<dyn IdPort>,
     blob: Arc<dyn BlobPort>,
-    services: Arc<Services>,
+    deps: RuntimeDeps,
     running: Arc<Mutex<HashMap<String, RunControl>>>,
     run_id: String,
     session_id: String,
     turn_id: String,
     workspace: PathBuf,
-    /// The model id after provider mapping; this is what the gateway receives.
     resolved_model: String,
-    /// Per-message extended reasoning effort.
     thinking: Option<ThinkingEffort>,
     role: AgentRole,
     agent_id: String,
@@ -363,13 +339,8 @@ struct RunContext {
     work_mode: WorkMode,
     report_to: Option<String>,
     lead_scale: u8,
-    /// Skill the user explicitly invoked for this run, injected once before
-    /// the first model call.
     invoked_skill: Option<String>,
     cancel: CancellationToken,
     status: Arc<Mutex<RunStatus>>,
-    /// Image bytes resolved from the asset store on first use. Shared with
-    /// each model request; invalidated when a tool attaches a new asset
-    /// mid-run (for example `Read` returning an image).
     image_bytes: Mutex<Option<Arc<HashMap<String, Vec<u8>>>>>,
 }

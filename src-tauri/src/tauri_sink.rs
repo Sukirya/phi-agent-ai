@@ -3,8 +3,6 @@ use tauri::{AppHandle, Emitter};
 use phi_contracts::stream::{ModelStreamEvent, StreamPort};
 use phi_kernel::event_bus::{EventRecord, EventSink};
 
-/// Shell-layer adapter: forwards every durable event to the webview. The UI
-/// treats it as a "state changed" signal and pulls a read-model snapshot.
 pub struct TauriEventSink {
     app: AppHandle,
 }
@@ -25,8 +23,6 @@ impl EventSink for TauriEventSink {
     }
 }
 
-/// Live model deltas are transient: they are emitted to the webview but are
-/// never appended to the journal (the final message is the durable record).
 pub struct TauriStreamSink {
     app: AppHandle,
 }

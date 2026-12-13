@@ -16,8 +16,7 @@ use phi_i18n as i18n;
 use super::RunContext;
 use super::compaction;
 use super::context::{
-    agents_note, fallback_context, history_char_budget, images_for, inject_memory, last_user_text,
-    role_prompt,
+    agents_note, history_char_budget, images_for, inject_memory, last_user_text, role_prompt,
 };
 use super::support::{
     env_bool, env_f64, env_u64, image_ready, resolve_tool_search, set_status, set_status_progress,
@@ -25,9 +24,6 @@ use super::support::{
 };
 use super::tool_pipeline::{execute_tool, invalid_tool_message, take_invalid_call};
 
-/// A model that keeps re-emitting unparsable tool arguments gets a few fresh
-/// steps to correct itself, then the run fails honestly instead of looping
-/// without progress.
 const MAX_INVALID_TOOL_RECOVERIES: u32 = 5;
 
 pub(super) enum RunOutcome {
@@ -162,11 +158,7 @@ fn cancel_descendants(ctx: &RunContext) {
 }
 
 fn deliver_report(ctx: &RunContext, outcome: &RunOutcome) -> (Option<String>, Option<String>) {
-    let Some(session) = ctx.services.session() else {
-        return (None, None);
-    };
-    // If the requester already reached a terminal state, do not append a
-    // report to a closed turn. The cancellation record still exists.
+    let session = ctx.deps.session.clone();
     if let Some(parent_run_id) = &ctx.parent_run_id {
         match session.find_run(parent_run_id) {
             Some((_, parent)) if parent.is_active() => {}
@@ -246,12 +238,8 @@ fn last_assistant_text(
 }
 
 pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
-    let Some(session) = ctx.services.session() else {
-        return RunOutcome::Failed(i18n::t("Session store is not available"));
-    };
-    let Some(model) = ctx.services.model() else {
-        return RunOutcome::Failed(i18n::t("Model gateway is not available"));
-    };
+    let session = ctx.deps.session.clone();
+    let model = ctx.deps.model.clone();
 
     set_status(ctx, RunState::Running);
     let _ = ctx.bus.publish(
@@ -262,13 +250,8 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
         },
     );
 
-    // Core tools are sent every request. Deferred tools (extensions and MCP
-    // servers may mark them) join this list only after ToolSearch matches
-    // them. The discovery tool itself is hidden while the catalog holds no
-    // deferred tools: the built-in catalog is eager, so a model that has
-    // nothing to discover never sees ToolSearch.
     let mut tools: Vec<ToolDefinition> = {
-        let definitions = ctx.services.tool_definitions();
+        let definitions = ctx.deps.tools.definitions();
         let has_deferred = definitions.iter().any(|tool| tool.deferred);
         definitions
             .into_iter()
@@ -278,10 +261,6 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
     };
     let mut activated: HashSet<String> = HashSet::new();
     let max_output_tokens = env_u64("PHI_MAX_OUTPUT_TOKENS", 8192) as u32;
-    // The model id was resolved (and pinned) when the run was scheduled. Size
-    // history from that model's window, not from whichever provider happens to
-    // be active now; otherwise a per-message or subagent model switch
-    // over-trims or overflows the real context.
     let requested_model = ctx.resolved_model.clone();
     let context_window = model
         .roster()
@@ -290,24 +269,12 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
         .and_then(|spec| spec.context_window)
         .or_else(|| model.status().context_window);
     let context_budget = history_char_budget(context_window, max_output_tokens);
-    // Capture the role prompt once: agent statuses change during the run, and
-    // a mutating system prefix would invalidate the provider's prompt cache.
     let role_system = role_prompt(&session, ctx);
-    // There is no run-level step cap; the loop ends when the model stops
-    // calling tools or the user cancels. Truncation is recovered a bounded
-    // number of times before the run fails honestly.
     let mut truncation_recoveries = 0_u32;
-    // Malformed tool arguments are recoverable per call, but a model that
-    // never produces parsable JSON must not get a fresh step forever.
     let mut invalid_tool_recoveries = 0_u32;
-    // A text-only truncation continues with an ephemeral prompt: the agent
-    // must not fabricate a user-authored message in the transcript.
     let mut continuation_prompt: Option<String> = None;
-    // Retrieve once, then retain the exact suffix across every assembled step.
     let mut memory_suffix: Option<String> = None;
     let mut step_index = 0_u64;
-    // A user-invoked skill enters the system prompt once for this run; later
-    // steps keep the system prefix stable for provider prompt caching.
     let mut invoked_skill = ctx.invoked_skill.clone();
 
     loop {
@@ -322,12 +289,12 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
 
         let history = session.messages_for_thread(&ctx.session_id, &ctx.thread_id);
         let memory_query = last_user_text(&history);
-        let mut assembled = match ctx.services.context() {
-            Some(assembler) => assembler.assemble(history, &ctx.workspace, context_budget),
-            None => fallback_context(history, &ctx.workspace),
-        };
+        let mut assembled = ctx
+            .deps
+            .context
+            .assemble(history, &ctx.workspace, context_budget);
         assembled.system = format!("{}\n\n{}", assembled.system, role_system);
-        if let Some(plugins) = ctx.services.plugins() {
+        if let Some(plugins) = ctx.deps.plugins.as_ref() {
             let plugin_context = plugins
                 .augment_context(
                     PluginContextInput {
@@ -366,20 +333,12 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
         if let Some(prompt) = continuation_prompt.take() {
             assembled.messages.push(ChatMessage::user_text(prompt));
         }
-        // The agent listing changes as subagents spawn and finish, so it is an
-        // ephemeral request-only note rather than a persisted transcript
-        // message (which would also invalidate the provider's prompt cache).
         if let Some(note) = agents_note(&session, ctx) {
             assembled.messages.push(ChatMessage::user_text(note));
         }
 
         let step_id = ctx.ids.new_id("step");
 
-        // Layered compaction rewrites only this request's copy of the
-        // history; the durable transcript is never modified. It runs when the
-        // request approaches the history budget, so a small conversation is
-        // untouched. The budget and this trigger use the same estimated-token
-        // units (`message_cost`), not raw JSON character counts.
         let request_units = crate::context::messages_cost(&assembled.messages);
         let threshold = env_f64("PHI_COMPACTION_THRESHOLD", 0.6);
         if request_units as f64 >= context_budget as f64 * threshold {
@@ -400,7 +359,7 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
                         run_id: ctx.run_id.clone(),
                         step_id: step_id.clone(),
                         trigger: format!("threshold:{threshold:.2}"),
-                        budget_chars: context_budget as u64, // name predates the unit change
+                        budget_chars: context_budget as u64,
                         before_chars: report.before_chars as u64,
                         after_chars: report.after_chars as u64,
                         duplicate_results: report.duplicate_results as u64,
@@ -428,7 +387,6 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
                 run_id: ctx.run_id.clone(),
                 step_id: step_id.clone(),
                 index: step_index,
-                phase: "Planning".to_string(),
             },
         ) {
             return RunOutcome::Failed(i18n::t_args(
@@ -564,10 +522,6 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
                         }
                         continue;
                     }
-                    // Keep what the model had already produced. This branch
-                    // is only reached after retries are exhausted or when the
-                    // error is not retryable, so a successful retry never
-                    // duplicates text.
                     if let Some(partial) = error.partial_text {
                         if !partial.trim().is_empty() {
                             let _ = session.append_message_in_thread(
@@ -591,10 +545,6 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
             return RunOutcome::Failed(i18n::t("Model call returned no response"));
         };
 
-        // Normalize tool ids so tool_use/tool_result pairs always match. An
-        // empty id would otherwise make an invalid call fail to match its
-        // parsed entry and execute with `{}`. Align by block index so a valid
-        // id-less call cannot consume a malformed call's entry.
         let mut generated_by_index: HashMap<usize, String> = HashMap::new();
         for (index, block) in response.blocks.iter_mut().enumerate() {
             if let ContentBlock::ToolUse { id, .. } = block {
@@ -614,7 +564,6 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
             }
         }
 
-        // A thinking block cut off before its signature cannot be replayed.
         response.blocks.retain(|block| match block {
             ContentBlock::Thinking { signature, .. } => !signature.is_empty(),
             ContentBlock::RedactedThinking { data } => !data.is_empty(),
@@ -654,13 +603,8 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
         }
 
         if matches!(response.finish_reason.as_str(), "length" | "max_tokens") {
-            // Truncation is recoverable a bounded number of times. Never
-            // execute tool calls from a cut-off response: the arguments may
-            // be incomplete.
             const MAX_TRUNCATION_RECOVERIES: u32 = 3;
             if truncation_recoveries >= MAX_TRUNCATION_RECOVERIES {
-                // The assistant message is already stored. Keep the protocol
-                // history valid before failing by pairing any tool_use block.
                 if !tool_calls.is_empty() {
                     let blocks: Vec<ContentBlock> = tool_calls
                         .iter()
@@ -692,16 +636,11 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
             }
             truncation_recoveries += 1;
             if tool_calls.is_empty() {
-                // The assistant text is already stored. The continuation
-                // instruction is injected only into this run's next request;
-                // it is not a message the human wrote.
                 continuation_prompt = Some(
                     "The previous response was cut off by the output token limit. Continue exactly where you stopped, without repeating what you already wrote."
                         .to_string(),
                 );
             } else {
-                // Emit paired results for every tool_use block so the stored
-                // history remains valid for the provider.
                 let blocks: Vec<ContentBlock> = tool_calls
                     .iter()
                     .map(|(call_id, _, _)| {
@@ -743,7 +682,6 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
                     &[("error", error)],
                 ));
             }
-            // Recover: let the model continue from the truncated state.
             continue;
         }
 
@@ -764,9 +702,6 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
             if ctx.role == AgentRole::Lead {
                 let active = active_subagents(&session, ctx);
                 if !active.is_empty() {
-                    // The model stopped without collecting its reports. Stay
-                    // in the run and wait instead of ending: reports land in
-                    // this thread, and the next step continues from them.
                     if !wait_until_subagents_finish(&session, ctx).await {
                         return aborted(
                             ctx,
@@ -781,16 +716,11 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
         }
 
         let mut result_blocks = Vec::new();
-        // Anthropic requires every tool_result block to precede any other
-        // content in the user message, so images are collected separately and
-        // appended after the last tool result.
         let mut image_blocks = Vec::new();
         let mut unknown_side_effect = false;
         let mut cancelled = false;
         let mut invalid_calls: Vec<InvalidToolCall> = response.invalid_tool_calls.clone();
         for (call_id, tool_id, input) in tool_calls {
-            // Once cancellation is observed, never start another tool. Still
-            // emit a paired result so the history stays valid for the provider.
             if cancelled || ctx.cancel.is_cancelled() {
                 cancelled = true;
                 result_blocks.push(ContentBlock::tool_result(
@@ -800,9 +730,6 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
                 ));
                 continue;
             }
-            // The model produced arguments that were not valid JSON. Do not
-            // execute the tool; answer with a paired error so the protocol
-            // history stays valid and the model can re-issue the call.
             if let Some(invalid) = take_invalid_call(
                 &mut invalid_calls,
                 &call_id,
@@ -823,7 +750,6 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
                 result_blocks.push(ContentBlock::tool_result(call_id, error, true));
                 continue;
             }
-            // ToolSearch makes deferred tools callable from the next step on.
             if tool_id == "ToolSearch" {
                 for definition in resolve_tool_search(ctx, &input) {
                     if activated.insert(definition.id.clone()) {
@@ -851,9 +777,6 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
             result_blocks.push(outcome.block);
             image_blocks.extend(outcome.images);
             if has_new_images {
-                // The resolved-image cache was frozen when the run started.
-                // A tool may attach a new asset now, so force the next
-                // request to resolve every image block again.
                 *ctx.image_bytes.lock().unwrap() = None;
             }
         }
@@ -928,9 +851,6 @@ fn active_subagents(
         .collect()
 }
 
-/// The lead stopped while subagents were still active. Wait for them in the
-/// current run; their reports land in this thread and the next step continues.
-/// Returns false when the run was cancelled while waiting.
 async fn wait_until_subagents_finish(
     session: &Arc<dyn phi_contracts::ports::SessionPort>,
     ctx: &RunContext,

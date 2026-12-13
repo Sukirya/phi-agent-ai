@@ -1,11 +1,3 @@
-//! Deterministic tokenizer for the BM25 index.
-//!
-//! Latin words are case-folded and split on punctuation; CJK runs are indexed
-//! as character bigrams (plus a unigram for a single-character run). This keeps
-//! keyword and proper-noun recall usable for both English and Chinese without a
-//! tokenizer dependency.
-
-/// Common English function words. They carry no retrieval signal.
 const ENGLISH_STOPWORDS: &[&str] = &[
     "a", "an", "and", "are", "as", "at", "be", "been", "but", "by", "can", "do", "does", "for",
     "from", "had", "has", "have", "he", "her", "his", "how", "i", "if", "in", "into", "is", "it",
@@ -15,8 +7,6 @@ const ENGLISH_STOPWORDS: &[&str] = &[
     "your",
 ];
 
-/// CJK function characters. A bigram made of two of these is dropped; a bigram
-/// containing one is kept ("是否", "用户" stay meaningful).
 const CJK_STOPCHARS: &[char] = &[
     '的', '了', '是', '在', '我', '你', '他', '她', '它', '们', '这', '那', '有', '和', '与', '及',
     '或', '请', '吗', '呢', '吧', '啊', '呀', '着', '过', '也', '都', '就', '而', '被', '把', '给',
@@ -25,12 +15,12 @@ const CJK_STOPCHARS: &[char] = &[
 
 fn is_cjk(ch: char) -> bool {
     matches!(ch as u32,
-        0x3040..=0x30FF     // kana
-        | 0x3400..=0x4DBF   // CJK extension A
-        | 0x4E00..=0x9FFF   // CJK unified ideographs
-        | 0xAC00..=0xD7AF   // hangul syllables
-        | 0xF900..=0xFAFF   // compatibility ideographs
-        | 0x20000..=0x2FA1F // CJK extensions B+
+        0x3040..=0x30FF
+        | 0x3400..=0x4DBF
+        | 0x4E00..=0x9FFF
+        | 0xAC00..=0xD7AF
+        | 0xF900..=0xFAFF
+        | 0x20000..=0x2FA1F
     )
 }
 
@@ -68,8 +58,6 @@ fn flush_cjk(run: &mut Vec<char>, out: &mut Vec<String>) {
     run.clear();
 }
 
-/// Tokenize text into index terms. The same function is used for facts and
-/// queries, so a term always matches itself.
 pub fn tokenize(text: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut latin = String::new();

@@ -1,8 +1,3 @@
-//! Transient model stream events.
-//!
-//! Deltas are for live rendering only; they are deliberately **not** written
-//! to the event journal. The durable record is the final assistant message.
-
 use std::sync::{Arc, RwLock};
 
 use serde::{Deserialize, Serialize};
@@ -23,7 +18,6 @@ pub enum StreamKind {
 pub struct ModelStreamEvent {
     pub run_id: String,
     pub call_id: String,
-    /// Monotonic index within the response (content block / output index).
     pub index: u32,
     pub kind: StreamKind,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -38,9 +32,6 @@ pub trait StreamPort: Send + Sync {
     fn on_model_event(&self, event: &ModelStreamEvent);
 }
 
-/// Registration point for the active shell. A headless node writes JSONL;
-/// a desktop shell forwards to the webview. With no sink registered the
-/// gateway stays non-streaming.
 #[derive(Default)]
 pub struct StreamHub {
     sink: RwLock<Option<Arc<dyn StreamPort>>>,

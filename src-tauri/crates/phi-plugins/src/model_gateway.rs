@@ -1,10 +1,3 @@
-//! Model gateway: provider selection, protocol dispatch, streaming, metering.
-//!
-//! Every model call in the node goes through this plugin. It resolves the
-//! active provider profile, builds the wire request, streams deltas to the
-//! registered shell sink (ephemeral, not journaled), and returns the final
-//! response for the durable assistant message.
-
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -17,14 +10,11 @@ use crate::model_protocol::{
     models_url, parse_http_error, parse_response,
 };
 use crate::provider_store::{ProviderStore, ResolvedProvider};
-use phi_contracts::SLOT_MODEL_INVOKE;
 use phi_contracts::ports::{ModelError, ModelPort, ModelRequest, ModelResponse, ModelStatus};
 use phi_contracts::provider::{AuthMode, ModelSpec, ProviderProfile};
 use phi_contracts::stream::{ModelStreamEvent, StreamHub, StreamKind};
 use phi_domain::message::ContentBlock;
 use phi_i18n as i18n;
-use phi_kernel::lifecycle::{Plugin, PluginContext};
-use phi_kernel::registry::Contribution;
 
 pub struct ModelGateway {
     client: reqwest::Client,
@@ -36,8 +26,6 @@ impl ModelGateway {
     pub fn new(providers: Arc<ProviderStore>, streams: Arc<StreamHub>) -> Self {
         let client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(30))
-            // Streaming responses can legitimately take a long time; the run
-            // is stopped by cancellation, not by a short request timeout.
             .timeout(Duration::from_secs(900))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
@@ -56,7 +44,6 @@ impl ModelGateway {
     ) -> Result<ModelResponse, ModelError> {
         let profile = resolved.profile;
         let stream = req.stream && self.streams.is_enabled();
-        // Per-model metadata overrides the provider defaults for this call.
         let model_id = profile.resolved_model(&req.model);
         if profile
             .model_spec(&model_id)
@@ -134,8 +121,6 @@ impl ModelGateway {
         let mut buffer = SseBuffer::default();
         let mut decoder = decoder(profile.protocol);
         let mut done_emitted = false;
-        // Visible text already sent to the shell. If the stream fails, the
-        // caller keeps this instead of losing the model's partial answer.
         let mut emitted_text = String::new();
 
         loop {
@@ -172,7 +157,6 @@ impl ModelGateway {
             }
         }
 
-        // Some servers end the stream without a trailing blank line.
         buffer.push(b"\n\n");
         while let Some((event, data)) = buffer.next_event() {
             let deltas = decoder
@@ -215,9 +199,6 @@ impl ModelGateway {
         let output_tokens = if parsed.output_tokens_known {
             parsed.output_tokens
         } else {
-            // Estimate from the response itself instead of billing the whole
-            // output cap; providers that omit usage should not look like they
-            // generated 8k tokens.
             let chars: usize = parsed
                 .blocks
                 .iter()
@@ -301,15 +282,10 @@ impl ModelGateway {
         self.streams.publish(&event);
     }
 
-    /// Fetch the provider's live model list without persisting it. The
-    /// settings wizard uses this so a user can preview and choose models
-    /// before saving the provider.
     pub async fn preview_models(&self, id: Option<&str>) -> Result<Vec<String>, String> {
         self.preview_models_in(&self.providers, id).await
     }
 
-    /// Gateway-scoped variant: image and decision gateways keep their own
-    /// provider files, so listing must read the store the caller owns.
     pub async fn preview_models_in(
         &self,
         providers: &ProviderStore,
@@ -319,8 +295,6 @@ impl ModelGateway {
         self.fetch_model_ids(&resolved).await
     }
 
-    /// Fetch and persist the provider's live model list. Headless/CLI
-    /// compatibility keeps this behavior.
     pub async fn list_models(&self, id: Option<&str>) -> Result<(String, Vec<String>), String> {
         self.list_models_in(&self.providers, id).await
     }
@@ -414,8 +388,6 @@ impl ModelGateway {
         id: Option<&str>,
     ) -> phi_contracts::provider::ProviderTestView {
         let started = Instant::now();
-        // Testing connectivity must not mutate the provider's model list;
-        // only an explicit fetch does that.
         match self.preview_models_in(providers, id).await {
             Ok(models) => phi_contracts::provider::ProviderTestView {
                 ok: true,
@@ -442,20 +414,6 @@ fn resolve_for_listing_in(
         None => providers.resolve_active_for_listing()?.ok_or_else(|| {
             i18n::t("No provider is configured; add a provider or set the environment variables")
         }),
-    }
-}
-
-impl Plugin for ModelGateway {
-    fn id(&self) -> &'static str {
-        "plugin-model-gw"
-    }
-
-    fn activate(&self, _ctx: &PluginContext) -> Result<Vec<Contribution>, String> {
-        Ok(vec![Contribution {
-            plugin_id: self.id().to_string(),
-            slot: SLOT_MODEL_INVOKE.to_string(),
-            id: "multi-protocol".to_string(),
-        }])
     }
 }
 
@@ -587,8 +545,6 @@ impl ModelPort for ModelGateway {
                 )));
             }
             Err(error) => {
-                // A configured-but-broken provider must be visible; never
-                // silently substitute another path.
                 return Err(model_error(format!("provider: {error}")));
             }
         };

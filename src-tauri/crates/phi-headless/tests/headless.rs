@@ -1,10 +1,3 @@
-//! Headless smoke tests.
-//!
-//! These run the real `phi-headless` binary, which is also how the desktop
-//! shell is exercised in CI. Each test points the node at a scripted local
-//! Anthropic-compatible HTTP server, so the real protocol path is exercised
-//! without network access or a product-side mock.
-
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -55,8 +48,6 @@ impl TestEnv {
             .expect("phi-headless should start")
     }
 
-    /// Start a run that keeps its stdin open, so an approval in `prompt` mode
-    /// blocks until the test decides what to do with it.
     fn spawn_run(&self, prompt: &str, extra: &[&str]) -> Child {
         let mut command = self.base_command();
         command
@@ -130,8 +121,6 @@ impl TestEnv {
             .unwrap_or_default()
     }
 
-    /// Point the node at a deterministic local model endpoint. The provider
-    /// file is written directly so every run uses the real wire protocol.
     fn with_scripted_provider(&self) -> ScriptedProvider {
         let provider = ScriptedProvider::start();
         let file = json!({
@@ -158,10 +147,6 @@ impl TestEnv {
         provider
     }
 
-    /// Point image generation at a scripted OpenAI Images endpoint through the
-    /// image gateway. The image provider lives in `image-providers.json`;
-    /// `with_chat` additionally installs the scripted chat provider in the
-    /// main gateway so one node can serve both.
     fn with_scripted_image_provider(
         &self,
         with_chat: bool,
@@ -216,7 +201,6 @@ impl TestEnv {
         (chat, image)
     }
 
-    /// Install a scripted decision provider in the isolated decision gateway.
     fn with_decision_provider(&self, provider: &ScriptedDecisionProvider) {
         let file = json!({
             "version": 1,
@@ -239,9 +223,6 @@ impl TestEnv {
         .unwrap();
     }
 
-    /// Poll the journal through read-only shells until the latest run reaches
-    /// `wanted`. Read-only commands never take the writer lock, so this is
-    /// safe while the run process is still alive.
     fn wait_for_run_state(&self, wanted: &str) -> Value {
         let deadline = Instant::now() + Duration::from_secs(60);
         let mut last_state = String::from("<none>");
@@ -289,7 +270,6 @@ fn try_last_json(stdout: &[u8]) -> Option<Value> {
     serde_json::from_str(line).ok()
 }
 
-/// Every tool result recorded in the session, joined for substring checks.
 fn tool_result_text(session: &Value) -> String {
     let mut out = String::new();
     for message in session["session"]["messages"]
@@ -309,8 +289,6 @@ fn tool_result_text(session: &Value) -> String {
     out
 }
 
-/// A local Anthropic Messages endpoint with a scripted policy: the request
-/// history decides which tool to call, and a tool result always ends the run.
 struct ScriptedProvider {
     port: u16,
     requests: Arc<Mutex<Vec<Value>>>,
@@ -373,8 +351,6 @@ fn handle_model_request(
 static TOOL_CALL_SEQ: AtomicU64 = AtomicU64::new(1);
 
 fn request_system(request: &Value) -> String {
-    // Anthropic Messages sends the system prompt as content blocks; older
-    // shapes use a plain string.
     match request["system"].as_str() {
         Some(text) => text.to_string(),
         None => request["system"]
@@ -390,8 +366,6 @@ fn request_system(request: &Value) -> String {
     }
 }
 
-/// Per-step context notes injected by the run loop (the agent listing) are not
-/// user turns; scenario dispatch must look past them.
 fn is_context_note(text: &str) -> bool {
     let trimmed = text.trim_start();
     trimmed.starts_with("## Current agents")
@@ -422,8 +396,6 @@ fn scripted_response(request: &Value) -> Value {
         }
     }
 
-    // Dreaming auxiliary call: consolidate the first two facts and distill a
-    // recurring pattern, with the first transcript as evidence.
     if system.contains("consolidate an agent's long-term memory") {
         let value = dream_response(&last_user_text);
         return message_response(vec![json!({ "type": "text", "text": value })], "end_turn");
@@ -432,8 +404,6 @@ fn scripted_response(request: &Value) -> Value {
     let lower = last_user_text.to_lowercase();
     let next_id = || format!("toolu_{}", TOOL_CALL_SEQ.fetch_add(1, Ordering::Relaxed));
 
-    // The subagent thread receives a brief; answer it with a plain report so
-    // the delegation path can be tested without a workspace side effect.
     if lower.contains("you are a subagent") || lower.contains("brief from the lead agent") {
         return message_response(
             vec![json!({
@@ -444,8 +414,6 @@ fn scripted_response(request: &Value) -> Value {
         );
     }
 
-    // Session-title auxiliary call: the prompt starts with the first
-    // user/assistant exchange.
     if lower.starts_with("user:") && lower.contains("assistant:") {
         return message_response(
             vec![json!({ "type": "text", "text": "Workspace inspection" })],
@@ -453,7 +421,6 @@ fn scripted_response(request: &Value) -> Value {
         );
     }
 
-    // Memory-maintenance auxiliary call: merge the first two facts.
     if lower.contains("active facts:") {
         let value = maintenance_merge_response(&last_user_text);
         return message_response(vec![json!({ "type": "text", "text": value })], "end_turn");
@@ -550,8 +517,6 @@ fn scripted_response(request: &Value) -> Value {
         );
     }
 
-    // Read an image from the workspace: the tool result must carry the image
-    // as an attachment in the next request.
     if lower.contains("read the screenshot") && last_tool_result.is_none() {
         return message_response(
             vec![json!({
@@ -564,8 +529,6 @@ fn scripted_response(request: &Value) -> Value {
         );
     }
 
-    // Exercise the Claude Code style file tools end to end: Glob finds the
-    // note, Grep reads it and Edit rewrites the marker.
     if lower.contains("search and edit the notes") {
         return match tool_use_count {
             0 => message_response(
@@ -642,8 +605,6 @@ fn scripted_response(request: &Value) -> Value {
 
     if lower.contains("delegate") || lower.contains("active subagents") {
         if last_tool_result.is_some() {
-            // End the step; the run stays alive and waits for the subagent,
-            // whose report arrives in this thread.
             return message_response(
                 vec![json!({ "type": "text", "text": "Waiting for the subagent report." })],
                 "end_turn",
@@ -667,8 +628,6 @@ fn scripted_response(request: &Value) -> Value {
     }
 
     if lower.contains("truncate forever") {
-        // Every request is cut off with a tool call, so the bounded recovery
-        // limit is exercised rather than a one-off truncation.
         return message_response(
             vec![
                 json!({ "type": "text", "text": "Still working." }),
@@ -684,8 +643,6 @@ fn scripted_response(request: &Value) -> Value {
     }
 
     if lower.contains("cut off by the output token limit") {
-        // The text-only continuation is injected into the next request but is
-        // not stored as a user message.
         return message_response(
             vec![json!({ "type": "text", "text": "Completed the rest." })],
             "end_turn",
@@ -772,8 +729,6 @@ fn scripted_response(request: &Value) -> Value {
     }
 
     if lower.contains("dashboard") {
-        // Inline interface blocks are ordinary assistant text: the node must
-        // journal the HTML fence exactly as the model produced it.
         return message_response(
             vec![json!({
                 "type": "text",
@@ -784,9 +739,6 @@ fn scripted_response(request: &Value) -> Value {
     }
 
     if lower.contains("unsafe shell") {
-        // Not on the safe whitelist, so this call must go through approval (or
-        // decision triage when configured). `whoami` exists in Git Bash and
-        // cmd.exe alike, so the test holds on machines without Git.
         return message_response(
             vec![json!({
                 "type": "tool_use",
@@ -799,8 +751,6 @@ fn scripted_response(request: &Value) -> Value {
     }
 
     if lower.contains("destructive shell") {
-        // The dangerous-pattern rule denies this before any approval gate, so
-        // even full access must not execute it.
         return message_response(
             vec![json!({
                 "type": "tool_use",
@@ -844,7 +794,6 @@ fn scripted_response(request: &Value) -> Value {
     )
 }
 
-/// Find the background shell id reported by an earlier Bash tool result.
 fn find_shell_id(request: &Value) -> Option<String> {
     for message in request["messages"].as_array()? {
         for block in message["content"].as_array()? {
@@ -950,10 +899,6 @@ fn message_response(content: Vec<Value>, stop_reason: &str) -> Value {
     })
 }
 
-/// A local OpenAI Chat Completions endpoint that first returns assistant text
-/// plus a tool call with malformed JSON arguments, then a final answer once it
-/// sees the paired tool result. Used to prove the malformed-arguments
-/// regression end to end.
 struct MalformedArgsProvider {
     port: u16,
     requests: Arc<Mutex<Vec<Value>>>,
@@ -1064,7 +1009,6 @@ fn inline_html_replies_are_journaled_and_prompted() {
     let result = env.run("show me a dashboard", &[]);
     assert_eq!(result["run"]["state"], "Succeeded");
 
-    // Every model call carries the inline interface guidance.
     let requests = provider.requests();
     let system = requests[0]["system"][0]["text"]
         .as_str()
@@ -1074,7 +1018,6 @@ fn inline_html_replies_are_journaled_and_prompted() {
         "system prompt is missing the inline UI guidance"
     );
 
-    // The reply, including its HTML fence, is stored as ordinary text.
     let session = env.show(result["sessionId"].as_str().unwrap());
     let text: String = session["session"]["messages"]
         .as_array()
@@ -1094,8 +1037,6 @@ fn inline_html_replies_are_journaled_and_prompted() {
 fn workspace_writes_run_without_approval() {
     let env = TestEnv::new("write-auto");
     let _provider = env.with_scripted_provider();
-    // Even --approval deny must not block a workspace write: the default
-    // policy allows it and the previous content is backed up.
     let result = env.run("write the demo file", &["--approval", "deny"]);
     assert_eq!(result["run"]["state"], "Succeeded");
     let path = env.workspace.join("PHI_DEMO.md");
@@ -1114,8 +1055,6 @@ fn full_access_auto_approves_ask_decisions() {
     )
     .unwrap();
 
-    // `--approval deny` would reject any human approval; full access must not
-    // create an approval at all, so the command still runs.
     let result = env.run("run an unsafe shell command", &["--approval", "deny"]);
     assert_eq!(result["run"]["state"], "Succeeded", "{result}");
     let session = env.show(result["sessionId"].as_str().unwrap());
@@ -1189,8 +1128,6 @@ fn read_attaches_workspace_images_to_the_tool_result() {
     let result = env.run("read the screenshot", &["--approval", "deny"]);
     assert_eq!(result["run"]["state"], "Succeeded", "{result}");
 
-    // The request that follows the tool call must carry the image as a base64
-    // content block, so the model can actually see it.
     let requests = provider.requests();
     let image = requests
         .iter()
@@ -1247,8 +1184,6 @@ fn builtin_memory_tools_are_loaded_up_front() {
         "ToolSearch must be hidden while no deferred tools exist: {first_tools:?}"
     );
 
-    // The model calls MemorySearch directly, so the transcript records that
-    // tool use next to its result.
     let session = env.show(result["sessionId"].as_str().unwrap());
     let transcript = serde_json::to_string(&session["session"]["messages"]).unwrap();
     assert!(
@@ -1326,7 +1261,6 @@ fn sessions_and_journal_survive_a_restart() {
     let result = env.run("inspect the workspace", &["--approval", "deny"]);
     let session_id = result["sessionId"].as_str().unwrap().to_string();
 
-    // A fresh process (fresh Node composition) must rebuild the same session.
     let session = env.show(&session_id);
     assert_eq!(session["session"]["id"].as_str(), Some(session_id.as_str()));
     assert!(
@@ -1701,12 +1635,9 @@ fn a_killed_run_is_marked_for_reconciliation_on_restart() {
     let run = env.wait_for_run_state("WaitingApproval");
     let run_id = run["id"].as_str().unwrap().to_string();
 
-    // Simulate a crash: no terminal event, no graceful shutdown.
     child.kill().unwrap();
     let _ = child.wait();
 
-    // Any writable composition performs crash recovery; bootstrap is the
-    // cheapest one that also reports the repaired session list.
     let bootstrap = env.command(&["bootstrap"]);
     assert!(
         bootstrap.status.success(),
@@ -1724,8 +1655,6 @@ fn a_killed_run_is_marked_for_reconciliation_on_restart() {
     assert_eq!(status["found"], json!(true));
     assert_eq!(status["status"]["state"], "AwaitingReconciliation");
 
-    // The session projection carries the human-readable note, and the run is
-    // never retried automatically.
     let list = last_json(&env.command(&["sessions", "list"]).stdout);
     let session_id = list["sessions"][0]["id"].as_str().unwrap();
     let session = env.show(session_id);
@@ -1777,8 +1706,6 @@ fn denying_unsafe_shell_does_not_run_the_command() {
 #[test]
 fn legacy_provider_files_still_load() {
     let env = TestEnv::new("legacy-providers");
-    // The shape written by earlier builds: string models and the old
-    // `open_ai_chat` protocol id.
     std::fs::write(
         env.data_dir.join("providers.json"),
         serde_json::to_vec_pretty(&json!({
@@ -1841,8 +1768,6 @@ fn provider_add_keeps_unknown_models_manual_and_picks_a_primary() {
     assert_eq!(view["model"], "claude-sonnet-4.5");
     let models = view["models"].as_array().unwrap();
     assert_eq!(models.len(), 2);
-    // The stale hardcoded catalogue is gone; unknown ids stay manual until
-    // the user (or a fetched catalogue) supplies metadata.
     assert_eq!(models[0]["name"], "claude-sonnet-4.5");
     assert_eq!(models[0]["source"], "manual");
     assert_eq!(models[1]["name"], "gpt-5-mini");
@@ -2183,7 +2108,6 @@ fn delegation_rejects_a_model_more_capable_than_the_lead() {
 const ONE_PIXEL_PNG_B64: &str =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
-/// The same 1x1 PNG as raw bytes, for tests that write a real image file.
 const ONE_PIXEL_PNG: &[u8] = &[
     137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 4, 0,
     0, 0, 181, 28, 12, 2, 0, 0, 0, 11, 73, 68, 65, 84, 120, 218, 99, 100, 248, 15, 0, 1, 5, 1, 1,
@@ -2524,8 +2448,6 @@ fn decision_compaction_replaces_long_tool_output() {
         "decision configure failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    // Read caps each line, so the fixture must have many lines to clear the
-    // compaction threshold and the head/tail compaction cutoff.
     let body: String = (0..200)
         .map(|index| format!("line {index}: {}\n", "x".repeat(60)))
         .collect();
@@ -2662,7 +2584,6 @@ fn dreaming_writes_a_copy_on_write_store_and_applies_safe_operations() {
     );
     env.memory_add("The user prefers pnpm", "project");
     env.memory_add("The user uses pnpm for JavaScript", "project");
-    // A real session gives the dream a transcript to validate against.
     let run = env.run("inspect the workspace", &[]);
     assert_eq!(run["run"]["state"], "Succeeded", "{run}");
     let project = env.workspace.to_string_lossy().to_string();
@@ -2693,7 +2614,6 @@ fn dreaming_writes_a_copy_on_write_store_and_applies_safe_operations() {
     let index = std::fs::read_to_string(store.join("MEMORY.md")).unwrap();
     assert!(index.contains("★"), "promoted entries are marked: {index}");
 
-    // The dry run never touches the input store.
     let untouched = env.memory_search("Merged preference");
     assert!(
         untouched["hits"]
@@ -2746,8 +2666,6 @@ fn dreaming_writes_a_copy_on_write_store_and_applies_safe_operations() {
         "{status}"
     );
 
-    // Forgetting memory is a full-chain delete: the dream generations are
-    // derived copies of fact text and must disappear with the facts.
     let forget = env.command(&["memory", "forget", "--all", "--reason", "test cleanup"]);
     assert!(
         forget.status.success(),

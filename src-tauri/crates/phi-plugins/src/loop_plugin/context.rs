@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,8 +11,6 @@ use phi_i18n as i18n;
 
 use super::RunContext;
 
-/// Resolve every image block in the request once per run. Session snapshots
-/// keep asset ids only; the provider needs bytes.
 pub(super) fn images_for(
     ctx: &RunContext,
     messages: &[ChatMessage],
@@ -22,7 +19,7 @@ pub(super) fn images_for(
     if let Some(images) = cached.as_ref() {
         return Ok(images.clone());
     }
-    let image_port = ctx.services.image();
+    let image_port = ctx.deps.image.clone();
     let mut images = HashMap::new();
     for message in messages {
         for block in &message.blocks {
@@ -60,11 +57,7 @@ pub(super) fn role_prompt(
                  If you stop while subagents are still active, the run waits for their reports and then continues; it does not end. Never claim a subagent finished unless you have its report.\n\
                  Use SendMessage only for directed questions; never broadcast.\n\nAvailable models:\n",
             );
-            let roster = ctx
-                .services
-                .model()
-                .map(|model| model.roster())
-                .unwrap_or_default();
+            let roster = ctx.deps.model.roster();
             for model in roster {
                 let tags = if model.tags.is_empty() {
                     String::new()
@@ -99,10 +92,6 @@ pub(super) fn role_prompt(
     }
 }
 
-/// List the agents in the session for a non-persisted per-step note. The
-/// listing is deliberately kept out of the system prompt: it changes as
-/// subagents spawn and finish, and mutating the system prefix would invalidate
-/// the provider's prompt cache across turns.
 pub(super) fn agents_note(
     session: &Arc<dyn phi_contracts::ports::SessionPort>,
     ctx: &RunContext,
@@ -110,8 +99,6 @@ pub(super) fn agents_note(
     let agents = session.agents(&ctx.session_id);
     match ctx.role {
         AgentRole::Lead => {
-            // The lead is always present; only subagents are actionable
-            // recipients, so a session without subagents has nothing to list.
             let subagents: Vec<_> = agents
                 .iter()
                 .filter(|agent| agent.role == AgentRole::Subagent)
@@ -178,9 +165,6 @@ pub(super) fn last_user_text(history: &[ChatMessage]) -> Option<String> {
     })
 }
 
-/// Recall facts relevant to the task and append them to the system prompt.
-/// Retrieval is best-effort and bounded: a slow or broken memory backend must
-/// never block or fail the run.
 pub(super) async fn inject_memory(
     ctx: &RunContext,
     query: Option<&str>,
@@ -189,15 +173,11 @@ pub(super) async fn inject_memory(
     let Some(query) = query else {
         return;
     };
-    let Some(memory) = ctx.services.memory() else {
+    let Some(memory) = ctx.deps.memory.clone() else {
         return;
     };
     let principal = Principal {
-        user_id: ctx
-            .services
-            .session()
-            .map(|session| session.node_id())
-            .unwrap_or_default(),
+        user_id: ctx.deps.session.node_id(),
         project_id: Some(ctx.workspace.to_string_lossy().to_string()),
         agent_id: Some(ctx.agent_id.clone()),
         run_id: Some(ctx.run_id.clone()),
@@ -237,26 +217,6 @@ pub(super) async fn inject_memory(
     assembled.system.push_str(&block);
 }
 
-pub(super) fn fallback_context(history: Vec<ChatMessage>, workspace: &Path) -> AssembledContext {
-    AssembledContext {
-        system: format!(
-            "You are phi-agent, a coding agent. Workspace: {}. Use tools to inspect and modify files; workspace writes, read-only commands and project verification commands run automatically, other shell commands require approval.",
-            workspace.display()
-        ),
-        messages: history,
-    }
-}
-
-/// Estimated-token budget for conversation history. The model's advertised
-/// context window is the physical limit; the output cap and a fixed allowance
-/// for the system prompt and tool schemas are reserved first.
-///
-/// The budget is expressed in the units returned by `message_cost`: ASCII text
-/// is roughly four characters per token while CJK text is roughly one
-/// character per token. A 3/4 safety factor absorbs tokenizer variance across
-/// providers, so `(window - max_output_tokens - 8_000) * 3 / 4`. An unknown
-/// window falls back to 25k estimated tokens. The name is kept for its call
-/// site even though the unit is no longer raw characters.
 pub(super) fn history_char_budget(context_window: Option<u64>, max_output_tokens: u32) -> usize {
     const FALLBACK: usize = 25_000;
     const MIN: usize = 2_000;

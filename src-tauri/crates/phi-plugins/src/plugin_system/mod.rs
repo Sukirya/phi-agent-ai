@@ -1,17 +1,3 @@
-//! Plugin manager: discovery, trust, lifecycle, tool catalog and hooks.
-//!
-//! Built-in and third-party packages follow the same manifest and sidecar ABI.
-//! The manager is the single owner of plugin state; the run loop sees it only
-//! through `PluginPort` and the tool catalog.
-//!
-//! Cost model:
-//! - discovery parses manifests and skill frontmatter only; no process starts;
-//! - plugin tools are deferred by default, so their schemas stay out of the
-//!   model context until `ToolSearch` matches them;
-//! - a sidecar starts on the first tool call or hook and stays warm;
-//! - disabling a plugin removes its contributions immediately; the sidecar is
-//!   stopped in the background.
-
 pub mod assets;
 mod connectors;
 mod sidecar;
@@ -81,11 +67,8 @@ const KNOWN_HOOKS: &[&str] = &[
     "app.stopping",
 ];
 
-// ─────────────────────────── package state ───────────────────────────
-
 #[derive(Clone, Debug)]
 pub enum PluginSource {
-    /// Index into `assets::BUILTIN_PLUGINS`.
     Builtin(usize),
     User(PathBuf),
 }
@@ -181,8 +164,6 @@ struct PluginPreferences {
     #[serde(default)]
     config: BTreeMap<String, BTreeMap<String, Value>>,
 }
-
-// ─────────────────────────── manager ───────────────────────────
 
 pub struct PluginManager {
     bus: Arc<EventBus>,
@@ -332,9 +313,6 @@ impl PluginManager {
             }
         }
 
-        // Duplicate skill names are ambiguous for the model and the user. The
-        // first plugin id wins deterministically; the other entry records an
-        // error instead of silently shadowing.
         let mut seen: HashSet<String> = HashSet::new();
         let ids: Vec<String> = entries.keys().cloned().collect();
         for id in ids {
@@ -452,8 +430,6 @@ impl PluginManager {
     fn publish(&self, event: DomainEvent) {
         let _ = self.bus.publish("node", "plugin-manager", &event);
     }
-
-    // ─────────────────────────── views ───────────────────────────
 
     pub fn summaries(&self) -> Vec<PluginSummaryView> {
         let mut out: Vec<PluginSummaryView> = self
@@ -609,9 +585,6 @@ impl PluginManager {
         })
     }
 
-    /// UI contributions exposed to the shell. Declarative renderers from an
-    /// untrusted third-party plugin are withheld: they render in the host DOM
-    /// and would otherwise share its styles and layout.
     pub fn ui_contributions(&self) -> Vec<PluginUiContribution> {
         self.entries
             .read()
@@ -640,8 +613,6 @@ impl PluginManager {
             })
             .collect()
     }
-
-    // ─────────────────────────── lifecycle ───────────────────────────
 
     pub fn set_enabled(&self, id: &str, enabled: bool) -> Result<PluginSummaryView, String> {
         if !self.writable {
@@ -701,8 +672,6 @@ impl PluginManager {
         }
         self.persist()?;
         if !trusted {
-            // Hook and prompt execution stops immediately; tools keep working
-            // with the approval gate until the plugin runtime idles out.
             self.stop_in_background(id);
         }
         self.publish(DomainEvent::PluginStateChanged {
@@ -792,8 +761,6 @@ impl PluginManager {
             assets::remove_dir(&destination)?;
         }
         assets::copy_dir(&source_dir, &destination)?;
-        // Re-validate from the installed location; a copy must not smuggle a
-        // file the source path check accepted through a race.
         let installed_text = std::fs::read_to_string(destination.join("plugin.json"))
             .map_err(|error| format!("Installed plugin is unreadable: {error}"))?;
         let installed: PluginManifest = serde_json::from_str(&installed_text)
@@ -898,7 +865,6 @@ impl PluginManager {
         });
     }
 
-    /// Stop every running sidecar. Used by tests and orderly shell shutdown.
     pub async fn shutdown_all(&self) {
         let ids: Vec<String> = self.sidecars.lock().await.keys().cloned().collect();
         for id in ids {
@@ -911,8 +877,6 @@ impl PluginManager {
             sidecar.shutdown().await;
         }
     }
-
-    // ─────────────────────────── sidecar ───────────────────────────
 
     async fn sidecar_for(&self, entry: &Arc<PluginEntry>) -> Result<Arc<Sidecar>, String> {
         let id = entry.id().to_string();
@@ -1043,8 +1007,6 @@ impl PluginManager {
         });
     }
 
-    // ─────────────────────────── tools ───────────────────────────
-
     fn tool_entries(&self) -> Vec<Arc<PluginEntry>> {
         self.entries
             .read()
@@ -1088,8 +1050,6 @@ impl PluginManager {
         if !trusted {
             capabilities.push(ToolCapability::PluginExecution);
         } else if capabilities.is_empty() {
-            // A trusted tool with no declared capability still needs a policy
-            // rule; unknown tool ids must stay denied.
             capabilities.push(ToolCapability::PluginTool);
         }
         let connector_note = tool
@@ -1249,8 +1209,6 @@ impl PluginManager {
         })
     }
 
-    // ─────────────────────────── skills context ───────────────────────────
-
     fn skill_index(&self, include_user_only: bool) -> String {
         let mut lines = Vec::new();
         let mut total = 0usize;
@@ -1310,8 +1268,6 @@ impl PluginManager {
             content.name, content.body
         )))
     }
-
-    // ─────────────────────────── connectors ───────────────────────────
 
     fn connector_manifests(&self) -> Vec<(String, String, ConnectorManifest)> {
         let mut out = Vec::new();
@@ -1447,8 +1403,6 @@ impl PluginManager {
             .await
     }
 
-    // ─────────────────────────── hooks ───────────────────────────
-
     fn hook_subscribers(&self, event: &str) -> Vec<Arc<PluginEntry>> {
         self.entries
             .read()
@@ -1511,8 +1465,6 @@ impl PluginManager {
         out
     }
 }
-
-// ─────────────────────────── trait impls ───────────────────────────
 
 #[async_trait]
 impl PluginPort for PluginManager {
@@ -1941,8 +1893,6 @@ impl EventSink for PluginManager {
     }
 }
 
-// ─────────────────────────── helpers ───────────────────────────
-
 fn has_ui(ui: &phi_contracts::plugin::PluginUiManifest) -> bool {
     !ui.message_renderers.is_empty()
         || !ui.message_actions.is_empty()
@@ -1983,8 +1933,6 @@ impl From<PlatformUiView> for PluginUiView {
     }
 }
 
-/// UI contributions grouped by plugin, exposed to shells through the
-/// bootstrap snapshot so history renders before any extra request.
 #[derive(Clone, Debug, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginUiContribution {
@@ -2314,8 +2262,6 @@ fn validate_manifest(manifest: &PluginManifest, package_dir: Option<&Path>) -> R
             return Err("Plugins with executable runtimes are not supported on mobile".to_string());
         }
         if package_dir.is_none() && !runtime.command.starts_with("./") {
-            // Built-in plugins never spawn; reject early rather than fail at
-            // call time.
             return Err("Built-in plugins cannot declare an executable runtime".to_string());
         }
     }
@@ -2392,6 +2338,5 @@ fn now_rfc3339() -> String {
     chrono::Utc::now().to_rfc3339()
 }
 
-// Re-exported for shells that compose the node.
 pub use connectors::ConnectStatus;
 pub use skills::SkillMeta;

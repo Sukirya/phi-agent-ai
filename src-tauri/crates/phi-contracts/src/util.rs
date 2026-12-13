@@ -3,7 +3,6 @@ use std::path::Path;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-/// Stable, key-sorted JSON encoding used by the action digest.
 fn canonical_json(value: &Value, out: &mut String) {
     match value {
         Value::Object(map) => {
@@ -34,20 +33,11 @@ fn canonical_json(value: &Value, out: &mut String) {
     }
 }
 
-/// Identity of the concrete resource an action will touch.
-///
-/// Path strings alone are insufficient for approval binding (ADR-0010): the
-/// same string can resolve to a different target after a junction/symlink is
-/// swapped, and file contents can change between approval and execution.
 #[derive(Clone, Debug)]
 pub struct ResourceIdentity {
-    /// Path exactly as requested by the model.
     pub requested: String,
-    /// Canonical path after sandbox resolution.
     pub resolved: String,
-    /// `file`, `dir`, `missing`, `denied` or `unknown`.
     pub kind: &'static str,
-    /// Hash of the current content (files only).
     pub content_hash: Option<String>,
 }
 
@@ -74,9 +64,6 @@ pub fn resource_fingerprint(path: &Path) -> (&'static str, Option<String>) {
     }
 }
 
-/// Identity of a resource for an action digest. Content hashing is opt-in:
-/// only actions whose approval depends on the file contents pay for reading
-/// the file; read-only tools bind the resolved path and kind only.
 pub fn resource_identity(path: &Path, hash_contents: bool) -> (&'static str, Option<String>) {
     if hash_contents {
         resource_fingerprint(path)
@@ -85,9 +72,6 @@ pub fn resource_identity(path: &Path, hash_contents: bool) -> (&'static str, Opt
     }
 }
 
-/// Approval binds the concrete action: tool identity, workspace identity,
-/// normalized arguments and the resolved resource identities. Changing any of
-/// them (including file content or a junction target) invalidates the approval.
 pub fn action_digest(
     tool_id: &str,
     args: &Value,
@@ -117,12 +101,6 @@ pub fn action_digest(
     hex::encode(hash)
 }
 
-/// Map an absolute path that points inside the workspace to a
-/// workspace-relative path.
-///
-/// Models trained on shell-first coding agents often send absolute paths,
-/// while the sandbox only accepts workspace-relative input. Paths outside the
-/// workspace are returned unchanged so the sandbox can still reject them.
 pub fn workspace_relative(workspace: &Path, requested: &str) -> String {
     let requested = requested.trim();
     let path = Path::new(requested);
@@ -154,9 +132,6 @@ pub fn truncate_chars(text: &str, max_chars: usize) -> String {
 }
 
 pub fn args_preview(tool_id: &str, args: &Value) -> Value {
-    // A shell command is approved as a whole: truncating its tail would let a
-    // human approve text they cannot read. Other tools may carry large file
-    // content, so only their preview is shortened.
     if tool_id == "Bash" {
         return args.clone();
     }

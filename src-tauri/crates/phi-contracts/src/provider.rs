@@ -1,10 +1,3 @@
-//! Provider configuration shared by every shell.
-//!
-//! A provider profile describes *where* to send a model call and *how* to
-//! speak to it. The wire protocol is explicit because a gateway may expose
-//! Anthropic Messages, OpenAI Chat Completions and OpenAI Responses on the
-//! same host; the client must never guess.
-
 use std::collections::HashMap;
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -12,10 +5,6 @@ use ts_rs::TS;
 
 use phi_i18n as i18n;
 
-/// Independent model gateways. Each gateway owns a separate provider file and
-/// an independent active provider: a provider configured for chat is invisible
-/// to image generation and vice versa. The main gateway also serves auxiliary
-/// roles; the decision gateway serves the typed decision model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gateway {
     Main,
@@ -45,13 +34,10 @@ impl Gateway {
     }
 }
 
-/// Wire protocol used by a provider endpoint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Protocol {
     AnthropicMessages,
-    // Canonical ids match `Protocol::as_str`; earlier builds serialized the
-    // enum with an extra underscore, so keep that as a deserialization alias.
     #[serde(rename = "openai_chat", alias = "open_ai_chat")]
     OpenAiChat,
     #[serde(rename = "openai_responses", alias = "open_ai_responses")]
@@ -73,7 +59,6 @@ impl Protocol {
         }
     }
 
-    /// Accepts the canonical names plus the aliases users are likely to type.
     pub fn parse(value: &str) -> Result<Self, String> {
         let normalized = value.trim().to_ascii_lowercase().replace('-', "_");
         match normalized.as_str() {
@@ -91,7 +76,6 @@ impl Protocol {
         }
     }
 
-    /// Endpoint suffix appended to the provider's base URL.
     pub fn endpoint_suffix(&self) -> &'static str {
         match self {
             Protocol::AnthropicMessages => "/messages",
@@ -144,12 +128,6 @@ impl AuthMode {
     }
 }
 
-/// One model available through a provider.
-///
-/// Only `id` (the wire model name) is required. Everything else is advisory
-/// metadata: output limits shape the per-call output cap, `scale` ranks
-/// capability for delegation caps, while `description` and `tags` are
-/// catalogue data for humans and future model routing.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelSpec {
@@ -164,16 +142,12 @@ pub struct ModelSpec {
     pub context_window: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_output_tokens: Option<u32>,
-    /// Capability scale from 1 (small, fast) to 5 (frontier). Used to keep a
-    /// delegated agent from calling a model larger than its parent; `3` when
-    /// the catalogue has no entry.
     #[serde(default = "default_scale")]
     pub scale: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub temperature: Option<f32>,
     #[serde(default = "default_true")]
     pub enabled: bool,
-    /// Provenance for the settings UI: `catalog`, `fetched` or `manual`.
     #[serde(default)]
     pub source: String,
 }
@@ -229,8 +203,6 @@ impl ModelSpec {
     }
 }
 
-/// Old provider files stored `models: ["id", ...]`. Accept both that shape and
-/// the structured specs so upgrades never lose a provider.
 pub fn deserialize_models<'de, D>(deserializer: D) -> Result<Vec<ModelSpec>, D::Error>
 where
     D: Deserializer<'de>,
@@ -254,8 +226,6 @@ where
         .collect())
 }
 
-/// The same compatibility for the patch input: older callers may still send
-/// `models: ["id", ...]`.
 pub fn deserialize_optional_models<'de, D>(
     deserializer: D,
 ) -> Result<Option<Vec<ModelSpec>>, D::Error>
@@ -283,15 +253,6 @@ where
     }))
 }
 
-/// A reference to a credential, never the credential itself when rendered.
-///
-/// Serialized as a plain string so the settings UI can edit it directly:
-/// - `env:ANTHROPIC_API_KEY`
-/// - `keychain:provider/openai`
-/// - `literal:sk-...` (development only; still redacted in every read API)
-///
-/// A bare string without a prefix is treated as `literal:` for backward
-/// compatibility with hand-written configs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct SecretRef(pub String);
@@ -301,7 +262,6 @@ impl SecretRef {
         Self(format!("literal:{}", value.into()))
     }
 
-    /// Empty input clears the secret. A bare value is stored as a literal.
     pub fn normalize(input: &str) -> Option<Self> {
         let trimmed = input.trim();
         if trimmed.is_empty() {
@@ -348,8 +308,6 @@ impl SecretRef {
             }
             Ok(value)
         } else if let Some(name) = self.0.strip_prefix("keychain:") {
-            // The keychain adapter is a follow-up; fail honestly instead of
-            // pretending a credential exists.
             Err(i18n::t_args(
                 "OS Keychain is not enabled yet ({name}); use an env: reference or literal: for development",
                 &[("name", name.to_string())],
@@ -371,7 +329,6 @@ impl SecretRef {
         self.resolve().is_ok()
     }
 
-    /// Safe to return from list/read APIs.
     pub fn hint(&self) -> String {
         match self.kind() {
             "env" => self.0.clone(),
@@ -395,15 +352,10 @@ pub struct ProviderProfile {
     pub model: String,
     #[serde(default, deserialize_with = "deserialize_models")]
     pub models: Vec<ModelSpec>,
-    /// Maps a logical role ("default", "fast", a UI label) to a wire model id.
     #[serde(default)]
     pub model_map: HashMap<String, String>,
-    /// `None` means "use the protocol's default"; `Some(AuthMode::None)`
-    /// explicitly disables auth for local gateways.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth: Option<AuthMode>,
-    /// Extra headers. Auth headers are not allowed here; they come from
-    /// `auth` + `api_key` so they can be redacted consistently.
     #[serde(default)]
     pub headers: HashMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -436,7 +388,6 @@ fn default_scale() -> u8 {
     3
 }
 
-/// Provider settings read model. Never contains a credential value.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(optional_fields)]
@@ -490,12 +441,6 @@ impl ProviderProfile {
         self.auth.unwrap_or_else(|| self.protocol.default_auth())
     }
 
-    /// Resolve a requested model to a wire model id.
-    ///
-    /// Empty or `"default"` selects the profile's primary model. Other values
-    /// go through `model_map` first (keys and input are compared
-    /// case-insensitively, after trimming), so a UI label can point at a
-    /// concrete id.
     pub fn resolve_model(&self, requested: &str) -> String {
         let requested = requested.trim();
         if requested.is_empty() || requested.eq_ignore_ascii_case("default") {
@@ -521,14 +466,10 @@ impl ProviderProfile {
             .find(|model| model.id.eq_ignore_ascii_case(model_id.trim()))
     }
 
-    /// The model a request will actually use, after `model_map` resolution.
     pub fn resolved_model(&self, requested: &str) -> String {
         self.resolve_model(requested)
     }
 
-    /// A view of this profile with per-model overrides applied. Used by the
-    /// gateway right before a call so output limits and temperature come from
-    /// the selected model when it declares them.
     pub fn with_model_overrides(&self, model_id: &str) -> Self {
         let mut profile = self.clone();
         if let Some(spec) = self.model_spec(model_id) {
@@ -543,8 +484,6 @@ impl ProviderProfile {
     }
 }
 
-/// Patch-style input used by both the settings UI and the headless CLI.
-/// Omitted fields keep their current value on update.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderInput {
@@ -556,7 +495,6 @@ pub struct ProviderInput {
     pub protocol: Option<String>,
     #[serde(default)]
     pub base_url: Option<String>,
-    /// `None` keeps the current secret; `Some("")` clears it.
     #[serde(default)]
     pub api_key: Option<String>,
     #[serde(default)]
@@ -573,8 +511,6 @@ pub struct ProviderInput {
     pub max_output_tokens: Option<u32>,
     #[serde(default)]
     pub temperature: Option<f32>,
-    /// Patch inputs cannot express "set to null", so these flags let the
-    /// settings UI clear a previously configured override.
     #[serde(default)]
     pub clear_max_output_tokens: bool,
     #[serde(default)]

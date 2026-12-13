@@ -1,12 +1,3 @@
-//! On-demand pairing invites for a running server node.
-//!
-//! `attach invite` runs on the machine that hosts the node. It cannot write
-//! the node's pairing store directly (the server owns that lock and is the
-//! only writer), so it hands a request with the *hash* of a freshly generated
-//! secret to the server through the control directory. The server creates the
-//! pairing session and acknowledges; the plaintext secret never leaves this
-//! process and appears only in the returned connection link.
-
 use std::path::Path;
 use std::time::Duration;
 
@@ -25,15 +16,11 @@ const ACK_POLL: Duration = Duration::from_millis(100);
 const DEFAULT_TTL: Duration = Duration::from_secs(10 * 60);
 const MAX_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// A freshly minted connection link and whether it is usable from other
-/// devices (the node is bound beyond loopback).
 pub struct InviteLink {
     pub link: String,
     pub lan_reachable: bool,
 }
 
-/// Ask the running node in `data_dir` for a single-use pairing session and
-/// return the connection link.
 pub async fn request_invite(
     data_dir: &Path,
     label: Option<&str>,

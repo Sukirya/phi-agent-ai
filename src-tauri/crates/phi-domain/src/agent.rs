@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Which side of a delegation an agent instance is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum AgentRole {
@@ -18,8 +17,6 @@ impl AgentRole {
     }
 }
 
-/// Current lifecycle of an agent instance. The instance can outlive a single
-/// run, so this is derived from the latest run plus explicit status events.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum AgentStatus {
@@ -63,7 +60,6 @@ impl AgentStatus {
     }
 }
 
-/// How a subagent may touch the workspace.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkMode {
@@ -88,8 +84,6 @@ impl WorkMode {
     }
 }
 
-/// Product-level message category. The provider still only sees user /
-/// assistant roles; `kind` explains where a message came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum MessageKind {
@@ -102,7 +96,6 @@ pub enum MessageKind {
     System,
 }
 
-/// Read model for one agent instance.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentView {

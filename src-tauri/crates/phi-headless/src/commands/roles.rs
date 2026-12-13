@@ -1,5 +1,3 @@
-//! `roles` command implementations.
-
 use phi_contracts::auxiliary::AuxiliaryRoleInput;
 
 use crate::cli::GlobalOptions;

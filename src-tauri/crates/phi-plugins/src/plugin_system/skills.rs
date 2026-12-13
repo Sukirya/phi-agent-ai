@@ -1,10 +1,3 @@
-//! Skill discovery and progressive disclosure.
-//!
-//! A skill is a directory with a `SKILL.md` (YAML frontmatter + instructions)
-//! plus optional resources. Only the frontmatter enters the system prompt as a
-//! compact index; the body and resources are read on demand by the `Skill`
-//! tool. This keeps unrelated skills out of the model context.
-
 use phi_contracts::plugin::{
     MAX_SKILL_CHARS, MAX_SKILL_RESOURCE_BYTES, SkillContent, SkillSummary,
 };
@@ -41,9 +34,7 @@ impl Invocation {
 #[derive(Clone, Debug)]
 pub struct SkillMeta {
     pub summary: SkillSummary,
-    /// Relative path to `SKILL.md`.
     pub skill_rel: String,
-    /// Skill directory relative to the package root.
     pub dir_rel: String,
 }
 
@@ -54,12 +45,6 @@ pub struct Frontmatter {
     pub body: String,
 }
 
-/// Parse the YAML-ish frontmatter used by `SKILL.md` files.
-///
-/// The format in the wild is small and predictable: scalar `key: value` lines,
-/// occasional quoted strings, and `description: >` / `|` folded blocks. The
-/// parser is deliberately strict about structure and tolerant about scalar
-/// syntax; it never evaluates anything.
 pub fn parse_skill_md(text: &str, fallback_name: &str) -> Result<Frontmatter, String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut lines = text.lines().peekable();
@@ -163,7 +148,6 @@ fn unquote(value: &str) -> String {
     value.to_string()
 }
 
-/// Validate a skill name against the shared identifier rules.
 pub fn valid_skill_name(name: &str) -> bool {
     let mut chars = name.chars();
     match chars.next() {
@@ -174,7 +158,6 @@ pub fn valid_skill_name(name: &str) -> bool {
         && chars.all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || matches!(ch, '-' | '_'))
 }
 
-/// Frontmatter-only load for a package that does not have an entry yet.
 pub fn load_for(
     source: &PluginSource,
     plugin_id: &str,
@@ -228,7 +211,6 @@ impl<'a> PathName<'a> {
     }
 }
 
-/// Read the skill body plus its resource listing.
 pub fn read(entry: &super::PluginEntry, meta: &SkillMeta) -> Result<SkillContent, String> {
     let text = assets::read_text(entry, &meta.skill_rel)?;
     let parsed = parse_skill_md(&text, &meta.summary.name)?;
@@ -239,7 +221,6 @@ pub fn read(entry: &super::PluginEntry, meta: &SkillMeta) -> Result<SkillContent
     })
 }
 
-/// Read one text resource inside the skill directory.
 pub fn read_resource(
     entry: &super::PluginEntry,
     meta: &SkillMeta,
@@ -271,7 +252,6 @@ pub fn read_resource(
     String::from_utf8(bytes).map_err(|_| "Resource is not a UTF-8 text file".to_string())
 }
 
-/// List text resources in the skill directory (excluding `SKILL.md`).
 pub fn resources(entry: &super::PluginEntry, meta: &SkillMeta) -> Vec<String> {
     let prefix = if meta.dir_rel.is_empty() {
         String::new()

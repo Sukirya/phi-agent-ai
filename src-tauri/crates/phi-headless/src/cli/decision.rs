@@ -1,5 +1,3 @@
-//! `decision` command parsing.
-
 use phi_contracts::auxiliary::DecisionConfigInput;
 use phi_i18n as i18n;
 

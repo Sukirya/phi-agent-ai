@@ -1,5 +1,3 @@
-//! `roles` command parsing.
-
 use phi_contracts::auxiliary::AuxiliaryRoleInput;
 use phi_i18n as i18n;
 

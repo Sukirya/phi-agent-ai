@@ -1,5 +1,3 @@
-//! Android shell glue that must run before the node starts making requests.
-
 use crate::run_lifetime::BackgroundWork;
 use jni::objects::{JClass, JObject, JString};
 use jni::{Env, JValue, jni_sig, jni_str};
@@ -13,8 +11,6 @@ pub fn register_node(node: &Arc<phi_node::Node>) {
     let _ = NODE.set(Arc::downgrade(node));
 }
 
-/// Tao stores an Application in ndk-context, not a MainActivity. Resolve the
-/// static bridge through its class loader so attached Rust threads work too.
 fn with_bridge(
     call: impl FnOnce(&mut Env, &JClass, &JObject) -> jni::errors::Result<()>,
 ) -> Result<(), String> {
@@ -44,7 +40,6 @@ fn with_bridge(
             let class = env.cast_local::<JClass>(class)?;
             call(env, &class, &context)
         })();
-        // Do not leave a pending Java exception on a reused native thread.
         if result.is_err() {
             let _ = env.exception_describe();
             let _ = env.exception_clear();
@@ -84,8 +79,6 @@ pub fn background_app() -> Result<(), String> {
     })
 }
 
-/// Protect the gap between accepting a send and publishing RunScheduled.
-/// Dropping the guard balances failed sends and very fast completed runs too.
 pub struct WorkReservation;
 
 impl WorkReservation {
@@ -132,13 +125,10 @@ impl Drop for WorkReservation {
     }
 }
 
-/// Invoked synchronously in journal order, independently of UI subscribers.
 pub fn on_run_event(record: &phi_kernel::event_bus::EventRecord) {
     let Some((id, active)) = crate::run_lifetime::transition(&record.payload) else {
         return;
     };
-    // Keep the state change and JNI notification ordered against reservations.
-    // With no opted-in work, events must not touch the optional Java bridge.
     let mut state = ACTIVE_RUNS
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -159,8 +149,6 @@ pub fn on_run_event(record: &phi_kernel::event_bus::EventRecord) {
     }
 }
 
-// This callback never uses the WebView and never holds the run-set lock while
-// cancelling: cancellation can publish further terminal events.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_sukirya_phi_AgentRunService_cancelAgentRuns(
     _env: *mut jni::sys::JNIEnv,
@@ -180,23 +168,12 @@ pub extern "system" fn Java_com_sukirya_phi_AgentRunService_cancelAgentRuns(
     }));
 }
 
-/// The image plugin caps uploads at 50 MiB; stop streaming a hostile provider
-/// before the byte vector grows past what could ever be accepted.
 const MAX_CONTENT_BYTES: usize = 50 * 1024 * 1024;
 const READ_CHUNK: usize = 16 * 1024;
 
-/// Register the JVM handles rustls needs to verify TLS peers through Android's
-/// platform certificate verifier.
-///
-/// reqwest's rustls backend hands every server certificate to
-/// `rustls-platform-verifier` on this target. The verifier panics on the first
-/// HTTPS request unless it has been given the app's JVM and context, and
-/// release builds abort on panic, which surfaces as an app crash.
 pub fn init_platform_certificates() {
     let context = ndk_context::android_context();
     // SAFETY: tao initializes the ndk-context pointers before it invokes the
-    // Rust entry point, and the application context is a global reference that
-    // outlives the process.
     let vm = unsafe { jni::JavaVM::from_raw(context.vm().cast()) };
     let outcome = vm.attach_current_thread(|env| {
         let app_context = unsafe { JObject::from_raw(env, context.context().cast()) };
@@ -219,16 +196,9 @@ impl From<jni::errors::Error> for ReadError {
     }
 }
 
-/// Read an image selected through Android's document picker.
-///
-/// The dialog plugin hands back `content://` URIs on Android; they are not
-/// filesystem paths, so `std::fs` fails with ENOENT. The bytes live behind the
-/// app's `ContentResolver`, so stream them out through JNI together with the
-/// provider's display name for the attachment preview.
 pub fn read_content_uri(uri: &str) -> Result<(Vec<u8>, String), String> {
     let context = ndk_context::android_context();
     // SAFETY: the ndk-context pointers are initialized before the Rust entry
-    // point and remain valid for the life of the process.
     let vm = unsafe { jni::JavaVM::from_raw(context.vm().cast()) };
     let outcome = vm
         .attach_current_thread(|env| read_content_uri_with_env(env, context.context().cast(), uri));
@@ -272,8 +242,6 @@ fn read_content_uri_with_env(
     Ok((bytes, name))
 }
 
-/// The picker's display name (`IMG_0042.jpg`). Best effort: the attachment
-/// still works when a provider exposes no name.
 fn display_name(env: &mut Env, resolver: &JObject, uri: &JObject) -> jni::errors::Result<String> {
     let column = env.new_string("_display_name")?;
     let null = JObject::null();

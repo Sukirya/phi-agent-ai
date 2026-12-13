@@ -1,5 +1,3 @@
-//! `image` command implementations.
-
 use std::path::PathBuf;
 
 use phi_contracts::auxiliary::{ImageConfigInput, ImageRequest};

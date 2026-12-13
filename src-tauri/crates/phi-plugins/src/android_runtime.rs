@@ -1,6 +1,3 @@
-//! Private Alpine userspace for Android's model-facing shell tools.
-//! The engine and its executable loader come from the installed APK.
-
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -61,8 +58,6 @@ fn ready(paths: &RuntimePaths) -> bool {
         && rootfs.join("sbin/apk").is_file()
 }
 
-/// Build the new tree before replacing a broken or outdated installation.
-/// Workspaces are host directories and never children of this tree.
 fn install_archive(paths: &RuntimePaths, bytes: &[u8], expected: &str) -> Result<(), String> {
     let actual = hex::encode(Sha256::digest(bytes));
     if actual != expected {
@@ -79,8 +74,6 @@ fn install_archive(paths: &RuntimePaths, bytes: &[u8], expected: &str) -> Result
     archive
         .unpack(&stage)
         .map_err(|e| format!("Failed to unpack Alpine: {e}"))?;
-    // Alpine's /bin/sh points to /bin/busybox. The host cannot resolve that
-    // absolute guest symlink before PRoot starts, so inspect the link itself.
     if stage.join("bin/sh").symlink_metadata().is_err() {
         return Err("Alpine image is missing bin/sh".into());
     }
@@ -141,7 +134,6 @@ fn proot_command(paths: &RuntimePaths, workspace: &Path, script: &str) -> Comman
         .arg(format!("{}:/dev/shm", rootfs.join("tmp").display()))
         .arg("-b")
         .arg(format!("{}:/workspace", workspace.display()))
-        // Keep absolute paths from Read/Write and the model context usable.
         .arg("-b")
         .arg(workspace)
         .arg("-w")
@@ -270,8 +262,6 @@ pub(crate) async fn command(
 ) -> Result<Command, String> {
     static INSTALL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let paths = runtime_paths()?;
-    // Download can be cancelled. Once extraction starts, hold the install lock
-    // until it finishes so another call cannot race a detached blocking task.
     let _guard = tokio::select! {
         _ = cancel.cancelled() => return Err("cancelled".into()),
         guard = INSTALL.lock() => guard,
@@ -327,7 +317,6 @@ mod tests {
         }
         #[cfg(not(unix))]
         {
-            // Windows hosts need elevated privileges to create symlinks.
             shell.set_size(4);
             shell.set_cksum();
             archive

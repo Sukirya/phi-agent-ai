@@ -1,5 +1,3 @@
-//! `plugins` commands: inspect, install, enable/disable, trust, remove.
-
 use std::path::PathBuf;
 
 use super::support::{open_node, print_json};

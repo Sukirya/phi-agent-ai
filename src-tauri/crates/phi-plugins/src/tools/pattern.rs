@@ -1,14 +1,7 @@
-//! Glob patterns shared by the Glob and Grep tools.
-//!
-//! Claude Code's tools accept glob syntax (`**`, `*`, `?`, `[...]`, `{a,b}`);
-//! models are trained on those examples, so the matcher understands the same
-//! language. Patterns are matched against `/`-separated relative paths.
-
 use std::path::Path;
 
 use regex::Regex;
 
-/// Compile a glob pattern into one regex per brace alternative.
 pub(crate) fn compile(pattern: &str) -> Vec<Regex> {
     expand_braces(pattern)
         .into_iter()
@@ -20,13 +13,10 @@ pub(crate) fn matches_any(patterns: &[Regex], path: &str) -> bool {
     patterns.iter().any(|pattern| pattern.is_match(path))
 }
 
-/// Normalize a path for glob matching and for display in tool output.
 pub(crate) fn slash_path(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
-/// Expand `{a,b}` alternatives into separate patterns. Nested braces expand
-/// recursively; unbalanced braces are treated as literal text.
 fn expand_braces(pattern: &str) -> Vec<String> {
     let Some(open) = pattern.find('{') else {
         return vec![pattern.to_string()];
@@ -68,8 +58,6 @@ fn expand_braces(pattern: &str) -> Vec<String> {
     }
     parts.push(&body[start..]);
     if parts.len() == 1 {
-        // `{single}` has no alternation; keep it literal (the braces are
-        // escaped by the regex conversion).
         return expand_braces(suffix)
             .into_iter()
             .map(|expanded| format!("{prefix}{{{}}}{expanded}", parts[0]))
@@ -130,8 +118,6 @@ fn to_regex(pattern: &str) -> String {
     out
 }
 
-/// Parse a `[...]` character class starting at `start`. Returns the regex
-/// class text and the index after the closing bracket.
 fn character_class(characters: &[char], start: usize) -> Option<(String, usize)> {
     let mut end = start + 1;
     if matches!(characters.get(end), Some(&'!') | Some(&'^')) {

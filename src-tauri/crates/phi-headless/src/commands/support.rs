@@ -1,5 +1,3 @@
-//! Helpers shared by command implementations.
-
 use std::sync::Arc;
 
 use phi_node::{Node, NodeConfig, compose};

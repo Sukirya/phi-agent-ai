@@ -3,10 +3,9 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use super::agent::{AgentView, MessageKind};
+use super::governance::RiskLevel;
 use super::message::{ContentBlock, Role};
 
-/// Lifecycle state of a run. The wire representation is the PascalCase name
-/// used by the journal, headless JSON and the desktop shell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "PascalCase")]
 pub enum RunState {
@@ -135,17 +134,10 @@ pub struct SessionView {
     pub runs: Vec<RunView>,
     #[serde(default)]
     pub agents: Vec<AgentView>,
-    /// Prompt size and session throughput for the composer's context meter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_usage: Option<ContextUsageView>,
 }
 
-/// Context and throughput readings for the current session.
-///
-/// `used_tokens` and `context_window` are real provider readings. The
-/// per-segment token split is estimated by the UI from the character counts,
-/// because no tokenizer runs locally; the DTO therefore exposes characters,
-/// not fabricated token counts.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ContextUsageView {
@@ -172,10 +164,8 @@ pub struct PendingApprovalView {
     pub tool_id: String,
     pub args_preview: Value,
     pub action_digest: String,
-    /// Localized human-readable risk sentence.
     pub risk: String,
-    /// Structured risk tier (`low`, `medium`, `high`).
-    pub risk_level: String,
+    pub risk_level: RiskLevel,
     pub requested_at: String,
     pub expires_at: String,
 }

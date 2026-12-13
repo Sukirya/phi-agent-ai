@@ -1,5 +1,3 @@
-//! OpenAI Responses (`/v1/responses`) request, response, and stream handling.
-
 use std::collections::{BTreeMap, HashMap};
 
 use base64::Engine;
@@ -208,8 +206,6 @@ pub(super) fn parse(value: &Value) -> Result<ProtocolResponse, ModelError> {
     let output_tokens = usage["output_tokens"].as_u64();
     let finish_reason = match value["status"].as_str() {
         Some("incomplete") => {
-            // OpenAI names the output cap differently from Chat Completions;
-            // normalize it so the loop's truncation recovery sees it.
             match value["incomplete_details"]["reason"]
                 .as_str()
                 .unwrap_or("length")

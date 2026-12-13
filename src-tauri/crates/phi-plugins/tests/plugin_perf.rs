@@ -1,19 +1,3 @@
-//! Reproducible plugin-system performance measurements.
-//!
-//! Run with:
-//!
-//! ```bash
-//! cargo test -p phi-plugins --test plugin_perf -- --ignored --nocapture
-//! ```
-//!
-//! The test prints one JSON object with:
-//! - discovery of 200 packages (manifest + skill frontmatter only),
-//! - catalog build time and deferred schema bytes,
-//! - sidecar first-call latency (process start + initialize + call),
-//! - warm call p50/p95 and concurrent throughput,
-//! - a process-spawn baseline that mirrors what an MCP client must do before
-//!   it can list tools (spawn + initialize), for comparison.
-
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -106,7 +90,6 @@ fn context() -> ToolContext {
     }
 }
 
-/// 200 packages, each with three deferred tools and one skill.
 fn seed_catalog(data: &Path, count: usize) {
     let plugins = data.join("plugins");
     let mut enabled = serde_json::Map::new();
@@ -200,7 +183,6 @@ fn percentile(sorted: &[Duration], fraction: f64) -> Duration {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "performance measurement; run explicitly with --ignored --nocapture"]
 async fn plugin_system_performance() {
-    // ── discovery ────────────────────────────────────────────────────
     let catalog = temp_dir("catalog");
     seed_catalog(&catalog, 200);
     let started = Instant::now();
@@ -222,7 +204,6 @@ async fn plugin_system_performance() {
         .filter(|skill| skill.name.starts_with("catalog-"))
         .count();
 
-    // ── single sidecar: first call, warm calls, concurrency ─────────
     let call_dir = temp_dir("calls");
     let calls = manager(&call_dir);
     calls.install(&first_call_package(&call_dir)).await.unwrap();
@@ -278,9 +259,6 @@ async fn plugin_system_performance() {
     calls.shutdown_all().await;
     catalog_manager.shutdown_all().await;
 
-    // ── MCP-style mandatory startup baseline ────────────────────────
-    // An MCP client must spawn a server and complete initialize before
-    // tools/list. Measure 50 spawn+initialize cycles as the comparable floor.
     let mut spawns = Vec::with_capacity(50);
     let host = PathBuf::from(env!("CARGO_BIN_EXE_phi-plugin-test-host"));
     for _ in 0..50 {

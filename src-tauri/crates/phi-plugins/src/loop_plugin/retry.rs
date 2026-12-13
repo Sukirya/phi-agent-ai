@@ -1,4 +1,3 @@
-//! Bounded retry of model requests only, never tool side effects.
 use std::time::Duration;
 
 pub const MAX_MODEL_ATTEMPTS: usize = 6;

@@ -5,9 +5,6 @@ use phi_contracts::auxiliary::ImageAsset;
 use phi_i18n as i18n;
 use sha2::{Digest, Sha256};
 
-/// Content-addressed image asset store. Bytes live in `<id>.bin`; metadata
-/// lives next to them in `<id>.json`. Assets are served by the shell from
-/// local files only, never through a hot-linked remote URL.
 pub struct FsAssetStore {
     root: PathBuf,
 }

@@ -23,9 +23,6 @@ use phi_domain::view::SessionSummary;
 use phi_i18n as i18n;
 use phi_node::{Bootstrap, Node, SendResult, SessionDetail, UiPreferences};
 
-/// Run disk- or database-heavy node work on the blocking pool. Tauri executes
-/// synchronous commands on the native event loop, so commands that touch the
-/// journal, SQLite, file I/O or whole-session serialization go through here.
 async fn blocking<T, F>(state: &AppStateHandle, work: F) -> Result<T, String>
 where
     T: Send + 'static,
@@ -42,9 +39,6 @@ where
         })?
 }
 
-/// `blocking` for commands whose return type is a plain value. Those commands
-/// cannot borrow `State` across the await point (Tauri requires their future to
-/// be `'static`), so they inject an `AppHandle` and hand over an owned node.
 async fn blocking_value<T, F>(node: Arc<Node>, work: F) -> T
 where
     T: Send + 'static,
@@ -184,7 +178,7 @@ pub async fn send_message(
         } else {
             None
         };
-        node.send_message_with_options(
+        node.send_message(
             &session_id,
             &text,
             phi_node::SendOptions {
@@ -209,9 +203,6 @@ pub async fn add_image_attachment(
 ) -> Result<ImageAsset, String> {
     #[cfg(target_os = "android")]
     {
-        // Android's document picker returns content:// URIs, not paths; read
-        // the bytes through the ContentResolver and hand them to the same
-        // image store the desktop path-based upload uses.
         if path.starts_with("content://") {
             let uri = path.clone();
             let (bytes, name) = tauri::async_runtime::spawn_blocking(move || {
@@ -294,8 +285,6 @@ pub async fn read_artifact(
     blocking(&state, move |node| node.artifact_read(&path)).await
 }
 
-/// Absolute path of an existing workspace file; the shell reveals it in the
-/// platform file manager.
 #[tauri::command]
 pub async fn artifact_absolute_path(
     state: State<'_, AppStateHandle>,
@@ -322,12 +311,6 @@ pub async fn cancel_run(state: State<'_, AppStateHandle>, run_id: String) -> Res
     blocking(&state, move |node| Ok(node.cancel_run(&run_id))).await
 }
 
-// ─────────────────────────── providers (settings surface) ───────────────────
-
-/// Provider commands name their gateway explicitly. The image and decision
-/// gateways own separate provider files, so an id from one gateway is not
-/// valid in another. Omitting the gateway keeps the main gateway, which is
-/// what the chat/auxiliary surface and older shells use.
 fn parse_gateway(gateway: Option<String>) -> Result<Gateway, String> {
     match gateway {
         Some(value) => Gateway::parse(&value),
@@ -391,8 +374,6 @@ pub async fn test_provider(
     Ok(state.0.test_provider(gateway, provider_id.as_deref()).await)
 }
 
-/// Preview a provider's live model list without persisting it. The settings
-/// wizard uses this before the provider is saved.
 #[tauri::command]
 pub async fn preview_models(
     state: State<'_, AppStateHandle>,
@@ -406,15 +387,11 @@ pub async fn preview_models(
         .await
 }
 
-/// Catalogue suggestions for the settings page. Pure metadata; saving the
-/// provider is what persists them.
 #[tauri::command]
 pub async fn describe_models(app: AppHandle, model_ids: Vec<String>) -> Vec<ModelSpec> {
     let node = app.state::<AppStateHandle>().0.clone();
     blocking_value(node, move |node| node.describe_models(&model_ids)).await
 }
-
-// ─────────────────────────── optional model surfaces ────────────────────────
 
 #[tauri::command]
 pub async fn get_image_status(
@@ -446,8 +423,6 @@ pub async fn configure_decision(
     blocking(&state, move |node| node.configure_decision(input)).await
 }
 
-/// Send a fixed probe question so the settings page can verify endpoint,
-/// credential and model before the decision model sees real state.
 #[tauri::command]
 pub async fn test_decision(
     state: State<'_, AppStateHandle>,
@@ -480,9 +455,6 @@ pub async fn clear_auxiliary_role(
     blocking(&state, move |node| node.clear_auxiliary_role(&role)).await
 }
 
-/// Run post-turn auxiliary work (session title, due memory maintenance).
-/// Warnings are non-blocking and already journaled; the shell only needs to
-/// know the call finished.
 #[tauri::command]
 pub async fn settle_auxiliary(
     state: State<'_, AppStateHandle>,
@@ -491,8 +463,6 @@ pub async fn settle_auxiliary(
     state.0.settle_auxiliary(&session_id).await;
     Ok(())
 }
-
-// ─────────────────────────── memory (settings surface) ──────────────────────
 
 #[tauri::command]
 pub async fn list_memories(
@@ -561,8 +531,6 @@ pub async fn forget_memories(
     })
     .await
 }
-
-// ─────────────────────────── plugins ───────────────────────────
 
 #[tauri::command]
 pub async fn plugin_catalog(
@@ -642,8 +610,6 @@ pub async fn plugin_asset_text(
     })
     .await
 }
-
-// ─────────────────────────── connectors ───────────────────────────
 
 #[tauri::command]
 pub async fn connector_list(

@@ -1,5 +1,3 @@
-//! Shared HTTP, request, SSE, and error helpers for the protocol adapters.
-
 use serde_json::{Value, json};
 
 use phi_contracts::ports::{InvalidToolCall, ModelError, ModelRequest, ThinkingEffort};
@@ -17,25 +15,14 @@ pub struct HttpPlan {
 #[derive(Clone, Debug)]
 pub struct ProtocolResponse {
     pub blocks: Vec<ContentBlock>,
-    /// Non-cached input tokens. Providers that include cached tokens in the
-    /// prompt total are normalized here.
     pub input_tokens: u64,
     pub output_tokens: u64,
-    /// Whether the provider actually reported the field. A reported `0` is
-    /// real (for example a fully cached prompt) and must not be replaced by an
-    /// estimate.
     pub input_tokens_known: bool,
     pub output_tokens_known: bool,
-    /// Input tokens served from the provider's prompt cache.
     pub cache_read_tokens: u64,
-    /// Input tokens written to the provider's prompt cache.
     pub cache_write_tokens: u64,
-    /// Calls whose arguments could not be parsed. Their blocks are still in
-    /// `blocks`; the loop must not execute them.
     pub invalid_tool_calls: Vec<InvalidToolCall>,
     pub finish_reason: String,
-    /// True when the protocol delivered an explicit terminal marker
-    /// (`message_stop`, `[DONE]`, a stop reason, or `response.completed`).
     pub saw_terminal: bool,
     pub estimated_usage: bool,
 }
@@ -66,7 +53,6 @@ pub trait StreamDecoder: Send {
     fn finish(self: Box<Self>) -> Result<ProtocolResponse, ModelError>;
 }
 
-/// Accumulated OpenAI tool call shared by the Chat and Responses decoders.
 #[derive(Default)]
 pub(super) struct ToolAccum {
     pub(super) id: String,
@@ -89,7 +75,6 @@ pub fn endpoint_url(profile: &ProviderProfile) -> String {
 
 pub fn models_url(profile: &ProviderProfile) -> String {
     let mut base = profile.base_url.trim_end_matches('/');
-    // A profile may point at a full endpoint; the model list lives beside it.
     for suffix in ["/chat/completions", "/responses", "/messages"] {
         if let Some(rest) = base.strip_suffix(suffix) {
             base = rest.trim_end_matches('/');
@@ -105,7 +90,6 @@ pub fn models_url(profile: &ProviderProfile) -> String {
     }
 }
 
-/// Values shared by every protocol's request body builder.
 pub(super) struct PreparedRequest {
     pub(super) model: String,
     pub(super) max_tokens: u32,
@@ -125,7 +109,6 @@ pub(super) fn prepare_request(
         .map(|limit| req.max_output_tokens.min(limit))
         .unwrap_or(req.max_output_tokens)
         .max(1);
-    // `Off` and `None` are equivalent: leave the provider default untouched.
     let effort = req.thinking.filter(|effort| *effort != ThinkingEffort::Off);
     Ok(PreparedRequest {
         model,
@@ -134,7 +117,6 @@ pub(super) fn prepare_request(
     })
 }
 
-/// Build authentication and profile headers, rejecting injected newlines.
 pub(super) fn request_headers(
     profile: &ProviderProfile,
     req: &ModelRequest,
@@ -187,9 +169,6 @@ fn auth_headers(
     Ok(headers)
 }
 
-/// OpenAI reasoning models (the GPT-6 family) use `max_completion_tokens` on
-/// Chat Completions and reject sampling parameters such as `temperature` on
-/// both Chat and Responses.
 pub(super) fn is_reasoning_model(model: &str) -> bool {
     let model = model
         .rsplit('/')
@@ -200,8 +179,6 @@ pub(super) fn is_reasoning_model(model: &str) -> bool {
     family_match(&model, "gpt-6")
 }
 
-/// Match `prefix` at the start of `id` as a family boundary, so `gpt-5`
-/// matches `gpt-6.1` and `gpt-6-mini` but not `gpt-60`.
 fn family_match(id: &str, prefix: &str) -> bool {
     match id.strip_prefix(prefix) {
         Some(rest) => {
@@ -215,12 +192,6 @@ fn family_match(id: &str, prefix: &str) -> bool {
     }
 }
 
-/// Parse tool arguments without ever failing. Returns the best-effort value
-/// and an error string when recovery did not produce valid JSON.
-///
-/// A malformed call must not abort the whole model response: the assistant
-/// text and the tool block are still returned, and the loop sends a paired
-/// tool_result error instead of executing the tool.
 pub(super) fn parse_arguments(value: &Value) -> (Value, Option<String>) {
     match value {
         Value::String(raw) => parse_raw_arguments(raw),
@@ -241,8 +212,6 @@ fn parse_raw_arguments(raw: &str) -> (Value, Option<String>) {
         .err()
         .map(|error| error.to_string())
         .unwrap_or_else(|| "Tool arguments are not valid JSON".to_string());
-    // Models sometimes wrap JSON in markdown fences or prose. Recover the
-    // outermost balanced object or array before giving up.
     let mut candidates: Vec<&str> = Vec::new();
     if let Some(unfenced) = strip_code_fence(trimmed) {
         candidates.push(unfenced);
@@ -250,11 +219,8 @@ fn parse_raw_arguments(raw: &str) -> (Value, Option<String>) {
     candidates.push(trimmed);
     for candidate in candidates {
         if let Some(json_text) = extract_balanced_json(candidate) {
-            // Reject ambiguous output like `{...} {...}`: the trailing text
-            // must be whitespace, not a second payload.
             let end = json_text.as_ptr() as usize + json_text.len();
             let trailing = &candidate[end - candidate.as_ptr() as usize..];
-            // Trailing prose is fine; a second object/array is ambiguous.
             if trailing.contains('{') || trailing.contains('[') {
                 continue;
             }
@@ -278,9 +244,6 @@ fn strip_code_fence(raw: &str) -> Option<&str> {
     Some(without_close.trim())
 }
 
-/// Extract the outermost balanced `{...}` or `[...]` without trusting the
-/// surrounding text. String literals and escapes are skipped so braces inside
-/// values do not end the candidate early.
 fn extract_balanced_json(raw: &str) -> Option<&str> {
     let start = raw.find(|c| c == '{' || c == '[')?;
     let bytes = raw.as_bytes();
@@ -318,8 +281,6 @@ pub fn model_error(message: impl Into<String>) -> ModelError {
     ModelError::new(message, false)
 }
 
-/// Provider errors inside a successful HTTP/SSE response need the same retry
-/// policy as HTTP failures. Unknown/transient failures are bounded by the loop.
 pub fn response_error(value: &Value) -> ModelError {
     let error = value
         .pointer("/response/error")
@@ -358,8 +319,6 @@ pub fn transient_response_error(message: impl Into<String>) -> ModelError {
     ModelError::new(message, true)
 }
 
-/// Stable, human-readable classification for HTTP failures. The prefixes are
-/// intentionally part of the contract: shells can show a targeted message.
 pub fn parse_http_error(status: u16, body: &str) -> ModelError {
     let detail = extract_error_detail(body);
     let (kind, retryable) = match status {

@@ -1,5 +1,3 @@
-//! `sessions` and `agents` command parsing.
-
 use phi_i18n as i18n;
 
 use super::Command;

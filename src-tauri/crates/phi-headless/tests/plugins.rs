@@ -1,10 +1,3 @@
-//! Headless plugin and connector surface.
-//!
-//! These tests run the real `phi-headless` binary against a temporary data
-//! directory. They prove the shared plugin manager is exercised without the
-//! desktop UI: built-in plugins, install/enable/disable, bootstrap UI
-//! contributions, and skill discovery.
-
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -124,7 +117,6 @@ fn disabling_the_inline_ui_plugin_removes_prompt_skill_and_renderer() {
     assert!(bootstrap["pluginUi"].as_array().unwrap().is_empty());
     assert!(bootstrap["skills"].as_array().unwrap().is_empty());
 
-    // Re-enabling restores every contribution without a restart.
     assert!(
         command(&data, &["plugins", "enable", "phi.inline-ui"])
             .status
@@ -161,7 +153,6 @@ fn installs_and_removes_a_third_party_skill_plugin() {
             .any(|skill| skill["name"] == "meeting-notes")
     );
 
-    // The skill carries no code, so it is usable without trusting the plugin.
     let output = command(&data, &["plugins", "uninstall", "example.meeting-notes"]);
     assert!(output.status.success());
     let output = command(&data, &["bootstrap"]);

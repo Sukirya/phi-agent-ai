@@ -15,14 +15,10 @@ pub enum ContentBlock {
     Text {
         text: String,
     },
-    /// Extended-reasoning block produced by Anthropic Messages. It must be
-    /// passed back unmodified on the next request during tool use.
     Thinking {
         thinking: String,
         signature: String,
     },
-    /// A thinking block the provider chose to redact. The opaque payload must
-    /// also be passed back unchanged.
     RedactedThinking {
         data: String,
     },
@@ -36,9 +32,6 @@ pub enum ContentBlock {
         content: String,
         is_error: bool,
     },
-    /// A locally stored image attached to a user message. Bytes are resolved
-    /// from the asset store when the model request is built, so session
-    /// snapshots and blobs stay small.
     Image {
         asset_id: String,
         mime: String,

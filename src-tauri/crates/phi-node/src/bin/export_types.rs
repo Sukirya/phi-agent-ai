@@ -1,16 +1,3 @@
-//! Export the DTOs that cross the shell boundary to TypeScript.
-//!
-//! Run with:
-//!
-//! ```bash
-//! cargo run -p phi-node --bin export-types
-//! ```
-//!
-//! The generated files live in `src/generated/` and are checked in. The
-//! frontend never hand-mirrors these shapes; `src/types.ts` and
-//! `src/settings/types.ts` re-export them. Large integers are exported as
-//! `number` to match how `serde_json` renders them for the webview.
-
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -52,8 +39,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         .with_large_int("number")
         .with_out_dir(&out_dir);
 
-    // Each root pulls in the types it references, so this list only needs one
-    // entry per reachable DTO cluster.
     Bootstrap::export_all(&config)?;
     SessionDetail::export_all(&config)?;
     SendResult::export_all(&config)?;
@@ -99,10 +84,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// ts-rs emits trailing spaces before wrapped lines and may omit the final
-/// newline. The freshness job compares regenerated output byte-for-byte, so
-/// the generator itself must produce the canonical formatting instead of
-/// relying on whoever last regenerated the files.
 fn normalize_generated(out_dir: &Path) -> Result<(), Box<dyn Error>> {
     for entry in fs::read_dir(out_dir)? {
         let path = entry?.path();
@@ -120,7 +101,6 @@ fn normalize_generated(out_dir: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Write a barrel file so the frontend can import every DTO from one path.
 fn write_index(out_dir: &Path) -> Result<(), Box<dyn Error>> {
     let mut files = Vec::new();
     collect_ts_files(out_dir, out_dir, &mut files)?;

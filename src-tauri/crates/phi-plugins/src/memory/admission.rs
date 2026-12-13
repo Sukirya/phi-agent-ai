@@ -1,7 +1,3 @@
-//! Admission barrier: deterministic checks that run before a candidate becomes
-//! a `MemoryRecord`. LLM-assisted admission is a later stage; these rules are
-//! the part that must never be skipped.
-
 use chrono::{DateTime, SecondsFormat, Utc};
 
 use phi_domain::memory::{AdmissionRejection, has_meaningful_content};
@@ -17,7 +13,6 @@ pub struct PreparedFact {
     pub redacted: bool,
 }
 
-/// Normalize, bound and redact a candidate fact.
 pub fn prepare_fact(raw: &str, max_chars: usize) -> Result<PreparedFact, AdmissionRejection> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || !has_meaningful_content(trimmed) {
@@ -33,8 +28,6 @@ pub fn prepare_fact(raw: &str, max_chars: usize) -> Result<PreparedFact, Admissi
     if !has_meaningful_content(&redacted.text) {
         return Err(AdmissionRejection::Empty);
     }
-    // Facts are atomic, single-line statements. Collapsing whitespace keeps
-    // retrieval and prompt injection predictable.
     let fact = redacted
         .text
         .split_whitespace()
@@ -46,8 +39,6 @@ pub fn prepare_fact(raw: &str, max_chars: usize) -> Result<PreparedFact, Admissi
     })
 }
 
-/// Canonicalize a caller-supplied timestamp to UTC milliseconds. Lexical order
-/// on canonical strings equals chronological order.
 pub fn canonical_time(raw: &str) -> Result<String, AdmissionRejection> {
     DateTime::parse_from_rfc3339(raw.trim())
         .map(|time| {
@@ -71,9 +62,6 @@ pub fn validate_validity(
     Ok((from, to))
 }
 
-/// Redact and bound an episode before it is stored. The episode is raw source
-/// material, not a fact, so the length bound is larger and truncation is
-/// explicit.
 pub fn prepare_episode(content: &str, max_chars: usize) -> (String, bool) {
     let redacted = redact_secrets(content.trim());
     let mut text = redacted.text;

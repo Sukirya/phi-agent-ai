@@ -1,5 +1,3 @@
-//! Anthropic Messages (`/v1/messages`) request, response, and stream handling.
-
 use std::collections::{BTreeMap, HashMap};
 
 use base64::Engine;
@@ -23,17 +21,12 @@ pub(super) fn build_body(req: &ModelRequest, prepared: &PreparedRequest, stream:
         "max_tokens": prepared.max_tokens,
         "messages": req.messages.iter().enumerate()
             .map(|(index, message)| {
-                // Only the most recent assistant turn's thinking blocks
-                // are needed for tool-use continuation. Older ones are
-                // dropped so history edits do not invalidate the request.
                 message_to_anthropic(message, Some(index) == last_assistant, &req.images)
             })
             .collect::<Vec<_>>(),
         "stream": stream,
     });
     if !req.system.trim().is_empty() {
-        // A breakpoint on the system block caches the tool definitions
-        // and system prompt (everything before it in the prompt).
         body["system"] = json!([{
             "type": "text",
             "text": req.system,
@@ -41,16 +34,12 @@ pub(super) fn build_body(req: &ModelRequest, prepared: &PreparedRequest, stream:
         }]);
     }
     if let Some(effort) = prepared.effort {
-        // Current Claude models use adaptive thinking; the effort level
-        // is the only depth control. Legacy `budget_tokens` shapes are
-        // intentionally not supported.
         body["thinking"] = json!({
             "type": "adaptive",
             "display": "summarized",
         });
         body["output_config"] = json!({ "effort": effort.as_str() });
     }
-    // Anthropic rejects temperature/top_p on every current model.
     if !req.tools.is_empty() {
         body["tools"] = Value::Array(req.tools.iter().map(tool_to_anthropic).collect());
     }
@@ -71,7 +60,6 @@ pub(super) fn message_to_anthropic(
                 thinking,
                 signature,
             } => {
-                // An unsigned thinking block cannot be replayed.
                 if keep_thinking && !signature.is_empty() {
                     Some(json!({
                         "type": "thinking",
@@ -190,7 +178,6 @@ pub(super) fn parse(value: &Value) -> Result<ProtocolResponse, ModelError> {
     let usage = &value["usage"];
     let input_tokens = usage["input_tokens"].as_u64();
     let output_tokens = usage["output_tokens"].as_u64();
-    // Anthropic reports cache read/write tokens separately from `input_tokens`.
     let cache_read_tokens = usage["cache_read_input_tokens"].as_u64().unwrap_or(0);
     let cache_write_tokens = usage["cache_creation_input_tokens"].as_u64().unwrap_or(0);
     Ok(ProtocolResponse {

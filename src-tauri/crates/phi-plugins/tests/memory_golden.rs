@@ -1,12 +1,3 @@
-//! Memory retrieval golden set.
-//!
-//! The fixture in `tests/fixtures/memory_golden.json` is a seed corpus plus
-//! queries with expected and forbidden facts. Deterministic checks (scope
-//! leakage, fixture integrity) run on every CI pass; the quality baseline is
-//! marked `#[ignore]` and is run explicitly, non-blocking, per
-//! `docs/70-quality/evaluation.md` (MVP maintains a baseline without blocking
-//! merges).
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};

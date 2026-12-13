@@ -1,7 +1,3 @@
-//! Shell-only run lifetime classification; shared by Android and host tests.
-
-/// Process-wide protection begins only after a successful opted-in reservation.
-/// Once started, keep tracking new runs (including children) until all work ends.
 #[cfg(any(target_os = "android", test))]
 #[derive(Default)]
 pub struct BackgroundWork {
@@ -74,8 +70,6 @@ mod tests {
         work.reserve();
         assert!(work.update("parent", true));
         work.release();
-        // Children and overlapping work remain protected after the setting
-        // is disabled; no preference read can skip their terminal events.
         assert!(work.update("child", true));
         assert!(work.update("parent", false));
         assert_eq!(work.ids(), vec!["child"]);

@@ -1,0 +1,29 @@
+[package]
+name = "phi-agent-gpui"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+
+[dependencies]
+gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
+async-channel = "2"
+chrono = "0.4"
+dirs = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+phi-node = { path = "../src-tauri/crates/phi-node" }
+phi-contracts = { path = "../src-tauri/crates/phi-contracts" }
+phi-domain = { path = "../src-tauri/crates/phi-domain" }
+phi-kernel = { path = "../src-tauri/crates/phi-kernel" }
+phi-i18n = { path = "../src-tauri/crates/phi-i18n" }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+
+[build-dependencies]
+json5 = "1"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true

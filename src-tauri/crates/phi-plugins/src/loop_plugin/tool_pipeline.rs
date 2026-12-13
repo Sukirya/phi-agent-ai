@@ -6,7 +6,7 @@ use serde_json::Value;
 use phi_contracts::auxiliary::{DecisionAnswer, DecisionQuestion, DecisionRequest};
 use phi_contracts::plugin::{ToolAfterHookInput, ToolHookDecision, ToolHookInput};
 use phi_contracts::ports::{
-    ApprovalStatus, InvalidToolCall, PolicyEffect, PolicyInput, SideEffect, ToolCall,
+    ApprovalStatus, InvalidToolCall, PolicyEffect, PolicyInput, RiskLevel, SideEffect, ToolCall,
     ToolCapability, ToolContext, ToolOutput, ToolProgress,
 };
 use phi_contracts::util::{
@@ -28,7 +28,6 @@ use super::support::{
 
 pub(super) struct ToolExecOutcome {
     pub(super) block: ContentBlock,
-    /// Extra blocks appended after the tool_result in the same user message.
     pub(super) images: Vec<ContentBlock>,
     pub(super) cancelled: bool,
     pub(super) unknown_side_effect: bool,
@@ -38,15 +37,12 @@ pub(super) async fn maybe_auto_approve(
     ctx: &RunContext,
     call: &ToolCall,
     digest: &str,
-    risk_level: &str,
+    risk_level: RiskLevel,
 ) -> bool {
-    let Some(decision) = ctx.services.decision() else {
+    let Some(decision) = ctx.deps.decision.as_ref() else {
         return false;
     };
     let config = decision.triage();
-    // The configured tool list is the user's pre-authorization. The host risk
-    // level is shown to the judge but does not veto triage; a tool that is not
-    // listed is never sent to the decision model.
     if !config.enabled || !config.tools.iter().any(|tool| tool == &call.tool_id) {
         return false;
     }
@@ -99,7 +95,7 @@ pub(super) async fn maybe_auto_approve(
             ("threshold", format!("{:.2}", config.threshold)),
         ],
     );
-    if decide(ctx, call, "allow", &rationale).is_err() {
+    if decide(ctx, call, PolicyEffect::Allow, &rationale).is_err() {
         return false;
     }
     let _ = ctx.bus.publish(
@@ -122,7 +118,7 @@ pub(super) async fn execute_tool(
     mut call: ToolCall,
 ) -> ToolExecOutcome {
     let mut digest = action_digest_for(ctx, &call);
-    let definition = ctx.services.tool_definition(&call.tool_id);
+    let definition = ctx.deps.tools.definition(&call.tool_id);
     let capabilities = definition
         .as_ref()
         .map(|definition| definition.capabilities.clone())
@@ -132,8 +128,6 @@ pub(super) async fn execute_tool(
         .map(|definition| definition.side_effect)
         .unwrap_or(SideEffect::Irreversible);
     let has = |capability| capabilities.contains(&capability);
-    // The request record must be durable before anything else happens; if the
-    // journal is unwritable we must not proceed to a side effect.
     if let Err(error) = ctx.bus.publish(
         &ctx.session_id,
         "plugin-loop",
@@ -158,45 +152,31 @@ pub(super) async fn execute_tool(
         };
     }
 
-    // Filtering the catalog is not an execution gate: a model can emit a call
-    // to a tool that was never sent to it, either by hallucination or through a
-    // provider-injected call. Enforce the same role/work-mode rules here so
-    // such a call cannot bypass them.
     if let Some(definition) = definition.as_ref() {
         if !tool_allowed(ctx, image_ready(ctx), definition) {
             let rationale = format!(
                 "Tool {} is not available in this run (agent role or work mode)",
                 call.tool_id
             );
-            let _ = decide(ctx, &call, "deny", &rationale);
+            let _ = decide(ctx, &call, PolicyEffect::Deny, &rationale);
             return deny_result(&call, &rationale);
         }
     }
 
-    // A shared subagent owns the workspace writer lease; the lead and other
-    // subagents must not write until it finishes or is cancelled.
     if has(ToolCapability::WorkspaceWrite) || has(ToolCapability::Shell) {
-        if let Some(holder) = ctx
-            .services
-            .session()
-            .and_then(|session| session.write_lease_holder(&ctx.session_id))
-        {
+        if let Some(holder) = ctx.deps.session.write_lease_holder(&ctx.session_id) {
             if holder != ctx.agent_id {
                 let rationale = i18n::t_args(
                     "Another agent holds the workspace write lease ({agent}); the action was denied.",
                     &[("agent", holder)],
                 );
-                let _ = decide(ctx, &call, "deny", &rationale);
+                let _ = decide(ctx, &call, PolicyEffect::Deny, &rationale);
                 return deny_result(&call, &rationale);
             }
         }
     }
 
-    // Plugin hooks may deny or rewrite the call before policy evaluates it.
-    // Hooks are trusted code (built-in or explicitly trusted) and run in a
-    // deterministic plugin-id order; a failure never silently allows a hook's
-    // intended veto to be replaced by the host policy.
-    if let Some(plugins) = ctx.services.plugins() {
+    if let Some(plugins) = ctx.deps.plugins.as_ref() {
         let decision = plugins
             .before_tool(
                 ToolHookInput {
@@ -217,7 +197,7 @@ pub(super) async fn execute_tool(
             ToolHookDecision::Deny(reason) => {
                 let rationale =
                     i18n::t_args("Denied by a plugin hook: {reason}", &[("reason", reason)]);
-                let _ = decide(ctx, &call, "deny", &rationale);
+                let _ = decide(ctx, &call, PolicyEffect::Deny, &rationale);
                 return deny_result(&call, &rationale);
             }
         }
@@ -231,24 +211,16 @@ pub(super) async fn execute_tool(
         side_effect,
     };
 
-    let Some(policy) = ctx.services.policy() else {
-        let rationale = i18n::t("Policy component is unavailable; denied by default");
-        let _ = decide(ctx, &call, "deny", &rationale);
-        return deny_result(&call, &rationale);
-    };
+    let policy = ctx.deps.policy.as_ref();
     let mut decision = policy.evaluate(&policy_input);
-    // Full access is the user's explicit management choice: it replaces the
-    // approval prompt for `ask` decisions but never overrides `deny`, so hard
-    // safety rules (dangerous patterns, file tools outside the workspace)
-    // still block the action.
-    if decision.effect == PolicyEffect::Ask && ctx.services.full_access() {
+    if decision.effect == PolicyEffect::Ask && ctx.deps.approval_mode.full_access() {
         decision.effect = PolicyEffect::Allow;
         decision.rationale = i18n::t("Full access mode is on; the approval prompt was skipped");
     }
     let risk_level = if has(ToolCapability::Shell) {
-        "high"
+        RiskLevel::High
     } else {
-        "medium"
+        RiskLevel::Medium
     };
     let triaged = if decision.effect == PolicyEffect::Ask {
         maybe_auto_approve(ctx, &call, &digest, risk_level).await
@@ -258,28 +230,23 @@ pub(super) async fn execute_tool(
 
     match decision.effect {
         PolicyEffect::Deny => {
-            let _ = decide(ctx, &call, "deny", &decision.rationale);
+            let _ = decide(ctx, &call, PolicyEffect::Deny, &decision.rationale);
             return deny_result(&call, &decision.rationale);
         }
         PolicyEffect::Ask if triaged => {}
         PolicyEffect::Ask => {
-            if let Err(error) = decide(ctx, &call, "ask", &decision.rationale) {
+            if let Err(error) = decide(ctx, &call, PolicyEffect::Ask, &decision.rationale) {
                 return tool_not_executed(
                     &call,
                     &format!("Action not executed: journal write failed ({error})."),
                 );
             }
-            let Some(approver) = ctx.services.approver() else {
-                let rationale = i18n::t("Approval component is unavailable; denied by default");
-                let _ = decide(ctx, &call, "deny", &rationale);
-                return deny_result(&call, &rationale);
-            };
+            let approver = ctx.deps.approver.clone();
             let risk = if has(ToolCapability::Shell) {
                 i18n::t("Irreversible: code execution and permissions")
             } else {
                 i18n::t("Reversible: data modification")
             };
-            // Approval has its own timeout, independent of any run budget.
             let expires_in_secs = env_u64("PHI_APPROVAL_TIMEOUT_SECS", 300);
             let spec = phi_contracts::ports::ApprovalSpec {
                 session_id: ctx.session_id.clone(),
@@ -289,7 +256,7 @@ pub(super) async fn execute_tool(
                 args_preview: journal_args_preview(&call.tool_id, &call.input),
                 action_digest: digest.clone(),
                 risk,
-                risk_level: risk_level.to_string(),
+                risk_level,
                 expires_in_secs,
             };
             let pending = match approver.request(spec) {
@@ -297,7 +264,7 @@ pub(super) async fn execute_tool(
                 Err(error) => {
                     let rationale =
                         i18n::t_args("Failed to create approval: {error}", &[("error", error)]);
-                    let _ = decide(ctx, &call, "deny", &rationale);
+                    let _ = decide(ctx, &call, PolicyEffect::Deny, &rationale);
                     return deny_result(&call, &rationale);
                 }
             };
@@ -323,7 +290,7 @@ pub(super) async fn execute_tool(
                 let rationale = outcome.note.unwrap_or_else(|| {
                     i18n::t_args("Approval outcome: {status}", &[("status", status)])
                 });
-                let _ = decide(ctx, &call, "deny", &rationale);
+                let _ = decide(ctx, &call, PolicyEffect::Deny, &rationale);
                 if ctx.cancel.is_cancelled() {
                     return ToolExecOutcome {
                         block: ContentBlock::tool_result(
@@ -353,16 +320,19 @@ pub(super) async fn execute_tool(
             }
             set_status(ctx, RunState::Running);
             publish_agent_status(ctx, AgentStatus::Running, None);
-            // Approval is bound to the resolved resource identity and content,
-            // not just the path string. Recompute and compare before running.
             let current = action_digest_for(ctx, &call);
             if current != pending.action_digest {
                 let rationale =
                     i18n::t("The action changed after approval; the approval is no longer valid");
-                let _ = decide(ctx, &call, "deny", &rationale);
+                let _ = decide(ctx, &call, PolicyEffect::Deny, &rationale);
                 return deny_result(&call, &rationale);
             }
-            if let Err(error) = decide(ctx, &call, "allow", &i18n::t("Human approval granted")) {
+            if let Err(error) = decide(
+                ctx,
+                &call,
+                PolicyEffect::Allow,
+                &i18n::t("Human approval granted"),
+            ) {
                 return tool_not_executed(
                     &call,
                     &format!("Action not executed: journal write failed ({error})."),
@@ -370,7 +340,7 @@ pub(super) async fn execute_tool(
             }
         }
         PolicyEffect::Allow => {
-            if let Err(error) = decide(ctx, &call, "allow", &decision.rationale) {
+            if let Err(error) = decide(ctx, &call, PolicyEffect::Allow, &decision.rationale) {
                 return tool_not_executed(
                     &call,
                     &format!("Action not executed: journal write failed ({error})."),
@@ -379,21 +349,7 @@ pub(super) async fn execute_tool(
         }
     }
 
-    if ctx.services.sandbox().is_none() {
-        let error =
-            "Sandbox component is unavailable; execution denied (never run without isolation)"
-                .to_string();
-        publish_tool_failed(ctx, &call, &error);
-        return ToolExecOutcome {
-            block: ContentBlock::tool_result(call.id.clone(), error, true),
-            cancelled: false,
-            images: Vec::new(),
-            unknown_side_effect: false,
-        };
-    }
-    // The tool provider owns path resolution/exec via the same port.
-
-    let Some(tool) = ctx.services.find_tool(&call.tool_id) else {
+    let Some(tool) = ctx.deps.tools.find(&call.tool_id) else {
         let error = format!("No tool implementation: {tool_id}", tool_id = call.tool_id);
         publish_tool_failed(ctx, &call, &error);
         return ToolExecOutcome {
@@ -417,7 +373,6 @@ pub(super) async fn execute_tool(
         };
     }
 
-    // The start record must be durable before the side effect begins.
     if let Err(error) = ctx.bus.publish(
         &ctx.session_id,
         "plugin-loop",
@@ -432,8 +387,6 @@ pub(super) async fn execute_tool(
         );
     }
 
-    // Progress is throttled to one event per second per call so a chatty
-    // plugin cannot flood the journal or the UI refresh loop.
     let progress_bus = ctx.bus.clone();
     let progress_session = ctx.session_id.clone();
     let progress_tool = call.tool_id.clone();
@@ -472,12 +425,10 @@ pub(super) async fn execute_tool(
         parent_run_id: ctx.parent_run_id.clone(),
         work_mode: ctx.work_mode,
         lead_scale: ctx.lead_scale,
-        image: ctx.services.image(),
+        image: ctx.deps.image.clone(),
         progress: Some(progress),
     };
     let started = Instant::now();
-    // ToolSearch is answered from the live tool catalog: the loop owns the
-    // activation state, so the tool itself only renders what it finds.
     let result = if call.tool_id == "ToolSearch" {
         let matches = resolve_tool_search(ctx, &call.input);
         Ok(ToolOutput {
@@ -486,16 +437,12 @@ pub(super) async fn execute_tool(
             images: Vec::new(),
         })
     } else {
-        // Do not drop this future on cancellation: the execution layer
-        // (sandbox) receives the token, kills the process tree and only then
-        // returns. Racing it against the token here would abandon the
-        // termination confirmation.
         tool.invoke(&call, &tool_ctx, ctx.cancel.clone()).await
     };
 
     match result {
         Ok(mut output) => {
-            if let Some(plugins) = ctx.services.plugins() {
+            if let Some(plugins) = ctx.deps.plugins.as_ref() {
                 if let Some(update) = plugins
                     .after_tool(
                         ToolAfterHookInput {
@@ -523,8 +470,6 @@ pub(super) async fn execute_tool(
                 .blob
                 .put(output.content.as_bytes())
                 .unwrap_or_else(|_| "unavailable".to_string());
-            // The side effect already happened. If its completion record
-            // cannot be persisted, report that the audit trail is incomplete.
             if let Err(error) = ctx.bus.publish(
                 &ctx.session_id,
                 "plugin-loop",
@@ -603,7 +548,7 @@ pub(super) async fn compact_tool_output(
     blob_ref: &str,
 ) -> String {
     let cap = crate::tools::output_cap(&call.tool_id);
-    let Some(decision) = ctx.services.decision() else {
+    let Some(decision) = ctx.deps.decision.as_ref() else {
         return truncate_chars(&content, cap);
     };
     let config = decision.compaction();
@@ -666,7 +611,7 @@ pub(super) async fn compact_tool_output(
     let compacted = match strategy.as_str() {
         "keep_full" => return truncate_chars(&content, cap),
         "summarize" => {
-            let summary = match ctx.services.auxiliary() {
+            let summary = match ctx.deps.auxiliary.as_ref() {
                 Some(auxiliary) if auxiliary.summarizer_ready() => {
                     match tokio::time::timeout(
                         Duration::from_secs(20),
@@ -724,9 +669,6 @@ pub(super) fn head_tail(content: &str, blob_ref: &str) -> String {
     format!("{head}\n… (truncated; full output: {blob_ref})\n{tail}")
 }
 
-/// Compute the approval-bound action digest, including resolved resource
-/// identity and content hash so a changed file, a swapped junction or a
-/// different target invalidates an earlier approval.
 pub(super) fn action_digest_for(ctx: &RunContext, call: &ToolCall) -> String {
     let mut resources = Vec::new();
     if let Some(requested) = call
@@ -736,19 +678,15 @@ pub(super) fn action_digest_for(ctx: &RunContext, call: &ToolCall) -> String {
         .and_then(|value| value.as_str())
     {
         let requested = workspace_relative(&ctx.workspace, requested);
-        let (resolved, kind, content_hash) = match ctx.services.sandbox() {
-            Some(sandbox) => match sandbox.resolve_path(&ctx.workspace, &requested) {
+        let (resolved, kind, content_hash) =
+            match ctx.deps.sandbox.resolve_path(&ctx.workspace, &requested) {
                 Ok(path) => {
-                    // Only writes bind file contents; reading a large file must
-                    // not pay for a content hash the approval never uses.
                     let hash_contents = matches!(call.tool_id.as_str(), "Write" | "Edit");
                     let (kind, content_hash) = resource_identity(&path, hash_contents);
                     (path.to_string_lossy().to_string(), kind, content_hash)
                 }
                 Err(_) => ("<unresolved>".to_string(), "denied", None),
-            },
-            None => ("<no-sandbox>".to_string(), "unknown", None),
-        };
+            };
         resources.push(ResourceIdentity {
             requested,
             resolved,
@@ -762,7 +700,7 @@ pub(super) fn action_digest_for(ctx: &RunContext, call: &ToolCall) -> String {
 pub(super) fn decide(
     ctx: &RunContext,
     call: &ToolCall,
-    decision: &str,
+    decision: PolicyEffect,
     rationale: &str,
 ) -> Result<(), String> {
     ctx.bus
@@ -772,7 +710,7 @@ pub(super) fn decide(
             &DomainEvent::ToolInvokeDecided {
                 invocation_id: call.id.clone(),
                 run_id: ctx.run_id.clone(),
-                decision: decision.to_string(),
+                decision,
                 rationale: rationale.to_string(),
             },
         )
@@ -801,11 +739,6 @@ pub(super) fn publish_tool_failed(ctx: &RunContext, call: &ToolCall, error: &str
     );
 }
 
-/// Match a tool block to its parsed invalid entry. Exact id first. Only a
-/// tool call whose id was generated during normalization may consume an
-/// entry whose id is empty; otherwise a valid call could be rejected merely
-/// because another call to the same tool was malformed. Consumed entries are
-/// removed so one malformed call cannot mark two tool calls.
 pub(super) fn take_invalid_call(
     invalid: &mut Vec<InvalidToolCall>,
     call_id: &str,
@@ -832,12 +765,7 @@ pub(super) fn take_invalid_call(
     None
 }
 
-/// Human- and model-facing explanation for a tool call whose streamed
-/// arguments could not be parsed. It names the tool, includes the parser error
-/// and a bounded raw prefix, and asks for a corrected call.
 pub(super) fn invalid_tool_message(call: &InvalidToolCall) -> String {
-    // Malformed arguments can contain a partially written secret. Redact
-    // before the text is persisted in the transcript and journal.
     let raw = redact_secrets(&call.raw_arguments).text;
     format!(
         "Tool {tool} was not executed: the model sent arguments that are not valid JSON. Parser error: {error}. Raw arguments (truncated): {raw}. Re-issue the tool call with valid JSON arguments.",
@@ -860,10 +788,6 @@ pub(super) fn deny_result(call: &ToolCall, rationale: &str) -> ToolExecOutcome {
     }
 }
 
-/// Audit preview for the journal. Memory facts are redacted at admission, so
-/// their pre-admission copy must not be journaled in the clear; the action
-/// digest still binds the full arguments. This builds the preview from the raw
-/// input because `args_preview` may truncate large payloads into a string.
 pub(super) fn journal_args_preview(tool_id: &str, input: &Value) -> Value {
     match tool_id {
         "MemoryWrite" => {
@@ -966,7 +890,6 @@ mod tests {
         assert_eq!(matched.name, "Write");
         assert!(invalid.is_empty());
 
-        // A valid call must not consume an entry that belongs to another call.
         let mut invalid = vec![InvalidToolCall {
             id: String::new(),
             name: "Write".to_string(),

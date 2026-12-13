@@ -1,9 +1,3 @@
-//! Auxiliary text roles: session titles, memory maintenance and summaries.
-//!
-//! These are service calls, not agents: no Turn, Run or Step is created. Each
-//! role is bound to a provider/model in `auxiliary.json` and requires an
-//! explicit egress grant.
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -16,7 +10,6 @@ use tokio_util::sync::CancellationToken;
 
 use crate::json_store::JsonStore;
 use crate::memory::dream::{self, DreamOp, DreamPlan, DreamState};
-use phi_contracts::SLOT_AUXILIARY_INVOKE;
 use phi_contracts::auxiliary::{
     AUX_MEMORY_MAINTENANCE, AUX_ROLES, AUX_SESSION_TITLE, AUX_SUMMARIZER, AuxiliaryPort,
     AuxiliaryRoleInput, AuxiliaryRoleView, DreamReport, DreamStatusView, MaintenanceProposalView,
@@ -25,22 +18,17 @@ use phi_contracts::auxiliary::{
 use phi_contracts::memory::{
     MemoryAddOutcome, MemoryAddRequest, MemoryEpisodeInput, MemoryListFilter, MemoryPort, Principal,
 };
-use phi_contracts::ports::{ModelRequest, ThinkingEffort};
-use phi_contracts::services::Services;
+use phi_contracts::ports::{ModelPort, ModelRequest, SessionPort, ThinkingEffort};
 use phi_domain::memory::{EpisodeSource, MemoryRecord, MemoryScope, MemoryState, SourceTrust};
 use phi_domain::message::{ChatMessage, ContentBlock};
 use phi_i18n as i18n;
 use phi_kernel::event_bus::EventBus;
-use phi_kernel::lifecycle::{Plugin, PluginContext};
 use phi_kernel::ports::{ClockPort, IdPort, LogPort};
-use phi_kernel::registry::Contribution;
 
 const MAINTENANCE_FACT_THRESHOLD: u64 = 20;
 const MAX_MAINTENANCE_FACTS: usize = 200;
 const MAX_MAINTENANCE_CHARS: usize = 60_000;
 const MAX_FACT_CHARS: usize = 2_000;
-/// Dreaming shares the memory-maintenance role. It runs no more than once per
-/// cooldown, even if more facts arrive.
 const DREAM_FACT_THRESHOLD: u64 = 20;
 const DREAM_COOLDOWN_HOURS: i64 = 6;
 
@@ -69,12 +57,16 @@ struct MaintenanceState {
     last_run_at: Option<String>,
 }
 
+pub struct AuxiliaryDeps {
+    pub model: Arc<dyn ModelPort>,
+    pub session: Arc<dyn SessionPort>,
+    pub memory: Option<Arc<dyn MemoryPort>>,
+}
+
 pub struct AuxiliaryPlugin {
-    services: Arc<Services>,
+    deps: AuxiliaryDeps,
     config: JsonStore<AuxiliaryConfig>,
     maintenance: JsonStore<MaintenanceState>,
-    /// Memory root: dreams live under `<memory_root>/dreams/`, bookkeeping in
-    /// `<memory_root>/dream.json`.
     memory_root: PathBuf,
     dream_state: JsonStore<DreamState>,
     bus: Arc<EventBus>,
@@ -86,7 +78,7 @@ pub struct AuxiliaryPlugin {
 impl AuxiliaryPlugin {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        services: Arc<Services>,
+        deps: AuxiliaryDeps,
         config_path: std::path::PathBuf,
         maintenance_path: std::path::PathBuf,
         memory_root: std::path::PathBuf,
@@ -97,7 +89,7 @@ impl AuxiliaryPlugin {
     ) -> Self {
         let dream_state = JsonStore::load(memory_root.join("dream.json"));
         Self {
-            services,
+            deps,
             config: JsonStore::load(config_path),
             maintenance: JsonStore::load(maintenance_path),
             memory_root,
@@ -120,7 +112,6 @@ impl AuxiliaryPlugin {
 
     fn role_view(&self, role: &str) -> AuxiliaryRoleView {
         let config = self.role(role);
-        let model_available = self.services.model().is_some();
         let (configured, egress, provider_id, model, thinking) = match &config {
             Some(config) => (
                 true,
@@ -131,13 +122,11 @@ impl AuxiliaryPlugin {
             ),
             None => (false, false, None, String::new(), None),
         };
-        let ready = configured && egress && model_available;
+        let ready = configured && egress;
         let reason = if !configured {
             Some(i18n::t("This auxiliary role is not configured"))
         } else if !egress {
             Some(i18n::t("Auxiliary egress is not granted for this role"))
-        } else if !model_available {
-            Some(i18n::t("Model gateway is not available"))
         } else {
             None
         };
@@ -177,10 +166,7 @@ impl AuxiliaryPlugin {
                 &[("role", role.to_string())],
             ));
         }
-        let model = self
-            .services
-            .model()
-            .ok_or_else(|| i18n::t("Model gateway is not available"))?;
+        let model = self.deps.model.clone();
         let resolved = model.resolve_model_on(config.provider_id.as_deref(), &config.model);
         let call_id = self.ids.new_id("aux");
         let aggregate = session_id.unwrap_or("node");
@@ -269,7 +255,7 @@ impl AuxiliaryPlugin {
     }
 
     fn principal(&self, project_id: Option<&str>) -> Option<Principal> {
-        let session = self.services.session()?;
+        let session = self.deps.session.clone();
         Some(Principal {
             user_id: session.node_id(),
             project_id: project_id.map(str::to_string),
@@ -283,8 +269,9 @@ impl AuxiliaryPlugin {
         project_id: Option<&str>,
     ) -> Result<(Principal, Vec<MemoryRecord>, u64), String> {
         let memory = self
-            .services
-            .memory()
+            .deps
+            .memory
+            .clone()
             .ok_or_else(|| i18n::t("Memory store is not available"))?;
         let principal = self
             .principal(project_id)
@@ -303,7 +290,6 @@ impl AuxiliaryPlugin {
                 offset: 0,
             },
         )?;
-        // User-scope facts are not project-bound; include them explicitly.
         let user_facts = memory.list(
             &principal,
             &MemoryListFilter {
@@ -401,9 +387,7 @@ impl AuxiliaryPort for AuxiliaryPlugin {
         if !self.title_ready() {
             return Ok(None);
         }
-        let Some(session) = self.services.session() else {
-            return Ok(None);
-        };
+        let session = self.deps.session.clone();
         let Some(view) = session.get_session(session_id) else {
             return Ok(None);
         };
@@ -520,8 +504,9 @@ impl AuxiliaryPort for AuxiliaryPlugin {
             return Err(i18n::t("The memory maintenance role is not ready"));
         }
         let memory = self
-            .services
-            .memory()
+            .deps
+            .memory
+            .clone()
             .ok_or_else(|| i18n::t("Memory store is not available"))?;
         let (principal, records, active) = self.active_facts(project_id.as_deref())?;
         let _ = self.bus.publish(
@@ -813,9 +798,7 @@ impl AuxiliaryPort for AuxiliaryPlugin {
     }
 
     fn dream_ready(&self) -> bool {
-        self.maintenance_ready()
-            && self.services.memory().is_some()
-            && self.services.session().is_some()
+        self.maintenance_ready() && self.deps.memory.is_some()
     }
 
     fn dream_status(&self) -> DreamStatusView {
@@ -824,10 +807,8 @@ impl AuxiliaryPort for AuxiliaryPlugin {
         let due = ready && self.dream_is_due(&state);
         let reason = if !self.maintenance_ready() {
             self.role_view(AUX_MEMORY_MAINTENANCE).reason
-        } else if self.services.memory().is_none() {
+        } else if self.deps.memory.is_none() {
             Some(i18n::t("Memory store is not available"))
-        } else if self.services.session().is_none() {
-            Some(i18n::t("Session store is not available"))
         } else {
             None
         };
@@ -860,13 +841,11 @@ impl AuxiliaryPort for AuxiliaryPlugin {
             return Err(i18n::t("The memory maintenance role is not ready"));
         }
         let memory = self
-            .services
-            .memory()
+            .deps
+            .memory
+            .clone()
             .ok_or_else(|| i18n::t("Memory store is not available"))?;
-        let session = self
-            .services
-            .session()
-            .ok_or_else(|| i18n::t("Session store is not available"))?;
+        let session = self.deps.session.clone();
         let (principal, records, active) = self.active_facts(project_id.as_deref())?;
         let transcripts = dream::collect_transcripts(session.as_ref(), max_transcripts);
         let dream_id = self.ids.new_id("dream");
@@ -899,8 +878,6 @@ impl AuxiliaryPort for AuxiliaryPlugin {
         let (plan, mut skipped) = match dream::parse_plan(&response, &records, &transcripts) {
             Ok(parsed) => parsed,
             Err(error) => {
-                // A failed dream keeps its partial output for inspection and
-                // never touches the memory store.
                 let snapshot = dream::write_failed_snapshot(
                     &self.memory_root,
                     &dream_id,
@@ -1030,7 +1007,7 @@ impl AuxiliaryPort for AuxiliaryPlugin {
 
 impl AuxiliaryPlugin {
     fn dream_is_due(&self, state: &DreamState) -> bool {
-        let Some(memory) = self.services.memory() else {
+        let Some(memory) = self.deps.memory.as_ref() else {
             return false;
         };
         let Some(principal) = self.principal(None) else {
@@ -1076,9 +1053,6 @@ impl AuxiliaryPlugin {
         Ok(())
     }
 
-    /// Apply the safe half of a dream plan through the memory port. User-scope
-    /// changes, corrections and invalidations stay pending; forget never
-    /// appears in a plan at all.
     fn apply_dream(
         &self,
         memory: &Arc<dyn MemoryPort>,
@@ -1174,7 +1148,6 @@ impl AuxiliaryPlugin {
                         Err(error) => report.skipped.push(error),
                     }
                 }
-                // Invalidation is a destructive judgment: a human confirms it.
                 DreamOp::Invalidate { .. } => {}
             }
         }
@@ -1300,18 +1273,4 @@ fn parse_operations(text: &str) -> Result<Vec<Value>, String> {
         .and_then(Value::as_array)
         .cloned()
         .ok_or_else(|| i18n::t("The memory maintenance response has no operations array"))
-}
-
-impl Plugin for AuxiliaryPlugin {
-    fn id(&self) -> &'static str {
-        "plugin-auxiliary"
-    }
-
-    fn activate(&self, _ctx: &PluginContext) -> Result<Vec<Contribution>, String> {
-        Ok(vec![Contribution {
-            plugin_id: self.id().to_string(),
-            slot: SLOT_AUXILIARY_INVOKE.to_string(),
-            id: "default".to_string(),
-        }])
-    }
 }

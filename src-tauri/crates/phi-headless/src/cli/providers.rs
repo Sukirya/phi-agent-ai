@@ -1,5 +1,3 @@
-//! `providers` command parsing.
-
 use phi_contracts::provider::{Gateway, ModelSpec, ProviderInput};
 use phi_i18n as i18n;
 
@@ -7,9 +5,6 @@ use super::Command;
 use super::common::{parse_id, take_flag};
 
 pub(super) fn parse_providers(rest: &[String]) -> Result<Command, String> {
-    // `--gateway` is accepted anywhere in the argument list and removed
-    // before subcommand parsing. It selects which isolated provider file the
-    // command operates on; omitting it keeps the main (chat/auxiliary) gateway.
     let (gateway, rest) = split_gateway(rest)?;
     let Some(sub) = rest.first().map(String::as_str) else {
         return Ok(Command::ProvidersList { gateway });

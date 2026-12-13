@@ -1,9 +1,3 @@
-//! Headless shell sinks.
-//!
-//! Every durable event is written as one JSON line on stdout. Logs go to
-//! stderr (see `adapters::system::StderrLog`), so a test can parse stdout
-//! without filtering human text.
-
 use std::io::{Write, stdout};
 
 use phi_contracts::stream::{ModelStreamEvent, StreamPort};
@@ -18,7 +12,6 @@ impl JsonlEventSink {
         Self { enabled: true }
     }
 
-    /// Suppress event lines while keeping the final result line.
     pub fn quiet() -> Self {
         Self { enabled: false }
     }

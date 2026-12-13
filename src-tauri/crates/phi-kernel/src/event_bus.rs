@@ -7,12 +7,8 @@ use serde_json::Value;
 
 use super::ports::{ClockPort, IdPort, JournalPort, LogPort};
 
-/// Current on-disk event envelope version. Readers reject newer versions
-/// instead of silently dropping fields they do not understand.
 pub const EVENT_SCHEMA_VERSION: u32 = 1;
 
-/// A subscriber of the event stream. Invoked synchronously after the event has
-/// been durably appended to the journal (persist first, notify second).
 pub trait EventSink: Send + Sync {
     fn on_event(&self, record: &EventRecord);
 }
@@ -37,9 +33,6 @@ pub struct EventBus {
     log: Arc<dyn LogPort>,
     sinks: Mutex<Vec<Arc<dyn EventSink>>>,
     versions: Mutex<HashMap<String, u64>>,
-    /// Serializes sequence allocation, journal append and sink notification so
-    /// concurrent publishers cannot produce seq inversions or let live
-    /// projections observe a different order than journal replay.
     publish_lock: Mutex<()>,
     read_only: AtomicBool,
     seq: AtomicU64,
@@ -65,9 +58,6 @@ impl EventBus {
         }
     }
 
-    /// Turn the bus into a projector without a writer. Read-only shells still
-    /// replay the journal and notify sinks, but any accidental publish fails
-    /// instead of writing to a data directory owned by another process.
     pub fn set_read_only(&self) {
         self.read_only.store(true, Ordering::SeqCst);
     }
@@ -76,13 +66,10 @@ impl EventBus {
         self.sinks.lock().unwrap().push(sink);
     }
 
-    /// Shared logger for projections that need to report skipped records.
     pub fn log(&self) -> &Arc<dyn LogPort> {
         &self.log
     }
 
-    /// Append a domain event. The payload is serialized as-is so the kernel
-    /// never needs to know the concrete event type.
     pub fn publish<T: Serialize>(
         &self,
         aggregate_id: &str,
@@ -127,8 +114,6 @@ impl EventBus {
             return Err(format!("journal append failed: {e}"));
         }
 
-        // Commit the sequence numbers only after the journal accepted the
-        // record. A failed append must not leave memory ahead of the log.
         self.versions
             .lock()
             .unwrap()
@@ -142,17 +127,10 @@ impl EventBus {
         Ok(record)
     }
 
-    /// Latest durable sequence number. Attach subscribers read it before
-    /// replaying a journal slice to establish a high-water mark: every record
-    /// at or below it is already durable, so replay and live delivery can be
-    /// joined without losing an event.
     pub fn current_seq(&self) -> u64 {
         self.seq.load(Ordering::SeqCst)
     }
 
-    /// Durable records with `seq > after`, in journal order. The torn-tail
-    /// tolerance matches [`EventBus::restore`]: a crash artifact at the end is
-    /// skipped loudly, mid-file corruption is an error.
     pub fn records_since(&self, after: u64) -> Result<Vec<EventRecord>, String> {
         let lines = self.journal.read_all()?;
         let total = lines.len();
@@ -178,8 +156,6 @@ impl EventBus {
         Ok(records)
     }
 
-    /// Re-read the journal and seed seq/aggregate versions. Returns the parsed
-    /// records in journal order. Must be called before subscribing projections.
     pub fn restore(&self) -> Result<Vec<EventRecord>, String> {
         let lines = self.journal.read_all()?;
         let mut records = Vec::with_capacity(lines.len());
@@ -206,15 +182,12 @@ impl EventBus {
                     records.push(record);
                 }
                 Err(e) if index + 1 == total => {
-                    // A torn final line is a crash artifact; skip it loudly.
                     self.log.warn(&format!(
                         "skipping unreadable journal tail (line {}): {e}",
                         index + 1
                     ));
                 }
                 Err(e) => {
-                    // Mid-file corruption is not a crash tail. Refusing to
-                    // start is safer than silently losing earlier events.
                     return Err(format!("journal line {} is unreadable: {e}", index + 1));
                 }
             }

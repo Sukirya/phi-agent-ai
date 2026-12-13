@@ -1,5 +1,3 @@
-//! Parser for `serve` and `attach` arguments.
-
 use std::net::SocketAddr;
 
 use phi_attach::PeerRole;

@@ -1,5 +1,3 @@
-//! Shared helpers used by the individual command parsers.
-
 use phi_i18n as i18n;
 
 pub(super) fn parse_id(rest: &[String], position: usize) -> Result<String, String> {

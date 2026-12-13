@@ -58,17 +58,14 @@ pub(super) fn env_f64(key: &str, default: f64) -> f64 {
         .unwrap_or(default)
 }
 
-/// Whether the image generator is ready in this run.
 pub(super) fn image_ready(ctx: &RunContext) -> bool {
-    ctx.services
-        .image()
+    ctx.deps
+        .image
+        .as_ref()
         .map(|image| image.status().ready)
         .unwrap_or(false)
 }
 
-/// Whether a tool may be exposed in this run. Shared by the initial catalog
-/// and by ToolSearch activation so a deferred match cannot bypass the role,
-/// work-mode or image-readiness filters.
 pub(super) fn tool_allowed(ctx: &RunContext, image_ready: bool, tool: &ToolDefinition) -> bool {
     if !ctx.fusion && tool.capabilities.contains(&ToolCapability::AgentControl) {
         return false;
@@ -101,9 +98,6 @@ pub(super) fn tool_allowed(ctx: &RunContext, image_ready: bool, tool: &ToolDefin
     true
 }
 
-/// Resolve a `ToolSearch` query to the definitions that are both matched and
-/// allowed in this run. Activation and result rendering share this function so
-/// the model is never told a tool is callable when it was not activated.
 pub(super) fn resolve_tool_search(ctx: &RunContext, input: &Value) -> Vec<ToolDefinition> {
     let query = input
         .get("query")
@@ -114,7 +108,7 @@ pub(super) fn resolve_tool_search(ctx: &RunContext, input: &Value) -> Vec<ToolDe
         .and_then(Value::as_u64)
         .unwrap_or(crate::tools::search::default_max_results() as u64)
         as usize;
-    let definitions = ctx.services.tool_definitions();
+    let definitions = ctx.deps.tools.definitions();
     crate::tools::search::matches(&definitions, query, max_results)
         .into_iter()
         .filter(|definition| tool_allowed(ctx, image_ready(ctx), definition))

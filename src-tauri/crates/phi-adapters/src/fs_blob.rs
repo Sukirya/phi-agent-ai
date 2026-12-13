@@ -7,7 +7,6 @@ use phi_kernel::ports::BlobPort;
 
 use phi_kernel::fs_atomic::write_atomic;
 
-/// Content-addressed blob store: sha256(content) -> file.
 pub struct FsBlobStore {
     root: PathBuf,
 }
@@ -31,8 +30,6 @@ impl BlobPort for FsBlobStore {
         let hash = Sha256::digest(bytes);
         let content_ref = hex::encode(hash);
         let path = self.path_for(&content_ref)?;
-        // A zero-length file is a crashed write; replace it instead of trusting
-        // the hash-named path forever.
         let intact = fs::metadata(&path)
             .map(|metadata| metadata.len() > 0)
             .unwrap_or(false);

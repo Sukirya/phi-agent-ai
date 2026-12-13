@@ -1,9 +1,3 @@
-//! Artifact classification and preview reading.
-//!
-//! Publishing is a tool in [`crate::tools`]; this module holds the shared
-//! file classification so the tool and the shell's preview command agree on
-//! what an artifact is and how it can be shown.
-
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -12,8 +6,6 @@ use phi_contracts::artifacts::ArtifactKind;
 use phi_contracts::ports::SandboxPort;
 use phi_i18n as i18n;
 
-/// Preview cap for the side panel. Larger files are truncated with a notice;
-/// the full file stays on disk and reachable through its folder.
 pub const MAX_PREVIEW_BYTES: usize = 1024 * 1024;
 
 const SNIFF_BYTES: usize = 8 * 1024;
@@ -22,8 +14,6 @@ const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mkdn",
 
 const HTML_EXTENSIONS: &[&str] = &["html", "htm", "xhtml"];
 
-/// Extensions that are text even though the content could theoretically be
-/// binary. Anything not listed here falls back to a NUL/UTF-8 sniff.
 const TEXT_EXTENSIONS: &[&str] = &[
     "txt",
     "text",
@@ -104,8 +94,6 @@ const TEXT_EXTENSIONS: &[&str] = &[
     "patch",
 ];
 
-/// A file resolved inside the workspace, with the classification the tool
-/// result and the preview panel both use.
 #[derive(Clone, Debug)]
 pub struct ResolvedArtifact {
     pub absolute: PathBuf,
@@ -115,15 +103,12 @@ pub struct ResolvedArtifact {
     pub kind: ArtifactKind,
 }
 
-/// Text content read for the side panel.
 #[derive(Clone, Debug)]
 pub struct ArtifactText {
     pub content: String,
     pub truncated: bool,
 }
 
-/// Resolve a workspace-relative path and classify the file it names. The
-/// file must exist and be a regular file; directories are not artifacts.
 pub fn resolve(
     sandbox: &dyn SandboxPort,
     workspace: &Path,
@@ -167,9 +152,6 @@ pub fn resolve(
     })
 }
 
-/// Classify by extension first, then by content. A known text extension wins
-/// even if the file contains a stray NUL; the preview read reports binary
-/// content honestly instead of silently rendering replacement characters.
 pub fn classify(name: &str, head: &[u8]) -> ArtifactKind {
     if let Some(extension) = extension(name) {
         if MARKDOWN_EXTENSIONS.contains(&extension.as_str()) {
@@ -192,8 +174,6 @@ pub fn classify(name: &str, head: &[u8]) -> ArtifactKind {
     }
 }
 
-/// Read at most [`MAX_PREVIEW_BYTES`] of a text file. Binary content is
-/// rejected rather than rendered as mojibake.
 pub fn read_preview(path: &Path) -> Result<ArtifactText, String> {
     let mut file = fs::File::open(path).map_err(|error| {
         i18n::t_args(
@@ -227,8 +207,6 @@ pub fn read_preview(path: &Path) -> Result<ArtifactText, String> {
     })
 }
 
-/// Decode UTF-8, trimming an incomplete trailing character when the preview
-/// cap split a multi-byte sequence. Genuinely invalid UTF-8 is rejected.
 fn decode_text(bytes: &[u8], truncated: bool) -> Option<String> {
     match std::str::from_utf8(bytes) {
         Ok(text) => Some(text.to_string()),
@@ -267,8 +245,6 @@ fn extension(name: &str) -> Option<String> {
         .map(|extension| extension.to_ascii_lowercase())
 }
 
-/// True when the prefix is UTF-8 or ends inside a multi-byte character (the
-/// sniff window may cut one in half).
 fn looks_like_utf8(bytes: &[u8]) -> bool {
     match std::str::from_utf8(bytes) {
         Ok(_) => true,

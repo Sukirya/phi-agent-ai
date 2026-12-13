@@ -1,9 +1,3 @@
-//! Test sidecar used by `tests/plugin_system.rs`.
-//!
-//! Speaks protocol v1 over JSONL on stdin/stdout. It is a normal executable
-//! inside a copied plugin package, so the tests exercise the same command
-//! resolution, initialization and request path as a third-party plugin.
-
 use std::io::{self, BufRead, Write};
 
 use serde_json::{Value, json};
@@ -20,7 +14,6 @@ fn main() {
             continue;
         };
         let Some(id) = message.get("id").cloned() else {
-            // Notifications: only shutdown matters.
             if message.get("method").and_then(Value::as_str) == Some("shutdown") {
                 break;
             }

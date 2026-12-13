@@ -6,15 +6,12 @@ use async_trait::async_trait;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
-use phi_contracts::SLOT_APPROVAL_DECIDE;
 use phi_contracts::ports::{ApprovalOutcome, ApprovalSpec, ApprovalStatus, ApproverPort};
 use phi_domain::events::DomainEvent;
 use phi_domain::view::PendingApprovalView;
 use phi_i18n as i18n;
 use phi_kernel::event_bus::EventBus;
-use phi_kernel::lifecycle::{Plugin, PluginContext};
 use phi_kernel::ports::{ClockPort, IdPort};
-use phi_kernel::registry::Contribution;
 
 struct Pending {
     view: PendingApprovalView,
@@ -24,8 +21,6 @@ struct Pending {
     expires_at: Instant,
 }
 
-/// Human approver. Auxiliary-model approval is a post-MVP item; the port is
-/// already shaped for it.
 pub struct HumanApprover {
     bus: Arc<EventBus>,
     ids: Arc<dyn IdPort>,
@@ -41,20 +36,6 @@ impl HumanApprover {
             clock,
             pending: Mutex::new(HashMap::new()),
         }
-    }
-}
-
-impl Plugin for HumanApprover {
-    fn id(&self) -> &'static str {
-        "plugin-approver"
-    }
-
-    fn activate(&self, _ctx: &PluginContext) -> Result<Vec<Contribution>, String> {
-        Ok(vec![Contribution {
-            plugin_id: self.id().to_string(),
-            slot: SLOT_APPROVAL_DECIDE.to_string(),
-            id: "human".to_string(),
-        }])
     }
 }
 
@@ -109,7 +90,6 @@ impl ApproverPort for HumanApprover {
                 expires_at,
             },
         ) {
-            // Never leave an unaddressable pending entry behind.
             self.pending.lock().unwrap().remove(&approval_id);
             return Err(error);
         }
@@ -210,7 +190,7 @@ impl ApproverPort for HumanApprover {
             "plugin-approver",
             &DomainEvent::ApprovalResolved {
                 approval_id: approval_id.to_string(),
-                status: outcome.status.as_str().to_string(),
+                status: outcome.status,
                 by: outcome.by,
             },
         );

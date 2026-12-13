@@ -1,11 +1,3 @@
-//! Attach client: pairing and authenticated connections.
-//!
-//! The client stores its own Ed25519 identity plus one pin per node. A pin
-//! records the node's public key, TLS certificate fingerprint and device id;
-//! subsequent connections verify both the certificate and the signed
-//! `Welcome`, so neither a replaced certificate nor a substituted server goes
-//! unnoticed.
-
 use std::collections::VecDeque;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -36,7 +28,6 @@ const COMMAND_TIMEOUT: Duration = Duration::from_secs(60);
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
-/// An attach failure with a stable code where the protocol provides one.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AttachError {
@@ -65,15 +56,12 @@ impl fmt::Display for AttachError {
 
 impl std::error::Error for AttachError {}
 
-/// A node this client has paired with and pinned.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairedServer {
     pub name: String,
     pub node_id: String,
-    /// The URL that completed the last connection, tried first.
     pub url: String,
-    /// Every candidate from the pairing link, in preference order.
     pub urls: Vec<String>,
     pub server_public_key: String,
     pub tls_fingerprint: String,
@@ -90,7 +78,6 @@ struct ServersFile {
     servers: Vec<PairedServer>,
 }
 
-/// The client side of attach state: identity key and pinned servers.
 pub struct ClientStore {
     dir: PathBuf,
 }
@@ -191,9 +178,6 @@ struct Opened {
     nonce: String,
 }
 
-/// Pair with a node using a connection link. The first reachable candidate
-/// wins; both the TLS certificate and the signed welcome are checked against
-/// the values carried in the link.
 pub async fn pair(
     data_dir: &Path,
     link: &str,
@@ -304,7 +288,6 @@ pub async fn pair(
     }))
 }
 
-/// Connect to a paired node, verifying the pinned identity again.
 pub async fn connect(
     data_dir: &Path,
     server: &PairedServer,
@@ -368,8 +351,6 @@ pub async fn connect(
                             continue;
                         }
                         if role != server.role {
-                            // The operator may have re-paired with another
-                            // role; trust the fresh answer for this session.
                             let mut updated = server.clone();
                             updated.role = role;
                             let _ = store.save_server(updated);
@@ -389,7 +370,6 @@ pub async fn connect(
                 };
                 let mut connected = server.clone();
                 if connected.url != url {
-                    // Remember the candidate that actually worked.
                     connected.url = url.clone();
                     let _ = store.save_server(connected.clone());
                 }
@@ -538,7 +518,6 @@ async fn read_frame(socket: &mut Socket, timeout: Duration) -> Result<ServerFram
     }
 }
 
-/// An authenticated attach connection.
 pub struct AttachConnection {
     socket: Socket,
     pending: VecDeque<ServerFrame>,
@@ -557,8 +536,6 @@ impl fmt::Debug for AttachConnection {
 }
 
 impl AttachConnection {
-    /// Send a command and wait for its result. Frames that are not this
-    /// command's result (events, stream deltas) are kept for [`Self::next_frame`].
     pub async fn command(&mut self, command: Command) -> Result<CommandOutcome, AttachError> {
         let command_id = format!("cmd_{}", uuid::Uuid::new_v4().simple());
         let expires_at = (chrono::Utc::now() + chrono::Duration::seconds(DEFAULT_COMMAND_TTL_SECS))
@@ -567,9 +544,6 @@ impl AttachConnection {
             .await
     }
 
-    /// Send a command with an explicit id and expiry. Callers that retry
-    /// after a lost acknowledgement reuse the same id so the node returns the
-    /// original result instead of executing twice.
     pub async fn command_with_id(
         &mut self,
         command_id: &str,
@@ -623,7 +597,6 @@ impl AttachConnection {
         }
     }
 
-    /// The next frame, buffered or live. Times out when the node is silent.
     pub async fn next_frame(&mut self, timeout: Duration) -> Result<ServerFrame, AttachError> {
         if let Some(frame) = self.pending.pop_front() {
             return Ok(frame);

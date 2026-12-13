@@ -1,22 +1,10 @@
 use std::sync::Arc;
 
-use phi_contracts::SLOT_POLICY_EVALUATE;
 use phi_contracts::ports::{
     PolicyDecision, PolicyEffect, PolicyInput, PolicyPort, SandboxPort, SideEffect, ToolCapability,
 };
 use phi_i18n as i18n;
-use phi_kernel::lifecycle::{Plugin, PluginContext};
-use phi_kernel::registry::Contribution;
 
-/// Default policy for the MVP.
-///
-/// - reads inside the workspace: allow
-/// - writes inside the workspace: allow (previous content is backed up)
-/// - shell execution: read-only and project-verification commands are allowed
-///   without approval; anything else asks, with an explicit deny list for
-///   destructive commands
-/// - anything else / outside the workspace: deny
-/// - no matching rule = deny (least privilege)
 pub struct DefaultPolicyPlugin {
     sandbox: Arc<dyn SandboxPort>,
 }
@@ -39,20 +27,6 @@ impl DefaultPolicyPlugin {
     }
 }
 
-impl Plugin for DefaultPolicyPlugin {
-    fn id(&self) -> &'static str {
-        "plugin-policy"
-    }
-
-    fn activate(&self, _ctx: &PluginContext) -> Result<Vec<Contribution>, String> {
-        Ok(vec![Contribution {
-            plugin_id: self.id().to_string(),
-            slot: SLOT_POLICY_EVALUATE.to_string(),
-            id: "default".to_string(),
-        }])
-    }
-}
-
 const DANGEROUS_PATTERNS: &[&str] = &[
     "rm -rf /",
     "rm -rf ~",
@@ -67,9 +41,6 @@ const DANGEROUS_PATTERNS: &[&str] = &[
     "> /dev/sda",
 ];
 
-/// Classification for the safe-command whitelist. This is a security gate,
-/// unlike the presentation-only classifier in the frontend: it is deliberately
-/// conservative and returns `Other` for anything it cannot parse.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ShellClass {
     ReadOnly,
@@ -89,10 +60,6 @@ const VERIFY_SCRIPTS: &[&str] = &[
     "format",
 ];
 
-/// Shell arguments are resolved by the shell, not by the workspace sandbox.
-/// Reject anything that can escape the workspace before classifying a command
-/// as safe: absolute/drive/UNC paths, home expansion, explicit parent
-/// traversal, and attached short-option paths such as `-o/tmp/out`.
 fn argument_escapes_workspace(word: &str) -> bool {
     if word.starts_with('-') && (word.contains('/') || word.contains('\\')) {
         return true;
@@ -104,9 +71,6 @@ fn argument_escapes_workspace(word: &str) -> bool {
         .is_some_and(|(_, value)| path_escapes_workspace(value))
 }
 
-/// Catch Windows separators and drive prefixes in the raw command. The token
-/// parser follows Unix quoting rules on Unix hosts, which would otherwise
-/// consume `\` as an escape and hide `..\secret` from the token check.
 fn raw_command_escapes_workspace(command: &str) -> bool {
     let lower = command.to_ascii_lowercase();
     if lower.contains("../") || lower.contains("..\\") || lower.contains("\\\\") {
@@ -132,8 +96,6 @@ fn path_escapes_workspace(value: &str) -> bool {
     if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
         return true;
     }
-    // `git show HEAD:/etc/passwd` and `HEAD:../../secret` are outside the
-    // workspace even though they do not start with a slash.
     if value.contains(":/") || value.contains(":..") {
         return true;
     }
@@ -142,8 +104,6 @@ fn path_escapes_workspace(value: &str) -> bool {
         .any(|part| part == "..")
 }
 
-/// Windows commands accept `/b`, `/s` and `/a:d` as switches. Treat those as
-/// options rather than Unix-style absolute paths.
 fn is_windows_switch(value: &str) -> bool {
     let Some(rest) = value.strip_prefix('/') else {
         return false;
@@ -173,9 +133,6 @@ fn is_escape(character: char, quote: Option<char>) -> bool {
 
 fn classify_shell(command: &str) -> ShellClass {
     let normalized = strip_safe_redirections(command);
-    // The shell expands variables, ANSI-C quoting and brace lists after this
-    // check runs, so `$`, `{` and `}` can synthesize an absolute path or leak
-    // environment variables. Anything containing them must force approval.
     if normalized.trim().is_empty()
         || normalized.chars().any(|character| {
             matches!(
@@ -351,8 +308,6 @@ fn shell_words(segment: &str) -> Option<Vec<String>> {
 }
 
 fn classify_segment(raw: &str, args: &[String]) -> Option<ShellClass> {
-    // Only bare command names are safe: `/tmp/cat` or `.\cat` would execute a
-    // binary chosen by the model while still matching the allowlist name.
     if raw.contains('/') || raw.contains('\\') {
         return None;
     }
@@ -404,8 +359,6 @@ fn classify_segment(raw: &str, args: &[String]) -> Option<ShellClass> {
                 Some(ShellClass::ReadOnly)
             }
         }
-        // sed scripts can execute commands through the `e` command; there is
-        // no reliable way to validate a script, so it always asks.
         "sed" => None,
         "sort" => {
             if has_option(
@@ -493,8 +446,6 @@ fn classify_segment(raw: &str, args: &[String]) -> Option<ShellClass> {
 fn classify_git(args: &[String]) -> Option<ShellClass> {
     let subcommand = args.first()?.to_ascii_lowercase();
     let rest = &args[1..];
-    // Git can delegate to external diff/textconv drivers and pagers. Any of
-    // these turns an otherwise read-only subcommand into code execution.
     if rest.iter().any(|arg| {
         matches!(
             arg.as_str(),
@@ -683,8 +634,6 @@ impl PolicyPort for DefaultPolicyPlugin {
     fn evaluate(&self, input: &PolicyInput) -> PolicyDecision {
         let has = |capability| input.capabilities.contains(&capability);
 
-        // Order matters: the most dangerous capability wins when a tool
-        // declares more than one.
         if has(ToolCapability::PluginExecution) {
             return PolicyDecision {
                 effect: PolicyEffect::Ask,

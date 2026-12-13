@@ -1,11 +1,3 @@
-//! Attach protocol v1: a typed command/event contract between a shell and a
-//! node that owns a session.
-//!
-//! The same contract backs the loopback and LAN transports; TLS and the
-//! WebSocket framing are adapters, not part of the message model. Durable
-//! events are forwarded as-is (`EventRecord`), transient model deltas as
-//! `ModelStreamEvent`, and every command answers with a typed outcome.
-
 use serde::{Deserialize, Serialize};
 
 use phi_contracts::stream::ModelStreamEvent;
@@ -13,21 +5,14 @@ use phi_domain::view::SessionSummary;
 use phi_kernel::event_bus::EventRecord;
 use phi_node::{Bootstrap, SessionDetail};
 
-/// Wire protocol version. Both sides reject a mismatch instead of guessing.
 pub const PROTOCOL_VERSION: u32 = 1;
 
-/// Commands carry a client-chosen expiry. The default keeps a queued approval
-/// or cancel from taking effect long after the user made the decision.
 pub const DEFAULT_COMMAND_TTL_SECS: i64 = 120;
 
-/// How long a command id remains deduplicated across restarts.
 pub const COMMAND_RETENTION_SECS: i64 = 7 * 24 * 60 * 60;
 
-/// Upper bound on remembered command ids; old entries are pruned first.
 pub const COMMAND_LOG_LIMIT: usize = 2000;
 
-/// Stable machine-readable error codes. The message beside a code is for
-/// humans and may be localized.
 pub mod error_code {
     pub const UNAUTHORIZED: &str = "unauthorized";
     pub const PROTOCOL_VERSION: &str = "protocol_version";
@@ -40,8 +25,6 @@ pub mod error_code {
     pub const INTERNAL: &str = "internal";
 }
 
-/// What a paired device may do. `view` is a read-only attachment; `control`
-/// may also send messages, cancel runs and resolve approvals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PeerRole {
@@ -66,7 +49,6 @@ impl PeerRole {
     }
 }
 
-/// One frame the node sends to an attached shell.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(
     tag = "type",
@@ -74,15 +56,11 @@ impl PeerRole {
     rename_all_fields = "camelCase"
 )]
 pub enum ServerFrame {
-    /// First frame of every connection: a fresh nonce the client signs.
     Challenge {
         protocol_version: u32,
         node_id: String,
         nonce: String,
     },
-    /// Authentication succeeded. The signature covers
-    /// [`welcome_signing_message`] with the same nonce; the client verifies
-    /// it against the server key pinned during pairing.
     Welcome {
         protocol_version: u32,
         node_id: String,
@@ -91,9 +69,6 @@ pub enum ServerFrame {
         role: PeerRole,
         signature: String,
     },
-    /// Result of a command, matched by `command_id`. A duplicate command id
-    /// returns the stored result instead of executing again. `code` is one of
-    /// [`error_code`] when the result failed.
     CommandResult {
         command_id: String,
         ok: bool,
@@ -104,19 +79,19 @@ pub enum ServerFrame {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         error: Option<String>,
     },
-    /// A durable domain event. `record.seq` is the resume cursor.
-    Event { record: EventRecord },
-    /// A transient model delta; never journaled.
-    Stream { event: ModelStreamEvent },
-    /// Application-level liveness answer. The WS Ping/Pong pair is also
-    /// answered.
+    Event {
+        record: EventRecord,
+    },
+    Stream {
+        event: ModelStreamEvent,
+    },
     Pong,
-    /// A protocol-level failure that ends the connection unless a client can
-    /// recover by reconnecting.
-    Error { code: String, message: String },
+    Error {
+        code: String,
+        message: String,
+    },
 }
 
-/// One frame a shell sends to the node.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(
     tag = "type",
@@ -124,9 +99,6 @@ pub enum ServerFrame {
     rename_all_fields = "camelCase"
 )]
 pub enum ClientFrame {
-    /// Authentication response to [`ServerFrame::Challenge`]. The signature
-    /// covers [`hello_signing_message`]. `pairing` is present only on the
-    /// first connection, when the device redeems a pairing link.
     Hello {
         protocol_version: u32,
         client_name: String,
@@ -138,8 +110,6 @@ pub enum ClientFrame {
         pairing: Option<PairingProof>,
         signature: String,
     },
-    /// A command. `expires_at` is RFC 3339; an expired command is rejected
-    /// instead of executed late.
     Command {
         command_id: String,
         expires_at: String,
@@ -147,7 +117,6 @@ pub enum ClientFrame {
     },
 }
 
-/// The single-use pairing secret carried inside a connection link.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairingProof {
@@ -155,7 +124,6 @@ pub struct PairingProof {
     pub secret: String,
 }
 
-/// Commands a shell may send. Mutating commands require the `control` role.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -180,8 +148,6 @@ pub enum Command {
     SessionDelete {
         session_id: String,
     },
-    /// Replay durable events for the session after `cursor`, then keep
-    /// streaming live ones. `cursor` is the last `seq` the shell already has.
     SessionSubscribe {
         session_id: String,
         #[serde(default)]
@@ -215,8 +181,6 @@ pub enum Command {
     DeviceRevoke {
         device_id: String,
     },
-    /// List pending pairing sessions. Read-only; the invites themselves are
-    /// minted on the node machine.
     PairingsList,
     PairingCancel {
         pairing_id: String,
@@ -224,8 +188,6 @@ pub enum Command {
 }
 
 impl Command {
-    /// Whether the command can change node state. View-only devices may only
-    /// run commands for which this returns false.
     pub fn is_mutation(&self) -> bool {
         match self {
             Self::Ping
@@ -269,7 +231,6 @@ impl Command {
     }
 }
 
-/// Typed result of a command.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -295,8 +256,6 @@ pub enum CommandOutcome {
     PairingCancelled { cancelled: bool },
 }
 
-/// A paired device as shown to operators. The public key is represented by a
-/// short fingerprint; the full key never needs to leave the node.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceInfo {
@@ -310,11 +269,9 @@ pub struct DeviceInfo {
     pub created_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_seen_at: Option<String>,
-    /// Whether a live attach connection currently exists.
     pub online: bool,
 }
 
-/// A pending, still redeemable pairing session.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairingInfo {
@@ -326,14 +283,10 @@ pub struct PairingInfo {
     pub expires_at: String,
 }
 
-/// Data signed by the device key in `Hello`. Binding the protocol version and
-/// the client key into the message keeps a signature from being replayed for
-/// another key or protocol.
 pub fn hello_signing_message(protocol_version: u32, nonce: &str, public_key: &str) -> Vec<u8> {
     format!("phi-attach/hello/{protocol_version}\n{nonce}\n{public_key}").into_bytes()
 }
 
-/// Data signed by the node key in `Welcome`.
 pub fn welcome_signing_message(
     protocol_version: u32,
     nonce: &str,

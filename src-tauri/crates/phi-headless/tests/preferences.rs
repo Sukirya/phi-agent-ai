@@ -1,7 +1,3 @@
-//! Interface preferences are node-wide: both shells read them from the
-//! bootstrap and every write must survive a restart. This test composes the
-//! same `Node` the desktop shell uses, without any Tauri surface.
-
 use std::path::PathBuf;
 
 use phi_node::{NodeConfig, compose};
@@ -62,9 +58,6 @@ fn preferences_default_and_persist_across_restarts() {
         let node = compose(config(&root)).expect("recompose after disable");
         assert!(!node.preferences().android_background_enabled);
     }
-
-    // The node keeps file handles open on Windows; the OS temp directory
-    // cleans the root up, matching the other headless tests.
 }
 
 #[test]

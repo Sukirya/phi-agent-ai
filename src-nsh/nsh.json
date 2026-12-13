@@ -1,0 +1,7 @@
+{
+  "name": "Phi Agent NSH",
+  "id": "com.sukirya.phi.nsh",
+  "appearance": "system",
+  "rust": ".",
+  "root": "App"
+}

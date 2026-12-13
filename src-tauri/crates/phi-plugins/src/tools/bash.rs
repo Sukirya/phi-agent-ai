@@ -1,8 +1,3 @@
-//! `Bash`: Claude Code's shell execution tool.
-//!
-//! On Windows the sandbox launches commands through Git Bash so the model can
-//! use the POSIX syntax it was trained on (see `sandbox::build_command`).
-
 use std::path::Path;
 use std::time::Duration;
 
@@ -109,9 +104,6 @@ pub(crate) async fn run(
                 None => "exit code: unknown (terminated by signal)\n".to_string(),
             });
 
-            // The pipeline head-truncates the whole result, so give stdout a
-            // fixed share and let stderr use whatever budget remains. This
-            // keeps both streams visible even when stdout is long.
             let cap = super::output_cap("Bash");
             let stdout_budget = cap * 6 / 10;
             let stdout = clip_stream("stdout", output.stdout.trim_end(), stdout_budget);
@@ -137,8 +129,6 @@ pub(crate) async fn run(
     }
 }
 
-/// Clip a stream to `budget` chars, reserving room for the omission marker so
-/// the stream plus marker stays within the budget.
 fn clip_stream(label: &str, text: &str, budget: usize) -> String {
     let total = text.chars().count();
     if total <= budget {

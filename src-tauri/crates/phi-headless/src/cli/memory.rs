@@ -1,5 +1,3 @@
-//! `memory` command parsing.
-
 use phi_contracts::memory::{
     ForgetSelector, MemoryAddRequest, MemoryEpisodeInput, MemoryListFilter, MemoryQuery,
 };
@@ -13,7 +11,6 @@ pub(super) fn parse_memory(rest: &[String]) -> Result<Command, String> {
     let Some(sub) = rest.first().map(String::as_str) else {
         return Ok(Command::MemoryList(MemoryListFilter::default()));
     };
-    // `memory --text foo` is accepted as `memory list --text foo`.
     if sub.starts_with('-') {
         return Ok(Command::MemoryList(parse_memory_list(rest)?));
     }

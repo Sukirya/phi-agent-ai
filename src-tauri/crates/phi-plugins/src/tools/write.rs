@@ -1,5 +1,3 @@
-//! `Write`: Claude Code's whole-file writer with automatic backups.
-
 use std::fs;
 use std::path::Path;
 

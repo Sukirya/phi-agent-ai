@@ -1,5 +1,3 @@
-//! `sessions` and `agents` command implementations.
-
 use crate::cli::GlobalOptions;
 
 use super::support::{open_node, print_json};

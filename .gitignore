@@ -45,9 +45,22 @@
 /.phi/
 /src-tauri/.phi/
 
+# Native GPUI desktop client
+!/src-gpui/
+!/src-gpui/**
+/src-gpui/target/
+/src-gpui/.phi/
+
 # Native Shell (independent of the Tauri workspace)
 !/src-nsh/
 !/src-nsh/**
 /src-nsh/target/
 /src-nsh/.nsh/
 /src-nsh/.phi/
+
+# Rune native UI (independent of the Tauri workspace)
+!/src-rune/
+!/src-rune/**
+/src-rune/target/
+/src-rune/.rune/
+/src-rune/.phi/

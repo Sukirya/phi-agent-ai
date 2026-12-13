@@ -1,10 +1,3 @@
-//! Optional model surfaces beyond the chat gateway: image generation, typed
-//! decisions, and auxiliary text roles (session titles, memory maintenance,
-//! summaries).
-//!
-//! All three are *service calls*: they never create a Turn, Run or Agent
-//! instance. They are optional ports; a node without them degrades honestly.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -13,14 +6,10 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
-// ─────────────────────────── image generation ───────────────────────────
-
-/// Full replacement input for `image.json`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ImageConfigInput {
     pub enabled: bool,
-    /// Gateway provider id; `None` uses the active provider.
     pub provider_id: Option<String>,
     pub model: String,
     pub size: Option<String>,
@@ -37,9 +26,7 @@ pub struct ImageStatus {
     pub configured: bool,
     pub enabled: bool,
     pub ready: bool,
-    /// Provider binding from `image.json`; `None` means "active provider".
     pub provider_id: Option<String>,
-    /// Display name of the provider that serves image calls; empty when none.
     pub provider_name: String,
     pub model: String,
     pub size: Option<String>,
@@ -48,7 +35,6 @@ pub struct ImageStatus {
     pub max_per_turn: u32,
     pub max_bytes: u64,
     pub egress_granted: bool,
-    /// Localized reason when the surface is not ready.
     pub reason: Option<String>,
 }
 
@@ -92,8 +78,6 @@ pub struct ImageResponse {
     pub usage: Option<ImageUsage>,
 }
 
-/// Optional image backend. Implementations own their endpoint, credential and
-/// asset storage; the model is always chosen by the user, never by an agent.
 #[async_trait]
 pub trait ImagePort: Send + Sync {
     fn status(&self) -> ImageStatus;
@@ -107,31 +91,21 @@ pub trait ImagePort: Send + Sync {
     fn list(&self, session_id: Option<&str>) -> Vec<ImageAsset>;
     fn delete(&self, asset_id: &str) -> Result<bool, String>;
     fn bytes(&self, asset_id: &str) -> Result<Vec<u8>, String>;
-    /// Metadata for an existing asset.
     fn asset(&self, asset_id: &str) -> Result<ImageAsset, String>;
-    /// Copy a user-selected image into the asset store. The image plugin owns
-    /// format sniffing and size limits so every shell uses the same rules.
     fn store_upload(&self, source: &Path, session_id: Option<&str>) -> Result<ImageAsset, String>;
-    /// The in-memory counterpart of [`Self::store_upload`], for shells whose
-    /// pickers hand back bytes instead of a filesystem path (Android content
-    /// URIs). `name` is only the attachment preview label.
     fn store_upload_bytes(
         &self,
         bytes: Vec<u8>,
         name: &str,
         session_id: Option<&str>,
     ) -> Result<ImageAsset, String>;
-    /// A `data:` URL suitable for an `<img>` preview. Bytes stay local.
     fn data_url(&self, asset_id: &str) -> Result<String, String>;
 }
-
-// ─────────────────────────── typed decisions ───────────────────────────
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DecisionConfigInput {
     pub enabled: bool,
-    /// Decision-gateway provider id; `None` uses the gateway's active provider.
     pub provider_id: Option<String>,
     pub model: String,
     pub timeout_ms: u64,
@@ -150,11 +124,8 @@ pub struct DecisionStatus {
     pub configured: bool,
     pub enabled: bool,
     pub ready: bool,
-    /// Provider binding from `decision.json`; `None` means "active provider".
     pub provider_id: Option<String>,
-    /// Display name of the provider that serves decision calls; empty when none.
     pub provider_name: String,
-    /// Decisions URL derived from the provider base URL; empty when unresolved.
     pub endpoint: String,
     pub model: String,
     pub timeout_ms: u64,
@@ -237,8 +208,6 @@ pub struct CompactionConfig {
     pub min_chars: usize,
 }
 
-/// Typed judgment layer. Implementations must not generate prose or execute
-/// tools; they return calibrated probabilities for code to branch on.
 #[async_trait]
 pub trait DecisionPort: Send + Sync {
     fn status(&self) -> DecisionStatus;
@@ -251,8 +220,6 @@ pub trait DecisionPort: Send + Sync {
         cancel: CancellationToken,
     ) -> Result<DecisionResponse, String>;
 }
-
-// ─────────────────────────── auxiliary text roles ───────────────────────────
 
 pub const AUX_SESSION_TITLE: &str = "session_title";
 pub const AUX_MEMORY_MAINTENANCE: &str = "memory_maintenance";
@@ -320,24 +287,13 @@ pub struct SettleReport {
     pub warnings: Vec<String>,
 }
 
-// ─────────────────────────── dreaming ───────────────────────────
-
-/// One offline consolidation ("dream") over the active memory and recent
-/// session transcripts.
-///
-/// A dream never modifies its inputs. It writes a new generation under
-/// `<data-dir>/memory/dreams/<dream_id>/` and reports what adopting that
-/// generation would change. `apply` performs the safe operations and moves the
-/// `current` pointer; it still never deletes a memory record.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DreamReport {
     pub dream_id: String,
     pub trigger: String,
-    /// `ready`, `failed-partial` or `skipped`.
     pub status: String,
     pub applied: bool,
-    /// Absolute path of the new generation directory.
     pub store_path: String,
     pub generation: u64,
     pub input_facts: u64,
@@ -349,9 +305,7 @@ pub struct DreamReport {
     pub invalidated: u64,
     pub distilled: u64,
     pub promoted: u64,
-    /// Stubs written because entries were merged or superseded.
     pub stubs: u64,
-    /// Previous-generation stubs resolved by this generation.
     pub swept: u64,
     pub applied_operations: u64,
     pub pending: Vec<MaintenanceProposalView>,
@@ -361,7 +315,6 @@ pub struct DreamReport {
     pub warnings: Vec<String>,
 }
 
-/// Last dream state for the settings page and the CLI.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DreamStatusView {
@@ -386,13 +339,11 @@ pub trait AuxiliaryPort: Send + Sync {
     fn title_ready(&self) -> bool;
     fn maintenance_ready(&self) -> bool;
     fn summarizer_ready(&self) -> bool;
-    /// Suggest a title for a session whose title is still the default.
     async fn suggest_title(
         &self,
         session_id: &str,
         cancel: CancellationToken,
     ) -> Result<Option<String>, String>;
-    /// Summarize text with the `summarizer` role. `None` when unbound.
     async fn summarize(
         &self,
         text: &str,
@@ -408,15 +359,9 @@ pub trait AuxiliaryPort: Send + Sync {
         cancel: CancellationToken,
     ) -> Result<MaintenanceReport, String>;
 
-    // ── dreaming (offline memory consolidation) ──
     fn dream_ready(&self) -> bool;
     fn dream_status(&self) -> DreamStatusView;
-    /// True when a background dream is due: the maintenance role is ready, the
-    /// active fact count grew past the threshold, and the success cooldown has
-    /// elapsed. Runs on the shell's settle path, never on a timer thread.
     fn dream_due(&self) -> bool;
-    /// Consolidate memory and recent transcripts into a new generation. The
-    /// input store is never modified; `apply` adopts the safe operations.
     async fn dream_memory(
         &self,
         project_id: Option<String>,

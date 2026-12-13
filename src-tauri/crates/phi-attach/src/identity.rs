@@ -1,10 +1,3 @@
-//! Ed25519 node and device identities.
-//!
-//! The public key is the identity: pairing binds a device key to a node, and
-//! every later connection proves possession of the private key by signing a
-//! fresh server nonce. Signatures are domain-separated by purpose and protocol
-//! version so a signature cannot be replayed in another role.
-
 use std::path::Path;
 
 use base64::Engine;
@@ -29,14 +22,11 @@ struct KeyFile {
     secret_key: String,
 }
 
-/// A signing identity backed by an Ed25519 key file.
 pub struct Identity {
     signing: SigningKey,
 }
 
 impl Identity {
-    /// Load the key at `path`, or create and persist a new one. The private
-    /// key file is written atomically; on Unix it is mode 0600.
     pub fn load_or_create(path: &Path) -> Result<Self, String> {
         if path.exists() {
             let raw = std::fs::read(path).map_err(|error| {
@@ -97,7 +87,6 @@ impl Identity {
         encode(&self.public_key())
     }
 
-    /// A short human-comparable fingerprint derived from the public key.
     pub fn fingerprint(&self) -> String {
         short_fingerprint(self.signing.verifying_key().as_bytes())
     }
@@ -107,8 +96,6 @@ impl Identity {
     }
 }
 
-/// Verify `signature_b64` over `message` with the given public key. Rejects
-/// non-canonical keys and signatures.
 pub fn verify(public_key_b64: &str, message: &[u8], signature_b64: &str) -> Result<(), String> {
     let key = decode_fixed::<KEY_LEN>(public_key_b64)?;
     let verifying =
@@ -151,7 +138,6 @@ pub fn random_bytes<const N: usize>() -> Result<[u8; N], String> {
     Ok(bytes)
 }
 
-/// Constant-time byte comparison for secrets and digests.
 pub fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
     if left.len() != right.len() {
         return false;
@@ -163,15 +149,12 @@ pub fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
     difference == 0
 }
 
-/// `ABCD-EF12`: the first four bytes of SHA-256, uppercased. Short enough to
-/// read aloud, long enough to notice a mismatch.
 pub fn short_fingerprint(key: &[u8]) -> String {
     let digest = Sha256::digest(key);
     let hex = hex::encode_upper(&digest[..4]);
     format!("{}-{}", &hex[..4], &hex[4..])
 }
 
-/// SHA-256 of a pairing secret, hex. Pairing stores keep only the hash.
 pub fn secret_hash(secret: &str) -> String {
     hex::encode(Sha256::digest(secret.as_bytes()))
 }

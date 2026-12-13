@@ -10,27 +10,10 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
-use phi_contracts::SLOT_SANDBOX_EXECUTE;
 use phi_contracts::ports::{BackgroundOutput, ExecOutput, SandboxPort};
 use phi_i18n as i18n;
-use phi_kernel::lifecycle::{Plugin, PluginContext};
-use phi_kernel::registry::Contribution;
 
 pub struct FsSandboxPlugin;
-
-impl Plugin for FsSandboxPlugin {
-    fn id(&self) -> &'static str {
-        "plugin-sandbox"
-    }
-
-    fn activate(&self, _ctx: &PluginContext) -> Result<Vec<Contribution>, String> {
-        Ok(vec![Contribution {
-            plugin_id: self.id().to_string(),
-            slot: SLOT_SANDBOX_EXECUTE.to_string(),
-            id: "fs-jail".to_string(),
-        }])
-    }
-}
 
 #[async_trait]
 impl SandboxPort for FsSandboxPlugin {
@@ -74,11 +57,6 @@ impl SandboxPort for FsSandboxPlugin {
         let suffix = joined
             .strip_prefix(ancestor)
             .map_err(|_| i18n::t("Failed to resolve path"))?;
-        // The ancestor was canonicalized, but the suffix was not. Walk it one
-        // component at a time so a symlink in the missing tail cannot redirect
-        // the final path outside the workspace. A dangling symlink makes
-        // `exists()` false, so it must be checked with `symlink_metadata` and
-        // rejected when its target cannot be resolved.
         let mut resolved = canonical_ancestor;
         for component in suffix.components() {
             resolved.push(component);
@@ -197,9 +175,6 @@ impl SandboxPort for FsSandboxPlugin {
     ) -> Result<String, String> {
         let mut cmd = workspace_command(workspace, command, &CancellationToken::new()).await?;
         let mut shells = background_shells().lock().unwrap();
-        // An exited entry can still hold unread output, so it is only reaped
-        // when the map is full; otherwise the model may still drain it. This
-        // keeps the map bounded without discarding a finished shell's report.
         if shells.len() >= MAX_BACKGROUND_SHELLS {
             for shell in shells.values_mut() {
                 if !shell.exited {
@@ -262,19 +237,13 @@ impl SandboxPort for FsSandboxPlugin {
         shell_id: &str,
         owner: &str,
     ) -> Result<BackgroundOutput, String> {
-        // Detect exit and, when the pipe readers have not reached EOF yet,
-        // wait briefly for them so the final bytes are not lost to the race
-        // between process exit and the reader tasks.
         let deadline = tokio::time::Instant::now() + Duration::from_millis(500);
         loop {
-            // End the guard's scope before awaiting so this future stays Send.
             {
                 let mut shells = background_shells().lock().unwrap();
                 let Some(shell) = shells.get_mut(shell_id) else {
                     return Err(format!("Unknown shell: {shell_id}"));
                 };
-                // Another session's shell is indistinguishable from an unknown
-                // one so its existence is not revealed.
                 if shell.owner != owner {
                     return Err(format!("Unknown shell: {shell_id}"));
                 }
@@ -307,15 +276,12 @@ impl SandboxPort for FsSandboxPlugin {
             let Some(shell) = shells.get(shell_id) else {
                 return Ok(false);
             };
-            // Hide other sessions' shells behind the unknown-id result.
             if shell.owner != owner {
                 return Ok(false);
             }
             let exited = shell.exited;
             let pid = shell.child.id();
             if exited {
-                // Stopping a finished shell is a no-op success; drop the entry
-                // now that no further output is expected.
                 shells.remove(shell_id);
                 return Ok(true);
             }
@@ -334,8 +300,6 @@ impl SandboxPort for FsSandboxPlugin {
 }
 
 const MAX_BACKGROUND_BYTES: usize = 1_000_000;
-/// Upper bound on live background shells across every session. Each entry can
-/// retain up to 2 MB of buffered output, so the map must stay bounded.
 const MAX_BACKGROUND_SHELLS: usize = 32;
 
 struct BackgroundShell {
@@ -343,8 +307,6 @@ struct BackgroundShell {
     child: tokio::process::Child,
     stdout: Arc<Mutex<Vec<u8>>>,
     stderr: Arc<Mutex<Vec<u8>>>,
-    /// Set by the pipe reader tasks once EOF is reached, so a poll that sees
-    /// the process exit can wait for the final bytes instead of racing them.
     stdout_done: Arc<AtomicBool>,
     stderr_done: Arc<AtomicBool>,
     stdout_read: usize,
@@ -394,8 +356,6 @@ where
     });
 }
 
-/// New bytes since the previous read. Pruning only shifts the window; the
-/// cursor is clamped so a pruned buffer still yields readable output.
 fn take_new_output(buffer: &Arc<Mutex<Vec<u8>>>, cursor: &mut usize) -> String {
     let buffer = buffer.lock().unwrap();
     let start = (*cursor).min(buffer.len());
@@ -406,8 +366,6 @@ fn take_new_output(buffer: &Arc<Mutex<Vec<u8>>>, cursor: &mut usize) -> String {
 
 const MAX_PIPE_BYTES: usize = 1_000_000;
 
-/// Keep reading the pipe so the child never blocks on a full buffer, but only
-/// retain the first `keep` bytes for the tool result.
 async fn drain_pipe<R>(mut pipe: R, keep: usize) -> (Vec<u8>, bool)
 where
     R: AsyncRead + Unpin,
@@ -451,10 +409,6 @@ async fn workspace_command(
 fn build_command(command: &str) -> Command {
     #[cfg(windows)]
     {
-        // Claude Code runs Windows commands through Git Bash, and models are
-        // trained on that POSIX environment (`ls`, `grep`, `$VAR`, ...). Use
-        // Git Bash whenever it can be found; fall back to cmd.exe only on
-        // machines without Git for Windows.
         if let Some(bash) = git_bash() {
             let mut cmd = Command::new(bash);
             cmd.arg("-c").arg(command);
@@ -468,8 +422,6 @@ fn build_command(command: &str) -> Command {
     {
         let mut cmd = Command::new("sh");
         cmd.arg("-c").arg(command);
-        // Give the shell its own process group so cancellation can terminate
-        // the whole tree, not just the shell.
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
@@ -487,7 +439,6 @@ fn git_bash() -> Option<&'static std::path::Path> {
 
 #[cfg(windows)]
 fn detect_git_bash() -> Option<PathBuf> {
-    // An explicit override wins, e.g. for portable Git installations.
     if let Ok(explicit) = std::env::var("PHI_GIT_BASH") {
         let path = PathBuf::from(explicit.trim());
         if path.is_file() {
@@ -528,8 +479,6 @@ async fn kill_process_tree(pid: Option<u32>, child: &mut tokio::process::Child) 
     let _ = child.start_kill();
 }
 
-/// Terminate a process id and its tree. Unix children run in their own process
-/// group (see `build_command`), so a negative pid kills the whole tree.
 async fn kill_pid(pid: Option<u32>) {
     #[cfg(windows)]
     if let Some(pid) = pid {
@@ -543,7 +492,6 @@ async fn kill_pid(pid: Option<u32>) {
     }
     #[cfg(unix)]
     if let Some(pid) = pid {
-        // Negative pid targets the process group created in `build_command`.
         unsafe {
             libc::kill(-(pid as i32), libc::SIGKILL);
         }
@@ -557,9 +505,6 @@ mod tests {
 
     const OWNER: &str = "test-session";
 
-    /// Background shells live in a process-global map shared by all tests.
-    /// Serialize the background tests so cap sweeps and id lookups stay
-    /// deterministic.
     static BG_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     fn temp_ws(name: &str) -> PathBuf {
@@ -574,8 +519,6 @@ mod tests {
         let sandbox = FsSandboxPlugin;
         assert!(sandbox.resolve_path(&ws, "../secret.txt").is_err());
         assert!(sandbox.resolve_path(&ws, "a/../../secret.txt").is_err());
-        // Drive letters only exist on Windows; on other systems this is an
-        // ordinary relative name that stays inside the workspace.
         #[cfg(windows)]
         assert!(sandbox.resolve_path(&ws, "C:/Windows/win.ini").is_err());
     }
@@ -668,8 +611,6 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         let output = output.expect("background output");
-        // Each poll consumes new bytes. Windows may report the output before
-        // the process exit, so the final poll alone can legitimately be empty.
         assert_eq!(stdout.matches("phi-bg-ok").count(), 1, "{stdout:?}");
         assert!(stderr.is_empty(), "{stderr:?}");
         assert!(!output.running);
@@ -719,12 +660,9 @@ mod tests {
             .await
             .unwrap();
 
-        // Another session sees the shell as unknown.
         assert!(sandbox.background_output(&id, "session-b").await.is_err());
         assert!(!sandbox.kill_background(&id, "session-b").await.unwrap());
 
-        // The owner can stop it; the entry is kept so its final output can be
-        // drained.
         assert!(sandbox.kill_background(&id, "session-a").await.unwrap());
         for _ in 0..100 {
             let output = sandbox.background_output(&id, "session-a").await.unwrap();
@@ -734,7 +672,6 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
 
-        // Stopping an already exited shell is a no-op success and removes it.
         assert!(sandbox.kill_background(&id, "session-a").await.unwrap());
         assert!(sandbox.background_output(&id, "session-a").await.is_err());
         assert!(!sandbox.kill_background(&id, "session-a").await.unwrap());
@@ -796,7 +733,6 @@ mod tests {
             std::env::temp_dir().join(format!("phi-win-dangling-{}", uuid::Uuid::new_v4()));
         let link = ws.join("link.txt");
         if symlink_file(&outside, &link).is_err() {
-            // Creating symlinks needs Developer Mode or elevation.
             return;
         }
 

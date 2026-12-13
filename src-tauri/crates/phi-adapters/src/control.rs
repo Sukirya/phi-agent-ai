@@ -1,9 +1,3 @@
-//! File-based control channel for shells that run in separate processes.
-//!
-//! `phi-headless approve` and `phi-headless cancel` cannot reach another
-//! process's memory, so they drop a command file in the data directory. A
-//! writable node watches the directory and applies the command in-process.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -62,8 +56,6 @@ pub fn take_cancels(data_dir: &Path) -> Vec<CancelCommand> {
     take_all(&cancels_dir(data_dir))
 }
 
-/// Remove command files left behind by a shell whose target process was not
-/// running. Otherwise a stale approval could be applied to a later process.
 pub fn clean_stale(data_dir: &Path, max_age: Duration) {
     for dir in [approvals_dir(data_dir), cancels_dir(data_dir)] {
         let Ok(entries) = fs::read_dir(&dir) else {

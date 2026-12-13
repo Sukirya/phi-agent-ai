@@ -1,17 +1,3 @@
-//! Runtime internationalization for human-facing text.
-//!
-//! Code and identifiers are English. Human-visible strings — approval
-//! rationales, run stop reasons, settings and CLI errors, logs — go through
-//! this module. Model-facing text (tool descriptions, tool results and tool
-//! errors, system prompts) stays plain English at the call site and is not
-//! part of the catalog; see `docs/40-runtime/tools-and-skills.md`. English is
-//! the canonical message id; the Chinese catalog is the only place that
-//! contains translated text.
-//!
-//! The language is process-wide because plugins are shared by every shell
-//! (desktop and headless). A shell may override it per run, and the selected
-//! language is persisted in `config.json` by `phi_node::compose`.
-
 use std::sync::atomic::{AtomicU8, Ordering};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,10 +43,6 @@ pub fn current() -> Lang {
     }
 }
 
-/// Resolve the language for a process.
-///
-/// Precedence: explicit override (CLI) > `PHI_LANG` > persisted config >
-/// locale environment variables > English.
 pub fn resolve(override_lang: Option<&str>, configured: Option<&str>) -> Lang {
     override_lang
         .and_then(Lang::parse)
@@ -82,7 +64,6 @@ fn env_lang(name: &str) -> Option<Lang> {
     })
 }
 
-/// Translate a message id. English ids fall through unchanged.
 pub fn t(msgid: &str) -> String {
     match current() {
         Lang::En => msgid.to_string(),
@@ -90,7 +71,6 @@ pub fn t(msgid: &str) -> String {
     }
 }
 
-/// Translate and substitute named placeholders written as `{name}`.
 pub fn t_args(msgid: &str, args: &[(&str, String)]) -> String {
     let mut text = t(msgid);
     for (name, value) in args {
@@ -101,7 +81,6 @@ pub fn t_args(msgid: &str, args: &[(&str, String)]) -> String {
 
 fn zh(msgid: &str) -> Option<&'static str> {
     Some(match msgid {
-        // Android task notification
         "Agent tasks" => "代理任务",
         "Agent tasks are active. Tap to return to phi-agent." => {
             "代理任务正在进行，点击返回 phi-agent。"
@@ -109,7 +88,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "Stop tasks" => "停止任务",
         "Android background execution is unavailable: {error}" => "Android 后台执行不可用：{error}",
 
-        // Generic
         "New session" => "新会话",
         "Unknown language {lang}; expected en or zh-CN" => "未知语言 {lang}；可选 en 或 zh-CN",
         "Unknown theme {theme}; expected system, light or dark" => {
@@ -119,12 +97,10 @@ fn zh(msgid: &str) -> Option<&'static str> {
             "未知发送键 {key}；可选 enter 或 mod_enter"
         }
 
-        // Tools
         "Missing path argument" => "缺少 path 参数",
         "Failed to read file: {error}" => "读取文件失败：{error}",
         "Not a file: {path}" => "不是文件：{path}",
 
-        // Artifacts
         "File not found: {path}" => "文件不存在：{path}",
         "This file is not a text artifact and cannot be previewed" => {
             "该文件不是文本文件，无法预览"
@@ -133,7 +109,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
             "该文件类型不支持预览，请打开它所在的文件夹"
         }
 
-        // Session
         "The process restarted while an approval was pending; the action was not executed. Review it and send the request again." => {
             "进程重启前正在等待审批，动作尚未执行。请核对后重新发起。"
         }
@@ -143,7 +118,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "(content could not be parsed)" => "（内容无法解析）",
         "(content is not readable)" => "（内容不可读）",
 
-        // Provider config
         "Unknown protocol {protocol}; expected anthropic_messages, openai_chat or openai_responses" => {
             "未知协议 {protocol}；可选：anthropic_messages、openai_chat、openai_responses"
         }
@@ -157,7 +131,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         }
         "API key is empty" => "API Key 为空",
 
-        // Sandbox
         "Sandbox is not available" => "沙箱不可用",
         "Workspace is not available: {error}" => "工作区不可用：{error}",
         "Access outside the workspace is denied" => "拒绝访问工作区之外的路径",
@@ -167,14 +140,12 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "Failed to start command: {error}" => "启动命令失败：{error}",
         "Failed to wait for command: {error}" => "等待命令失败：{error}",
 
-        // Approvals
         "Approval request does not exist or has expired" => "审批请求不存在或已过期",
         "Approval request has no waiting channel" => "审批请求没有等待通道",
         "Approver exited" => "审批者已退出",
         "Approval timed out; treated as rejected" => "审批超时，按拒绝处理",
         "Run was cancelled; approval is void" => "运行已取消，审批失效",
 
-        // Policy
         "Full access mode is on; the approval prompt was skipped" => {
             "完全访问模式已开启，已跳过审批提示"
         }
@@ -204,7 +175,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
             "记忆写入会经过准入，之后可以遗忘"
         }
 
-        // Memory
         "The candidate fact is empty or has no meaningful content" => "候选事实为空或没有实质内容",
         "The candidate fact is too long ({max} characters max)" => {
             "候选事实过长（最多 {max} 个字符）"
@@ -267,7 +237,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
             "memory forget 需要 --id、--scope、--project、--run 或 --all"
         }
 
-        // Provider store
         "Unknown provider: {id}" => "未知 provider：{id}",
         "Unknown gateway {gateway}; expected main, image or decision" => {
             "未知网关 {gateway}；可选 main、image、decision"
@@ -296,7 +265,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         }
         "Header {key} contains an invalid newline" => "header {key} 含有非法换行",
 
-        // Runtime loop
         "Session store is not available (session.store slot is missing)" => {
             "会话存储不可用（session.store 缺失）"
         }
@@ -338,7 +306,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
             "命令被终止，无法确认是否已产生副作用；运行进入待核对，不会自动重试。"
         }
 
-        // Node
         "Failed to create data directory: {error}" => "创建数据目录失败：{error}",
         "Failed to import provider environment variables: {error}" => {
             "provider 环境变量导入失败：{error}"
@@ -361,7 +328,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "Cancelled by user" => "用户取消",
         "Model gateway is not available" => "模型网关不可用",
 
-        // Model gateway / protocol
         "network: request failed: {error}" => "network: 请求失败：{error}",
         "network: failed to read response: {error}" => "network: 读取响应失败：{error}",
         "invalid_response: response is not valid JSON: {error}" => {
@@ -384,10 +350,8 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "SSE data is not valid JSON: {error}" => "SSE 数据不是合法 JSON：{error}",
         "SSE error: {message}" => "SSE 错误：{message}",
 
-        // Model gateway
         "No provider is configured; add one in Settings" => "还没有配置模型供应商；请在设置中添加",
 
-        // Headless CLI
         "Message is empty (use --message or pipe text through stdin)" => {
             "消息为空（用 --message 或从 stdin 输入）"
         }
@@ -415,7 +379,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "Internal error: index out of bounds ({flag})" => "内部错误：索引越界（{flag}）",
         "{flag} requires a value" => "{flag} 缺少值",
 
-        // Read-only shells and persistence
         "The node is read-only" => "该节点为只读模式",
         "Read-only shell" => "只读外壳",
         "Another phi-agent process is using this data directory" => {
@@ -434,14 +397,12 @@ fn zh(msgid: &str) -> Option<&'static str> {
             "运行在记录工具结果之前中断；动作可能已经执行。该运行需要人工核对，不会自动重试。"
         }
 
-        // Journal failures during a run
         "Failed to record the step start: {error}" => "记录步骤开始失败：{error}",
         "Failed to record the model call: {error}" => "记录模型调用失败：{error}",
         "Failed to record the model response: {error}" => "记录模型响应失败：{error}",
         "Failed to record the model failure: {error}" => "记录模型失败失败：{error}",
         "Failed to record the step completion: {error}" => "记录步骤完成失败：{error}",
 
-        // Subagent delegation
         "Unknown subagent model: {model}" => "未知子代理模型：{model}",
         "Subagent model {model} is more capable than the lead model" => {
             "子代理模型 {model} 强于主代理模型"
@@ -471,7 +432,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
             "agents 需要子命令：list <session-id> 或 show <agent-id>"
         }
 
-        // Image generation
         "Image generation is disabled" => "生图已禁用",
         "Image generation is not configured" => "生图尚未配置",
         "Image prompt egress is not granted" => "未授予图片提示词外发授权",
@@ -510,7 +470,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "Failed to write image metadata: {error}" => "写入图片元数据失败：{error}",
         "Failed to write image: {error}" => "写入图片失败：{error}",
 
-        // Decision model
         "The decision model is disabled" => "决策模型已禁用",
         "The decision model is not configured" => "决策模型尚未配置",
         "Decision state egress is not granted" => "未授予决策状态外发授权",
@@ -532,7 +491,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
             "由决策模型自动放行（概率 {probability}，阈值 {threshold}）"
         }
 
-        // Auxiliary roles
         "This auxiliary role is not configured" => "该辅助角色尚未配置",
         "Auxiliary egress is not granted for this role" => "未授予该辅助角色的外发授权",
         "Auxiliary role is not configured: {role}" => "辅助角色尚未配置：{role}",
@@ -565,7 +523,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "Memory store is not available" => "记忆存储不可用",
         "Session title is empty" => "会话标题为空",
 
-        // Dreaming (offline memory consolidation)
         "The memory consolidation model returned no JSON object" => {
             "记忆巩固模型没有返回 JSON 对象"
         }
@@ -610,7 +567,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         }
         "Failed to record the context compaction: {error}" => "无法记录上下文压缩：{error}",
 
-        // Optional-surface CLI
         "image requires a subcommand: configure, show, generate, list or delete" => {
             "image 需要子命令：configure、show、generate、list 或 delete"
         }
@@ -628,7 +584,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "Unknown argument: {arg}" => "未知参数：{arg}",
         "Background task failed: {error}" => "后台任务失败：{error}",
 
-        // Attach (see docs/50-distributed/attach-protocol.md)
         "Failed to read the key file {path}: {error}" => "无法读取密钥文件 {path}：{error}",
         "The key file {path} is not valid JSON: {error}" => {
             "密钥文件 {path} 不是有效的 JSON：{error}"
@@ -827,8 +782,6 @@ mod tests {
 
     #[test]
     fn core_messages_have_translations() {
-        // Model-facing tool text is intentionally absent: tool descriptions,
-        // results and errors stay plain English at their call sites.
         for msgid in [
             "New session",
             "Access outside the workspace is denied",

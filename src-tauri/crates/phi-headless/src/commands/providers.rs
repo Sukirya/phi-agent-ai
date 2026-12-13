@@ -1,5 +1,3 @@
-//! `providers` command implementations.
-
 use phi_contracts::provider::{Gateway, ProviderInput};
 use phi_i18n as i18n;
 

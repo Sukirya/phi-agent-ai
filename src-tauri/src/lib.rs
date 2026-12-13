@@ -1,6 +1,3 @@
-//! Desktop shell: platform paths, Tauri sinks, commands and the application
-//! entry point. All domain wiring lives in `phi-node`.
-
 mod api;
 mod app;
 #[cfg(any(target_os = "android", test))]
@@ -15,8 +12,6 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // The certificate verifier must be ready before the first HTTPS request;
-    // the model gateway can fetch models as soon as the UI is interactive.
     #[cfg(target_os = "android")]
     android::init_platform_certificates();
 

@@ -1,14 +1,3 @@
-//! Write-side secret redaction.
-//!
-//! User input, tool output and model output can all contain credentials. Every
-//! fact and episode passes through these rules before persistence. The rules
-//! are deliberately conservative: a false positive only loses a token, while a
-//! missed secret is stored forever.
-//!
-//! This is pattern matching, not entropy analysis. Unknown secret formats are
-//! still covered by the source-trust rule: unclassified content is stored with
-//! a low trust level and is never treated as confirmed knowledge.
-
 use std::sync::OnceLock;
 
 use regex::Regex;
@@ -54,8 +43,6 @@ fn rules() -> &'static Vec<Rule> {
     })
 }
 
-/// Result of redaction. `only_secret` means nothing but markers and punctuation
-/// remain, so there is no fact worth keeping.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Redacted {
     pub text: String,

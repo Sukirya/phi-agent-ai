@@ -1,6 +1,3 @@
-//! `Read`: Claude Code's line-numbered file reader, plus image attachments and
-//! text extraction for PDFs.
-
 use std::fs;
 use std::path::Path;
 
@@ -152,8 +149,6 @@ fn read_pdf(path: &Path, requested: &str, args: &Value) -> Result<ToolOutput, St
     })
 }
 
-/// Parse a `pages` argument: `"3"`, `"1-5"` or a comma-separated list such as
-/// `"1-2,5"`. Page numbers are 1-based and must fall inside the document.
 fn parse_pages(spec: &str, total: usize) -> Result<Vec<usize>, String> {
     let spec = spec.trim();
     if spec.is_empty() {
@@ -249,8 +244,6 @@ fn read_text(args: &Value, path: &Path, requested: &str) -> Result<ToolOutput, S
     })
 }
 
-/// Read a workspace file after the size and binary checks. Shared with Edit so
-/// both tools accept exactly the same files.
 pub(crate) fn load(path: &Path) -> Result<Vec<u8>, String> {
     let meta = fs::metadata(path).map_err(|error| format!("Failed to read file: {error}"))?;
     if !meta.is_file() {
@@ -268,8 +261,6 @@ pub(crate) fn load(path: &Path) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// Decode file bytes for display. The bool is true when invalid UTF-8 was
-/// replaced with U+FFFD (lossy decoding).
 pub(crate) fn decode(bytes: &[u8]) -> (String, bool) {
     match std::str::from_utf8(bytes) {
         Ok(text) => (text.to_string(), false),
@@ -292,8 +283,6 @@ mod tests {
     use crate::sandbox::FsSandboxPlugin;
     use std::path::PathBuf;
 
-    /// Standard 1x1 PNG, used to drive the image branch without a real
-    /// image backend.
     const ONE_PIXEL_PNG: &[u8] = &[
         137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 4,
         0, 0, 0, 181, 28, 12, 2, 0, 0, 0, 11, 73, 68, 65, 84, 120, 218, 99, 100, 248, 15, 0, 1, 5,
@@ -361,7 +350,6 @@ mod tests {
     #[test]
     fn notes_lossy_decode_of_invalid_utf8() {
         let ws = workspace("lossy");
-        // GBK-encoded "中文" followed by ASCII: valid GBK, invalid UTF-8.
         fs::write(ws.join("gbk.txt"), b"\xd6\xd0\xce\xc4\nASCII\n").unwrap();
         let out = read(json!({ "file_path": "gbk.txt" }), &ws)
             .unwrap()

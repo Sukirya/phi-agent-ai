@@ -1,12 +1,3 @@
-//! Fan-out of durable events and transient model deltas to attached shells.
-//!
-//! The hub is registered as the node's `EventSink` and `StreamPort` at
-//! composition time. Subscriptions are session-scoped; a subscriber that
-//! joins mid-run first replays the journal to a high-water mark and then
-//! receives live events. Events published while the replay is being read are
-//! buffered per subscriber and drained afterwards, so a slow journal read
-//! neither blocks publishers nor loses or reorders an event.
-
 use std::collections::HashMap;
 use std::sync::{Mutex, RwLock};
 
@@ -19,8 +10,6 @@ use crate::server::{Outbound, send_frame};
 struct Subscription {
     session_id: String,
     out: Outbound,
-    /// Live events arriving while the replay is in progress are buffered so
-    /// they cannot overtake replayed records.
     buffering: bool,
     buffered: Vec<EventRecord>,
 }
@@ -29,13 +18,9 @@ struct Subscription {
 struct HubState {
     next_id: u64,
     subscriptions: HashMap<u64, Subscription>,
-    /// run id to session id, learned from durable events. Transient stream
-    /// deltas carry only a run id; routing them without this map would leak a
-    /// session's deltas to every attached shell.
     run_sessions: HashMap<String, String>,
 }
 
-/// Event fan-out shared by the node and every attach connection.
 pub struct AttachHub {
     bus: RwLock<Option<std::sync::Arc<EventBus>>>,
     state: Mutex<HubState>,
@@ -49,15 +34,10 @@ impl AttachHub {
         })
     }
 
-    /// Bind the bus after `compose` returned. Sinks are registered during
-    /// composition, before the bus exists, so this two-phase wiring is the
-    /// only order that works without giving the hub a fake journal.
     pub fn bind_bus(&self, bus: std::sync::Arc<EventBus>) {
         *self.bus.write().unwrap() = Some(bus);
     }
 
-    /// Replay `cursor..=high_water` for the session, then deliver live events.
-    /// Returns a subscription id for [`AttachHub::unsubscribe`].
     pub fn subscribe(&self, session_id: &str, cursor: u64, out: Outbound) -> Result<u64, String> {
         let bus = self
             .bus
@@ -66,10 +46,6 @@ impl AttachHub {
             .clone()
             .ok_or_else(|| "attach hub is not bound to an event bus".to_string())?;
 
-        // Register as a buffering subscriber *before* reading the high-water
-        // mark. An event published between the read and registration would
-        // otherwise be neither replayed (its seq is above the mark) nor
-        // delivered live (the subscriber does not exist yet).
         let subscription_id = {
             let mut state = self.state.lock().unwrap();
             let id = state.next_id;
@@ -129,8 +105,6 @@ impl EventSink for AttachHub {
     fn on_event(&self, record: &EventRecord) {
         let mut state = self.state.lock().unwrap();
         if let Some(run_id) = record.payload.get("runId").and_then(|value| value.as_str()) {
-            // Terminal events end the run's stream; drop the mapping so a
-            // long-lived node does not accumulate one entry per finished run.
             let terminal = matches!(
                 record.payload.get("type").and_then(|value| value.as_str()),
                 Some(
@@ -256,7 +230,6 @@ mod tests {
         let (out, mut rx) = outbound_channel();
         let subscription = hub.subscribe("sess_1", 1, out).unwrap();
 
-        // Replay starts after cursor 1, so only seq 2 arrives.
         let frame = next_frame(&mut rx).await;
         match frame {
             ServerFrame::Event { record } => assert_eq!(record.seq, 2),

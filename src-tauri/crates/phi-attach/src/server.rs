@@ -1,12 +1,3 @@
-//! Attach server: TLS WebSocket endpoint, authentication, command execution
-//! and pairing.
-//!
-//! The server is a shell around the same `Node` the desktop app uses. It owns
-//! the data-directory lock, so it is the only writer; attached devices send
-//! commands and read events. Pairing links are single-use and expire; a
-//! paired device authenticates each connection by signing a fresh nonce with
-//! its Ed25519 key.
-
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -28,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 use phi_adapters::system::StderrLog;
 use phi_i18n as i18n;
 use phi_kernel::ports::LogPort;
-use phi_node::Node;
+use phi_node::{Node, SendOptions};
 
 use crate::hub::AttachHub;
 use crate::identity::{Identity, KEY_LEN, decode_fixed, encode, random_bytes, secret_hash};
@@ -44,7 +35,6 @@ use crate::store::{
 use crate::tls::{ServerTls, load_or_create_server_tls, tls_dir};
 use crate::token::{PairingLink, new_pairing_secret};
 
-/// Path the WebSocket upgrade must target.
 pub const ATTACH_PATH: &str = "/v1/attach";
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
@@ -70,11 +60,7 @@ pub(crate) fn send_frame(out: &Outbound, frame: &ServerFrame) {
 
 #[derive(Clone, Debug)]
 pub struct AttachServerConfig {
-    /// Defaults to loopback; binding a non-loopback address is an explicit
-    /// opt-in made by the shell (`serve --lan`).
     pub listen: SocketAddr,
-    /// Full `wss://host:port` URLs to advertise instead of the derived ones.
-    /// Empty means derive from the bound address.
     pub advertise_addresses: Vec<String>,
     pub pairing_ttl: Duration,
 }
@@ -100,12 +86,10 @@ struct ServerState {
     node_id: String,
     urls: Vec<String>,
     pairing_ttl: Duration,
-    /// Live connections per device, so a revoke can close them immediately.
     active: Mutex<HashMap<String, Vec<Outbound>>>,
     log: Arc<StderrLog>,
 }
 
-/// A running attach endpoint.
 pub struct AttachServer {
     state: Arc<ServerState>,
     local_addr: SocketAddr,
@@ -205,7 +189,6 @@ impl AttachServer {
         self.local_addr
     }
 
-    /// Candidate URLs advertised in pairing links, in preference order.
     pub fn urls(&self) -> &[String] {
         &self.urls
     }
@@ -226,8 +209,6 @@ impl AttachServer {
         &self.state.tls.fingerprint
     }
 
-    /// Mint a single-use pairing link. The plaintext secret appears only in
-    /// the returned link; the node stores its hash.
     pub fn create_invite(
         &self,
         label: Option<&str>,
@@ -294,8 +275,6 @@ impl ServerState {
         })
     }
 }
-
-// ─────────────────────────── listeners ─────────────────────────────────────
 
 async fn accept_loop(state: Arc<ServerState>, listener: TcpListener, shutdown: CancellationToken) {
     loop {
@@ -433,8 +412,6 @@ fn clean_stale_invites(data_dir: &Path) {
     }
 }
 
-// ─────────────────────────── connections ───────────────────────────────────
-
 async fn serve_connection(state: Arc<ServerState>, tcp: TcpStream) -> Result<(), String> {
     let _ = tcp.set_nodelay(true);
     let acceptor = TlsAcceptor::from(state.tls.config.clone());
@@ -506,8 +483,6 @@ async fn run_session(
     let auth = match authenticate(&state, &nonce, hello) {
         Ok(auth) => auth,
         Err(message) => {
-            // Tell the client why instead of closing silently; the client
-            // maps the code to a pairing or identity failure.
             send_frame(
                 &out,
                 &ServerFrame::Error {
@@ -515,7 +490,6 @@ async fn run_session(
                     message: message.clone(),
                 },
             );
-            // Give the writer task a moment to flush before the socket drops.
             tokio::time::sleep(Duration::from_millis(50)).await;
             return Err(message);
         }
@@ -620,9 +594,6 @@ fn authenticate(
 
     match state.devices.find_by_public_key(&public_key) {
         Some(device) => {
-            // A pairing proof on an already-paired key re-binds its label and
-            // role. An invalid proof fails instead of silently keeping the old
-            // role: the client asked for a pairing that did not happen.
             if let Some(proof) = pairing {
                 let session = state
                     .pairings
@@ -703,7 +674,6 @@ struct Connection {
     device_id: String,
     role: PeerRole,
     out: Outbound,
-    /// session id to hub subscription id
     subscriptions: HashMap<String, u64>,
     close_requested: bool,
 }
@@ -1007,7 +977,6 @@ impl Connection {
     }
 }
 
-/// Bound attacker-controlled device metadata before it enters the store.
 fn cap(value: &str, max_chars: usize) -> String {
     value.chars().take(max_chars).collect()
 }
@@ -1016,8 +985,6 @@ fn run_sync(node: &Node, command: Command) -> Result<CommandOutcome, String> {
     match command {
         Command::Ping => Ok(CommandOutcome::Pong),
         Command::Bootstrap => Ok(CommandOutcome::Bootstrap {
-            // Attached reads must not write to the journal, so bootstrap uses
-            // the side-effect-free snapshot even for control devices.
             bootstrap: node.snapshot(),
         }),
         Command::SessionList => Ok(CommandOutcome::SessionList {
@@ -1044,13 +1011,17 @@ fn run_sync(node: &Node, command: Command) -> Result<CommandOutcome, String> {
             thinking,
             attachment_ids,
         } => node
-            .send_message_full(
+            .send_message(
                 &session_id,
                 &text,
-                provider_id.as_deref(),
-                model.as_deref(),
-                thinking.as_deref(),
-                &attachment_ids,
+                SendOptions {
+                    provider_id: provider_id.as_deref(),
+                    model: model.as_deref(),
+                    thinking: thinking.as_deref(),
+                    attachment_ids: &attachment_ids,
+                    fusion: true,
+                    skill: None,
+                },
             )
             .map(|run_id| CommandOutcome::MessageSent { run_id }),
         Command::RunCancel { run_id } => Ok(CommandOutcome::RunCancelled {
@@ -1074,8 +1045,6 @@ fn run_sync(node: &Node, command: Command) -> Result<CommandOutcome, String> {
         }
     }
 }
-
-// ─────────────────────────── addressing ────────────────────────────────────
 
 fn candidate_urls(listen: SocketAddr, advertise: &[String]) -> Result<(Vec<String>, bool), String> {
     let port = listen.port();
@@ -1121,9 +1090,6 @@ fn url_for(ip: IpAddr, port: u16) -> String {
     }
 }
 
-/// Accept `host`, `host:port` or `wss://host[:port]` and return a full
-/// `wss://host[:port]/v1/attach` URL. Plain `ws://` is rejected: attach is
-/// always encrypted.
 fn normalize_advertised_url(value: &str, default_port: u16) -> Result<String, String> {
     let trimmed = value.trim().trim_end_matches('/');
     if trimmed.is_empty() {
@@ -1189,9 +1155,6 @@ fn is_loopback_url(url: &str) -> bool {
             .unwrap_or(false)
 }
 
-/// Best-effort LAN IPv4 of this machine. A UDP `connect` chooses a route
-/// without sending a packet; offline machines simply return `None`, and the
-/// link then advertises only loopback instead of guessing.
 fn detect_local_ip() -> Option<IpAddr> {
     let socket = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
     socket.connect((Ipv4Addr::new(203, 0, 113, 1), 9)).ok()?;
@@ -1202,7 +1165,6 @@ fn detect_local_ip() -> Option<IpAddr> {
     Some(ip)
 }
 
-/// Read a server's public info, used by `attach invite`.
 pub fn server_info(data_dir: &Path) -> Result<ServerInfo, String> {
     read_server_info(&server_info_path(&attach_dir(data_dir)))
 }

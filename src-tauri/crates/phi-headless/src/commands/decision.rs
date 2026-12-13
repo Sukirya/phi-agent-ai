@@ -1,5 +1,3 @@
-//! `decision` command implementations.
-
 use phi_contracts::auxiliary::DecisionConfigInput;
 
 use crate::cli::GlobalOptions;

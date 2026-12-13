@@ -1,5 +1,3 @@
-//! `--help` output for the headless shell.
-
 pub(crate) fn print_help() {
     eprintln!(
         r#"phi-headless — local-first agent node without a UI

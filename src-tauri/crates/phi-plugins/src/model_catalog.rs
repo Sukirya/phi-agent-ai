@@ -1,19 +1,3 @@
-//! Starter model metadata and name-based auto-configuration.
-//!
-//! The data lives in `assets/model-catalog.json` and is compiled into the
-//! binary. It is a convenience only: every value can be overridden in the
-//! settings UI, and the provider API can supply the live model list. An empty
-//! catalogue leaves the model as a manual spec with only its id.
-//!
-//! Entry fields: `patterns` (lower-case substrings matched against the model id
-//! after the vendor prefix is stripped; any one may match) and `requires`
-//! (every substring must also match, which separates variants such as
-//! `-flash` or `-pro`). `display` is a template with `{version}`; the version
-//! is read from the digits following `anchor` in the model id, so a new point
-//! release such as `gpt-6.5-luna` still shows its real version. `name` is the
-//! fallback when no version can be read. `scale` ranks capability from 1 to 5
-//! for delegation caps.
-
 use std::sync::OnceLock;
 
 use serde::Deserialize;
@@ -45,7 +29,6 @@ fn entries() -> &'static [CatalogEntry] {
 
 fn normalized(id: &str) -> String {
     let lower = id.trim().to_ascii_lowercase();
-    // OpenRouter-style ids prefix the vendor; match on the model part.
     lower.rsplit('/').next().unwrap_or(&lower).to_string()
 }
 
@@ -68,8 +51,6 @@ fn match_entry<'a>(entries: &'a [CatalogEntry], id: &str) -> Option<&'a CatalogE
         {
             continue;
         }
-        // A longer pattern and more required markers mean a more specific
-        // entry; the most specific match wins regardless of file order.
         let score = longest * 100
             + entry
                 .requires
@@ -83,10 +64,6 @@ fn match_entry<'a>(entries: &'a [CatalogEntry], id: &str) -> Option<&'a CatalogE
     best.map(|(_, entry)| entry)
 }
 
-/// Read a dotted version after `anchor`, treating `-` and `.` alike so both
-/// `claude-sonnet-5-5` and `claude-sonnet-5.5` display as 5.5. At most two
-/// numeric parts are kept, which drops dated snapshots such as
-/// `claude-sonnet-5-5-20260101`.
 fn version_after(id: &str, anchor: &str) -> Option<String> {
     let lower = id.to_ascii_lowercase();
     let start = lower.find(&anchor.to_ascii_lowercase())? + anchor.len();
@@ -153,8 +130,6 @@ fn describe_with(entries: &[CatalogEntry], id: &str) -> ModelSpec {
     }
 }
 
-/// Best-effort metadata for a model id. Never fails: an unknown id comes back
-/// as a manual spec with only the id filled in.
 pub fn describe(id: &str) -> ModelSpec {
     describe_with(entries(), id)
 }
@@ -187,8 +162,6 @@ fn enrich_with(entries: &[CatalogEntry], mut spec: ModelSpec) -> ModelSpec {
         filled = true;
     }
     if spec.scale == 3 && suggested.scale != 3 {
-        // Scale is capability metadata; 3 is the unknown default, so a
-        // catalogue entry may replace it even for a manual spec.
         spec.scale = suggested.scale;
         filled = true;
     }
@@ -208,10 +181,6 @@ fn enrich_with(entries: &[CatalogEntry], mut spec: ModelSpec) -> ModelSpec {
     spec
 }
 
-/// Fill only the metadata the caller left empty. Explicit values always win,
-/// so a hand-edited description survives a re-save. A spec marked `manual`
-/// keeps its numeric fields untouched: clearing a limit is how the user asks
-/// to inherit the provider default.
 pub fn enrich(spec: ModelSpec) -> ModelSpec {
     enrich_with(entries(), spec)
 }
@@ -246,14 +215,11 @@ mod tests {
 
     #[test]
     fn shipped_catalog_is_valid_json() {
-        // A malformed asset would otherwise panic lazily at the first lookup.
         let _ = entries();
     }
 
     #[test]
     fn shipped_catalog_maps_current_model_families() {
-        // An unrecorded point release still resolves to the right variant and
-        // shows its real version.
         let luna = describe("gpt-6.2-luna");
         assert_eq!(luna.name, "GPT-6.2 Luna");
         assert_eq!(luna.context_window, Some(1_050_000));

@@ -1,36 +1,12 @@
-//! Layered context compaction.
-//!
-//! When the assembled conversation approaches the model's context budget, the
-//! request history is rewritten in layers instead of failing or blindly
-//! truncating:
-//!
-//! - L1: identical tool calls keep only their latest result;
-//! - L2: repeated failures keep one representative error;
-//! - L3: long error stacks keep the first line and the root-cause tail;
-//! - L4: expired signed thinking blocks are dropped and oversized successful
-//!   outputs keep a head and tail;
-//! - L5: the original task, the latest user instruction and the newest
-//!   messages are pinned, and a Remember/Fix/Forget resume brief is injected
-//!   into the system prompt.
-//!
-//! Only the request context is rewritten. The durable session transcript is
-//! never modified, so the resume brief can point at it for the full record.
-//! Tool-use blocks are never removed: their results are rewritten in place,
-//! which keeps every tool_use/tool_result pair valid for the provider.
-
 use std::collections::{HashMap, HashSet};
 
 use phi_domain::message::{ChatMessage, ContentBlock, Role};
 
-/// Successful outputs above this size keep a head and a tail.
 const MAX_OUTPUT_CHARS: usize = 4_000;
 const OUTPUT_HEAD_CHARS: usize = 2_400;
 const OUTPUT_TAIL_CHARS: usize = 1_200;
-/// Error outputs above this size keep the first line and the last lines.
 const MAX_ERROR_CHARS: usize = 800;
 const ERROR_TAIL_LINES: usize = 5;
-/// Signed thinking blocks belong to recent turns only; providers do not need
-/// old ones replayed.
 const KEEP_THINKING_MESSAGES: usize = 2;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -60,7 +36,6 @@ impl CompactionReport {
 
 pub(super) struct CompactedContext {
     pub messages: Vec<ChatMessage>,
-    /// Remember/Fix/Forget block for the system prompt.
     pub resume: String,
     pub report: CompactionReport,
 }
@@ -68,7 +43,6 @@ pub(super) struct CompactedContext {
 struct CallMeta {
     name: String,
     key: String,
-    /// (message index, block index) of the tool result.
     result: Option<(usize, usize)>,
     is_error: bool,
 }
@@ -83,7 +57,6 @@ pub(super) fn compact(mut messages: Vec<ChatMessage>, keep_recent: usize) -> Com
     let mut duplicate_results = 0usize;
     let mut repeated_failures = 0usize;
 
-    // L1: identical successful tool calls keep the latest result.
     let mut groups: HashMap<(String, String), Vec<String>> = HashMap::new();
     for (call_id, meta) in &calls {
         if meta.is_error || meta.result.is_none() {
@@ -131,7 +104,6 @@ pub(super) fn compact(mut messages: Vec<ChatMessage>, keep_recent: usize) -> Com
         }
     }
 
-    // L2: repeated failures keep the first representative error.
     let mut failures: HashMap<(String, String), Vec<String>> = HashMap::new();
     for (call_id, meta) in &calls {
         if !meta.is_error || meta.result.is_none() {
@@ -173,7 +145,6 @@ pub(super) fn compact(mut messages: Vec<ChatMessage>, keep_recent: usize) -> Com
         }
     }
 
-    // L3 and L4: bound individual oversized results.
     let mut truncated_errors = 0usize;
     let mut compressed_outputs = 0usize;
     for (call_id, meta) in &calls {
@@ -270,7 +241,6 @@ fn drop_expired_thinking(messages: &mut [ChatMessage], pinned: &HashSet<usize>) 
             )
         });
         if !has_plain {
-            // Never leave an empty assistant message behind.
             continue;
         }
         let before = message.blocks.len();
@@ -399,9 +369,6 @@ fn message_text(message: &ChatMessage) -> String {
         .join("\n")
 }
 
-/// Build the post-compaction resume brief. The three buckets are mutually
-/// exclusive: what still steers the task, what is still broken, and what was
-/// dropped from the request (the journal keeps it).
 fn build_resume(
     messages: &[ChatMessage],
     calls: &HashMap<String, CallMeta>,
@@ -439,8 +406,6 @@ fn build_resume(
         remember.push(format!("- Last assistant update: {assistant}"));
     }
 
-    // Unresolved fixes: an error result with no later success for the same
-    // tool and input. These are the obligations still open with evidence.
     let mut fix = Vec::new();
     let mut errors: Vec<(&str, &CallMeta)> = calls
         .iter()
@@ -566,8 +531,6 @@ mod tests {
     }
 
     fn padding(rounds: usize) -> Vec<ChatMessage> {
-        // Newest messages are pinned, so tests add filler rounds to push the
-        // interesting messages outside the pinned window.
         let mut messages = Vec::new();
         for index in 0..rounds {
             messages.push(assistant(vec![call(

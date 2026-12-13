@@ -1,9 +1,3 @@
-//! Shared node composition and application services.
-//!
-//! This crate is the shell-independent core: the desktop shell and the
-//! headless CLI both compose the same `Node` and call the same methods. No
-//! Tauri type may appear here.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -21,13 +15,14 @@ use phi_adapters::fs_journal::JsonlJournal;
 use phi_adapters::lock::DataDirLock;
 use phi_adapters::memory_sqlite::SqliteMemoryStore;
 use phi_adapters::system::{StderrLog, SystemClock, UuidIds};
-use phi_contracts::REQUIRED_SLOTS;
 use phi_contracts::artifacts::ArtifactPreview;
 use phi_contracts::auxiliary::{
-    AuxiliaryRoleInput, AuxiliaryRoleView, DecisionConfigInput, DecisionQuestion, DecisionRequest,
-    DecisionResponse, DecisionStatus, DreamReport, DreamStatusView, ImageAsset, ImageConfigInput,
-    ImageRequest, ImageResponse, ImageStatus, MaintenanceReport, SettleReport,
+    AuxiliaryPort, AuxiliaryRoleInput, AuxiliaryRoleView, DecisionConfigInput, DecisionPort,
+    DecisionQuestion, DecisionRequest, DecisionResponse, DecisionStatus, DreamReport,
+    DreamStatusView, ImageAsset, ImageConfigInput, ImagePort, ImageRequest, ImageResponse,
+    ImageStatus, MaintenanceReport, SettleReport,
 };
+use phi_contracts::capabilities::{ApprovalMode, RuntimeDeps, ToolRegistry};
 use phi_contracts::memory::{
     ForgetReport, ForgetSelector, MemoryAddOutcome, MemoryAddRequest, MemoryHit, MemoryListFilter,
     MemoryPort, MemoryQuery, MemoryStats, MemoryStore, Principal,
@@ -37,10 +32,10 @@ use phi_contracts::plugin::{
     PluginSummaryView, SkillSummary,
 };
 use phi_contracts::ports::{
-    ModelStatus, RunStatus, SandboxPort, SessionPort, StartRunRequest, ThinkingEffort,
+    ApproverPort, ModelPort, ModelStatus, RunStatus, RuntimePort, SandboxPort, SessionPort,
+    StartRunRequest, ThinkingEffort,
 };
 use phi_contracts::provider::{Gateway, ModelSpec, ProviderInput, ProviderTestView, ProviderView};
-use phi_contracts::services::Services;
 use phi_contracts::stream::{StreamHub, StreamPort};
 use phi_domain::agent::{AgentView, WorkMode};
 use phi_domain::memory::{Episode, MemoryRecord};
@@ -48,12 +43,10 @@ use phi_domain::message::{ChatMessage, ContentBlock, Role};
 use phi_domain::view::{PendingApprovalView, SessionSummary, SessionView};
 use phi_i18n as i18n;
 use phi_kernel::event_bus::{EventBus, EventSink};
-use phi_kernel::lifecycle::{Kernel, RunMode};
 use phi_kernel::ports::LogPort;
-use phi_kernel::registry::Registry;
 use phi_plugins::approver::HumanApprover;
 use phi_plugins::artifact;
-use phi_plugins::auxiliary::AuxiliaryPlugin;
+use phi_plugins::auxiliary::{AuxiliaryDeps, AuxiliaryPlugin};
 use phi_plugins::context::DefaultContextPlugin;
 use phi_plugins::decision::DecisionPlugin;
 use phi_plugins::image::ImagePlugin;
@@ -65,73 +58,70 @@ use phi_plugins::policy::DefaultPolicyPlugin;
 use phi_plugins::provider_store::ProviderStore;
 use phi_plugins::sandbox::FsSandboxPlugin;
 use phi_plugins::session::SessionPlugin;
-use phi_plugins::store::StorePlugin;
 use phi_plugins::subagent::SubagentToolsPlugin;
 use phi_plugins::tools::BuiltinToolsPlugin;
 
 #[derive(Clone)]
 pub struct NodeConfig {
     pub data_dir: PathBuf,
-    /// Explicit workspace selection (headless `--workspace`). Wins over the
-    /// persisted setting and the fallback.
     pub workspace: Option<PathBuf>,
-    /// Used when no workspace has been persisted yet. The desktop shell passes
-    /// `Documents/phi-workspace`; headless defaults to `<data_dir>/workspace`.
     pub fallback_workspace: Option<PathBuf>,
-    /// Shell-specific event sinks (Tauri emitter, JSONL writer, test collector).
     pub event_sinks: Vec<Arc<dyn EventSink>>,
-    /// Shell-specific live stream sink. Without one the gateway stays
-    /// non-streaming.
     pub stream_sink: Option<Arc<dyn StreamPort>>,
-    /// Per-process language override (CLI `--lang`). `None` falls back to
-    /// `PHI_LANG`, the persisted setting, then the OS locale.
     pub language: Option<String>,
-    /// Writable nodes take the data-directory lock and may append to the
-    /// journal or persist settings. Read-only shells (for example
-    /// `phi-headless status`) only project the existing log.
     pub writable: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunMode {
+    Normal,
+    Degraded,
+    Maintenance,
+}
+
+impl RunMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RunMode::Normal => "Normal",
+            RunMode::Degraded => "Degraded",
+            RunMode::Maintenance => "Maintenance",
+        }
+    }
 }
 
 pub struct Node {
     node_id: String,
     bus: Arc<EventBus>,
-    kernel: Arc<Kernel>,
-    services: Arc<Services>,
+    mode: RunMode,
+    mode_reason: String,
     config: Arc<ConfigStore>,
-    /// Main gateway: chat models and auxiliary roles (`providers.json`).
     providers: Arc<ProviderStore>,
-    /// Image gateway (`image-providers.json`); isolated from the main one.
     image_providers: Arc<ProviderStore>,
-    /// Decision gateway (`decision-providers.json`); isolated from the rest.
     decision_providers: Arc<ProviderStore>,
     model_gateway: Arc<ModelGateway>,
     plugins: Arc<PluginManager>,
+    session: Arc<dyn SessionPort>,
+    runtime: Arc<dyn RuntimePort>,
+    approver: Arc<dyn ApproverPort>,
+    sandbox: Arc<dyn SandboxPort>,
+    approval_mode: Arc<ApprovalMode>,
+    memory: Option<Arc<dyn MemoryPort>>,
+    image: Option<Arc<dyn ImagePort>>,
+    decision: Option<Arc<dyn DecisionPort>>,
+    auxiliary: Option<Arc<dyn AuxiliaryPort>>,
     data_dir: PathBuf,
-    /// Workspace resolved for this process. An explicit `--workspace` wins over
-    /// the persisted setting, so memory attribution must use this value rather
-    /// than re-reading the config snapshot.
     workspace: PathBuf,
-    /// An explicit shell selection. `None` means the workspace can still change
-    /// through the settings surface while the node is running.
     explicit_workspace: Option<PathBuf>,
     writable: bool,
-    // Stop the watcher before releasing the data-directory lock.
     _control_watcher: Option<ControlWatcher>,
     _data_lock: Option<DataDirLock>,
 }
 
-/// Node-wide interface preferences. Both shells read the same values from
-/// `Bootstrap`, so a change made in one window reaches the others on the next
-/// refresh.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct UiPreferences {
-    /// `system`, `light` or `dark`.
     pub theme: String,
-    /// `enter` or `mod_enter`; what the composer sends with.
     pub send_key: String,
-    /// `standard` or `full_access`; full access skips approval prompts for
-    /// actions the policy would otherwise ask about.
     pub approval_mode: String,
     pub android_background_enabled: bool,
 }
@@ -160,23 +150,13 @@ pub struct Bootstrap {
     pub providers: Vec<ProviderView>,
     pub active_provider_id: Option<String>,
     pub language: String,
-    /// Installed plugins and their live state.
     pub plugins: Vec<PluginSummaryView>,
-    /// Connector definitions and their connection instances.
     pub connectors: Vec<ConnectorView>,
-    /// UI contributions of enabled plugins, grouped by plugin. History can
-    /// render before any extra request.
     pub plugin_ui: Vec<PluginUiContribution>,
-    /// Skills contributed by enabled plugins (frontmatter only). The composer
-    /// uses this for explicit `/skill` invocation.
     pub skills: Vec<SkillSummary>,
     pub preferences: UiPreferences,
-    /// Absolute path of the node's data directory.
     pub data_dir: String,
-    /// Version of the node binary the shell is connected to.
     pub version: String,
-    /// Host platform (`windows`, `macos`, `linux`, `android`, `ios`). The
-    /// desktop title bar uses it to match the window chrome.
     pub platform: String,
 }
 
@@ -193,18 +173,15 @@ pub struct SendResult {
     pub run_id: String,
 }
 
-/// Optional per-message inputs for a user turn.
 pub struct SendOptions<'a> {
     pub provider_id: Option<&'a str>,
     pub model: Option<&'a str>,
     pub thinking: Option<&'a str>,
     pub attachment_ids: &'a [String],
     pub fusion: bool,
-    /// A skill the composer invoked explicitly; injected once for this run.
     pub skill: Option<&'a str>,
 }
 
-/// Applies approval/cancel command files written by another shell process.
 struct ControlWatcher {
     stop: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
@@ -220,7 +197,6 @@ impl Drop for ControlWatcher {
 }
 
 pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
-    // Acquire the single-writer lock before touching any persistent file.
     let data_lock = if config.writable {
         Some(DataDirLock::acquire(&config.data_dir)?)
     } else {
@@ -280,9 +256,6 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
             ));
         }
     }
-    // The image and decision gateways are independent: their provider files
-    // are never merged into the main gateway and do not seed from the chat
-    // environment variables.
     let image_providers = Arc::new(ProviderStore::load(
         config.data_dir.join("image-providers.json"),
         log.clone(),
@@ -311,7 +284,6 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
     ));
     session.load(&records);
 
-    // Projections must observe events before any live publishing happens.
     bus.subscribe(session.clone());
     for sink in config.event_sinks {
         bus.subscribe(sink);
@@ -328,8 +300,6 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
     ));
     let context = Arc::new(DefaultContextPlugin::new(sandbox.clone()));
 
-    // Memory is optional: if the database cannot be opened the node still
-    // starts and retrieval degrades to "no memories" instead of pretending.
     let memory_path = memory_database_path(&config.data_dir);
     let memory_store: Option<Arc<dyn MemoryStore>> = if config.writable {
         match SqliteMemoryStore::open(&memory_path, true) {
@@ -361,9 +331,6 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         ))
     });
 
-    // Plugins are discovered before the kernel activates: manifests and skill
-    // frontmatter only, no process starts. The manager joins the event stream
-    // after journal replay, so historical runs do not fire lifecycle hooks.
     let plugins = PluginManager::load(
         &config.data_dir,
         config.writable,
@@ -374,38 +341,9 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
     )?;
     bus.subscribe(plugins.clone());
 
-    let services = Arc::new(Services::new());
-    services.set_full_access(app_config.snapshot().approval_mode.as_deref() == Some("full_access"));
-    services.set_session(session.clone());
-    services.set_model(model_gateway.clone());
-    services.set_policy(policy.clone());
-    services.set_sandbox(sandbox.clone());
-    services.set_approver(approver.clone());
-    services.set_context(context.clone());
-    services.add_tool_provider(tools.clone());
-    services.set_plugins(plugins.clone());
-    services.add_tool_provider(plugins.clone());
-    if let Some(memory) = &memory {
-        services.set_memory(memory.clone());
-        services.add_tool_provider(memory.clone());
-    }
-
-    let runtime = Arc::new(LoopPlugin::new(
-        bus.clone(),
-        ids.clone(),
-        log.clone(),
-        blob.clone(),
-        services.clone(),
+    let approval_mode = Arc::new(ApprovalMode::new(
+        app_config.snapshot().approval_mode.as_deref() == Some("full_access"),
     ));
-    services.set_runtime(runtime.clone());
-
-    let subagent = Arc::new(SubagentToolsPlugin::new(
-        services.clone(),
-        bus.clone(),
-        ids.clone(),
-        log.clone(),
-    ));
-    services.add_tool_provider(subagent.clone());
 
     let image = Arc::new(ImagePlugin::new(
         config.data_dir.join("image.json"),
@@ -415,8 +353,6 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         clock.clone(),
         log.clone(),
     ));
-    services.set_image(image.clone());
-    services.add_tool_provider(image.clone());
 
     let decision = Arc::new(DecisionPlugin::new(
         config.data_dir.join("decision.json"),
@@ -425,10 +361,15 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         ids.clone(),
         log.clone(),
     ));
-    services.set_decision(decision.clone());
 
     let auxiliary = Arc::new(AuxiliaryPlugin::new(
-        services.clone(),
+        AuxiliaryDeps {
+            model: model_gateway.clone(),
+            session: session.clone(),
+            memory: memory
+                .as_ref()
+                .map(|memory| memory.clone() as Arc<dyn MemoryPort>),
+        },
         config.data_dir.join("auxiliary.json"),
         config.data_dir.join("memory").join("maintenance.json"),
         config.data_dir.join("memory"),
@@ -437,52 +378,49 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         clock.clone(),
         log.clone(),
     ));
-    services.set_auxiliary(auxiliary.clone());
 
-    let registry = Arc::new(Registry::new());
-    let kernel = Arc::new(Kernel::new(bus.clone(), registry.clone(), log.clone()));
-    kernel.add_plugin(Arc::new(StorePlugin::new(journal.clone(), blob.clone())));
-    kernel.add_plugin(sandbox.clone());
-    kernel.add_plugin(model_gateway.clone());
-    kernel.add_plugin(policy.clone());
-    kernel.add_plugin(approver.clone());
-    kernel.add_plugin(session.clone());
-    kernel.add_plugin(tools.clone());
-    kernel.add_plugin(context.clone());
-    kernel.add_plugin(runtime.clone());
-    kernel.add_plugin(subagent.clone());
-    kernel.add_plugin(image.clone());
-    kernel.add_plugin(decision.clone());
-    kernel.add_plugin(auxiliary.clone());
+    let tools_registry = Arc::new(ToolRegistry::new());
+    let deps = RuntimeDeps {
+        session: session.clone(),
+        model: model_gateway.clone(),
+        policy: policy.clone(),
+        sandbox: sandbox.clone(),
+        approver: approver.clone(),
+        context: context.clone(),
+        tools: tools_registry.clone(),
+        approval_mode: approval_mode.clone(),
+        plugins: Some(plugins.clone()),
+        memory: memory
+            .as_ref()
+            .map(|memory| memory.clone() as Arc<dyn MemoryPort>),
+        image: Some(image.clone() as Arc<dyn ImagePort>),
+        decision: Some(decision.clone() as Arc<dyn DecisionPort>),
+        auxiliary: Some(auxiliary.clone() as Arc<dyn AuxiliaryPort>),
+    };
+    let runtime = Arc::new(LoopPlugin::new(
+        bus.clone(),
+        ids.clone(),
+        log.clone(),
+        blob.clone(),
+        deps,
+    ));
+
+    let subagent = Arc::new(SubagentToolsPlugin::new(
+        session.clone(),
+        model_gateway.clone(),
+        runtime.clone(),
+        bus.clone(),
+        ids.clone(),
+        log.clone(),
+    ));
+
+    tools_registry.register(tools.clone());
+    tools_registry.register(plugins.clone());
     if let Some(memory) = &memory {
-        kernel.add_plugin(memory.clone());
+        tools_registry.register(memory.clone());
     }
-
-    if config.writable {
-        kernel.activate_all();
-        // Typed service wiring is the source of truth. Plugin activation still
-        // feeds the registry for startup logs and contribution metadata, but a
-        // second slot check here would only duplicate this one.
-        let missing = services.missing_slots(REQUIRED_SLOTS);
-        if missing.is_empty() {
-            kernel.set_mode(
-                RunMode::Normal,
-                &i18n::t("All required slots are available"),
-            );
-        } else {
-            kernel.set_mode(
-                RunMode::Maintenance,
-                &i18n::t_args(
-                    "Required services are missing: {slots}",
-                    &[("slots", missing.join(", "))],
-                ),
-            );
-        }
-    } else {
-        // Read-only shells never activate plugins: activation probes storage,
-        // and a probe must not write while another process owns the journal.
-        kernel.set_initial_mode(RunMode::Normal, &i18n::t("Read-only shell"));
-    }
+    tools_registry.register(image.clone());
+    tools_registry.register(subagent.clone());
 
     if config.writable {
         let interrupted = session.recover_interrupted();
@@ -496,24 +434,43 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
 
     let control_watcher = if config.writable {
         Some(spawn_control_watcher(
-            services.clone(),
+            runtime.clone(),
+            approver.clone(),
             config.data_dir.clone(),
         ))
     } else {
         None
     };
 
+    let mode = RunMode::Normal;
+    let mode_reason = if config.writable {
+        i18n::t("All required services are available")
+    } else {
+        i18n::t("Read-only shell")
+    };
+
     Ok(Arc::new(Node {
         node_id,
         bus,
-        kernel,
-        services,
+        mode,
+        mode_reason,
         config: app_config,
         providers,
         image_providers,
         decision_providers,
         model_gateway,
         plugins,
+        session,
+        runtime,
+        approver,
+        sandbox: sandbox.clone(),
+        approval_mode,
+        memory: memory
+            .as_ref()
+            .map(|memory| memory.clone() as Arc<dyn MemoryPort>),
+        image: Some(image as Arc<dyn ImagePort>),
+        decision: Some(decision as Arc<dyn DecisionPort>),
+        auxiliary: Some(auxiliary as Arc<dyn AuxiliaryPort>),
         data_dir: config.data_dir,
         workspace,
         explicit_workspace: config.workspace.clone(),
@@ -523,20 +480,20 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
     }))
 }
 
-fn spawn_control_watcher(services: Arc<Services>, data_dir: PathBuf) -> ControlWatcher {
+fn spawn_control_watcher(
+    runtime: Arc<dyn RuntimePort>,
+    approver: Arc<dyn ApproverPort>,
+    data_dir: PathBuf,
+) -> ControlWatcher {
     let stop = Arc::new(AtomicBool::new(false));
     let stop_for_thread = stop.clone();
     let handle = std::thread::spawn(move || {
         while !stop_for_thread.load(Ordering::Relaxed) {
             for command in control::take_cancels(&data_dir) {
-                if let Some(runtime) = services.runtime() {
-                    runtime.cancel(&command.run_id, &i18n::t("Cancelled by user"));
-                }
+                runtime.cancel(&command.run_id, &i18n::t("Cancelled by user"));
             }
             for command in control::take_approvals(&data_dir) {
-                if let Some(approver) = services.approver() {
-                    approver.resolve(&command.approval_id, command.approved, command.note);
-                }
+                approver.resolve(&command.approval_id, command.approved, command.note);
             }
             std::thread::sleep(Duration::from_millis(200));
         }
@@ -552,21 +509,18 @@ fn resolve_workspace(
     app_config: &ConfigStore,
     log: &Arc<StderrLog>,
 ) -> Result<PathBuf, String> {
-    // 1. An explicit shell selection always wins.
     if let Some(path) = &config.workspace {
         let workspace = path.clone();
         persist_workspace(config, app_config, &workspace)?;
         log.info(&format!("workspace (explicit): {}", workspace.display()));
         return Ok(workspace);
     }
-    // 2. The saved setting, when it still exists.
     if let Some(path) = app_config.snapshot().workspace {
         let candidate = PathBuf::from(&path);
         if candidate.is_dir() {
             return Ok(candidate);
         }
     }
-    // 3. Shell default, then the data-directory default.
     let workspace = match &config.fallback_workspace {
         Some(path) => path.clone(),
         None => config.data_dir.join("workspace"),
@@ -630,17 +584,15 @@ impl Node {
     }
 
     fn session_port(&self) -> Result<Arc<dyn SessionPort>, String> {
-        self.services
-            .session()
-            .ok_or_else(|| i18n::t("Session store is not available"))
+        Ok(self.session.clone())
     }
 
     pub fn mode(&self) -> RunMode {
-        self.kernel.mode()
+        self.mode
     }
 
     pub fn mode_reason(&self) -> String {
-        self.kernel.mode_reason()
+        self.mode_reason.clone()
     }
 
     pub fn bootstrap(&self) -> Result<Bootstrap, String> {
@@ -652,9 +604,6 @@ impl Node {
         Ok(self.bootstrap_from(sessions))
     }
 
-    /// Bootstrap snapshot without side effects: never creates a session.
-    /// Read-only shells and attached devices use this so a read command
-    /// cannot write to the journal.
     pub fn snapshot(&self) -> Bootstrap {
         self.bootstrap_from(self.list_sessions())
     }
@@ -663,8 +612,8 @@ impl Node {
         let model = self.model_status();
         Bootstrap {
             node_id: self.node_id.clone(),
-            mode: self.kernel.mode().as_str().to_string(),
-            mode_reason: self.kernel.mode_reason(),
+            mode: self.mode.as_str().to_string(),
+            mode_reason: self.mode_reason.clone(),
             model,
             workspace: self.config.snapshot().workspace,
             last_session_id: sessions.first().map(|session| session.id.clone()),
@@ -684,42 +633,31 @@ impl Node {
     }
 
     pub fn list_sessions(&self) -> Vec<SessionSummary> {
-        self.services
-            .session()
-            .map(|session| session.list_sessions())
-            .unwrap_or_default()
+        self.session.list_sessions()
     }
 
     pub fn session_view(&self, session_id: &str) -> Option<SessionView> {
-        self.services
-            .session()
-            .and_then(|session| session.get_session(session_id))
+        self.session.get_session(session_id)
     }
 
     pub fn agents(&self, session_id: &str) -> Vec<AgentView> {
-        self.services
-            .session()
-            .map(|session| session.agents(session_id))
-            .unwrap_or_default()
+        self.session.agents(session_id)
     }
 
     pub fn agent(&self, agent_id: &str) -> Option<AgentView> {
-        self.services
-            .session()
-            .and_then(|session| session.agent(agent_id))
+        self.session.agent(agent_id)
     }
 
     pub fn agent_messages(&self, agent_id: &str) -> Option<Vec<ChatMessage>> {
-        let session = self.services.session()?;
-        let agent = session.agent(agent_id)?;
-        Some(session.messages_for_thread(&agent.session_id, &agent.thread_id))
+        let agent = self.session.agent(agent_id)?;
+        Some(
+            self.session
+                .messages_for_thread(&agent.session_id, &agent.thread_id),
+        )
     }
 
     pub fn pending_approvals(&self, session_id: &str) -> Vec<PendingApprovalView> {
-        self.services
-            .approver()
-            .map(|approver| approver.pending_for_session(session_id))
-            .unwrap_or_default()
+        self.approver.pending_for_session(session_id)
     }
 
     fn provider_store(&self, gateway: Gateway) -> &Arc<ProviderStore> {
@@ -757,8 +695,6 @@ impl Node {
         Ok(code)
     }
 
-    /// Current interface preferences, with defaults filled in for values the
-    /// user never chose.
     pub fn preferences(&self) -> UiPreferences {
         let config = self.config.snapshot();
         UiPreferences {
@@ -838,11 +774,9 @@ impl Node {
         };
         self.config
             .update(|config| config.approval_mode = Some(mode.to_string()))?;
-        self.services.set_full_access(mode == "full_access");
+        self.approval_mode.set_full_access(mode == "full_access");
         Ok(self.preferences())
     }
-
-    // ─────────────────────────── plugins ───────────────────────────
 
     pub fn plugin_summaries(&self) -> Vec<PluginSummaryView> {
         self.plugins.summaries()
@@ -960,8 +894,6 @@ impl Node {
         self.session_port()?.delete_session(session_id)
     }
 
-    /// Rename a session from the user surface. The projection records the
-    /// title source as `user`, so an automatic title never overwrites it.
     pub fn rename_session(&self, session_id: &str, title: &str) -> Result<(), String> {
         self.require_writable()?;
         self.session_port()?
@@ -979,64 +911,7 @@ impl Node {
         })
     }
 
-    pub fn send_message(&self, session_id: &str, text: &str) -> Result<String, String> {
-        self.send_message_with_provider(session_id, text, None)
-    }
-
-    pub fn send_message_with_provider(
-        &self,
-        session_id: &str,
-        text: &str,
-        provider_id: Option<&str>,
-    ) -> Result<String, String> {
-        self.send_message_full(session_id, text, provider_id, None, None, &[])
-    }
-
-    pub fn send_message_full(
-        &self,
-        session_id: &str,
-        text: &str,
-        provider_id: Option<&str>,
-        model: Option<&str>,
-        thinking: Option<&str>,
-        attachment_ids: &[String],
-    ) -> Result<String, String> {
-        self.send_message_with_fusion(
-            session_id,
-            text,
-            provider_id,
-            model,
-            thinking,
-            attachment_ids,
-            true,
-        )
-    }
-
-    pub fn send_message_with_fusion(
-        &self,
-        session_id: &str,
-        text: &str,
-        provider_id: Option<&str>,
-        model: Option<&str>,
-        thinking: Option<&str>,
-        attachment_ids: &[String],
-        fusion: bool,
-    ) -> Result<String, String> {
-        self.send_message_with_options(
-            session_id,
-            text,
-            SendOptions {
-                provider_id,
-                model,
-                thinking,
-                attachment_ids,
-                fusion,
-                skill: None,
-            },
-        )
-    }
-
-    pub fn send_message_with_options(
+    pub fn send_message(
         &self,
         session_id: &str,
         text: &str,
@@ -1068,12 +943,12 @@ impl Node {
             None => None,
         };
         self.require_writable()?;
-        if self.kernel.mode() != RunMode::Normal {
+        if self.mode != RunMode::Normal {
             return Err(i18n::t_args(
                 "Node is in {mode} mode: {reason}",
                 &[
-                    ("mode", self.kernel.mode().as_str().to_string()),
-                    ("reason", self.kernel.mode_reason()),
+                    ("mode", self.mode.as_str().to_string()),
+                    ("reason", self.mode_reason.clone()),
                 ],
             ));
         }
@@ -1117,10 +992,7 @@ impl Node {
                 &[("run_id", active)],
             ));
         }
-        let runtime = self
-            .services
-            .runtime()
-            .ok_or_else(|| i18n::t("Runtime is not available"))?;
+        let runtime = self.runtime.clone();
         if let Some(provider_id) = provider_id {
             self.providers.set_active(provider_id)?;
         }
@@ -1131,8 +1003,8 @@ impl Node {
         }
         if !attachment_ids.is_empty() {
             let image = self
-                .services
-                .image()
+                .image
+                .as_ref()
                 .ok_or_else(|| i18n::t("Image attachments are not available"))?;
             for asset_id in attachment_ids {
                 let asset = image.asset(asset_id)?;
@@ -1147,8 +1019,6 @@ impl Node {
             workspace,
             model,
             thinking,
-            // A user turn starts the lead run; the runtime assigns the lead
-            // agent id and thread when the session has no agent yet.
             parent_run_id: None,
             agent_id: None,
             thread_id: None,
@@ -1167,10 +1037,7 @@ impl Node {
         note: Option<String>,
     ) -> Result<(), String> {
         self.require_writable()?;
-        let approver = self
-            .services
-            .approver()
-            .ok_or_else(|| i18n::t("Approval component is unavailable"))?;
+        let approver = self.approver.clone();
         if approver.resolve(approval_id, approved, note) {
             Ok(())
         } else {
@@ -1178,14 +1045,9 @@ impl Node {
         }
     }
 
-    /// Cancel an in-process run, or queue the request for the process that
-    /// owns it. Returns false only when the run is not active anywhere we can
-    /// see.
     pub fn cancel_run(&self, run_id: &str) -> bool {
-        if let Some(runtime) = self.services.runtime() {
-            if runtime.cancel(run_id, &i18n::t("Cancelled by user")) {
-                return true;
-            }
+        if self.runtime.cancel(run_id, &i18n::t("Cancelled by user")) {
+            return true;
         }
         if self.writable && control::request_cancel(&self.data_dir, run_id).is_ok() {
             return true;
@@ -1194,13 +1056,13 @@ impl Node {
     }
 
     pub fn image_status(&self) -> Option<ImageStatus> {
-        self.services.image().map(|image| image.status())
+        self.image.as_ref().map(|image| image.status())
     }
 
     pub fn configure_image(&self, input: ImageConfigInput) -> Result<ImageStatus, String> {
         self.require_writable()?;
-        self.services
-            .image()
+        self.image
+            .as_ref()
             .ok_or_else(|| i18n::t("Image generation is not available"))?
             .configure(input)
     }
@@ -1211,8 +1073,8 @@ impl Node {
         request: ImageRequest,
     ) -> Result<ImageResponse, String> {
         self.require_writable()?;
-        self.services
-            .image()
+        self.image
+            .as_ref()
             .ok_or_else(|| i18n::t("Image generation is not available"))?
             .generate(
                 request,
@@ -1223,15 +1085,15 @@ impl Node {
     }
 
     pub fn image_assets(&self, session_id: Option<&str>) -> Vec<ImageAsset> {
-        self.services
-            .image()
+        self.image
+            .as_ref()
             .map(|image| image.list(session_id))
             .unwrap_or_default()
     }
 
     pub fn image_asset_bytes(&self, asset_id: &str) -> Result<Vec<u8>, String> {
-        self.services
-            .image()
+        self.image
+            .as_ref()
             .ok_or_else(|| i18n::t("Image generation is not available"))?
             .bytes(asset_id)
     }
@@ -1242,14 +1104,12 @@ impl Node {
         session_id: Option<&str>,
     ) -> Result<ImageAsset, String> {
         self.require_writable()?;
-        self.services
-            .image()
+        self.image
+            .as_ref()
             .ok_or_else(|| i18n::t("Image attachments are not available"))?
             .store_upload(source, session_id)
     }
 
-    /// Attachment upload for pickers that return bytes rather than a path
-    /// (Android content URIs). `name` is the picker's display name.
     pub fn add_image_attachment_bytes(
         &self,
         bytes: Vec<u8>,
@@ -1257,14 +1117,12 @@ impl Node {
         session_id: Option<&str>,
     ) -> Result<ImageAsset, String> {
         self.require_writable()?;
-        self.services
-            .image()
+        self.image
+            .as_ref()
             .ok_or_else(|| i18n::t("Image attachments are not available"))?
             .store_upload_bytes(bytes, name, session_id)
     }
 
-    /// Explicit user-selected files are copied into an isolated workspace
-    /// directory so Read can consume them without granting external access.
     pub fn add_file_attachment_bytes(&self, bytes: Vec<u8>, name: &str) -> Result<String, String> {
         use std::io::Write;
         self.require_writable()?;
@@ -1317,24 +1175,20 @@ impl Node {
     }
 
     pub fn image_asset_data_url(&self, asset_id: &str) -> Result<String, String> {
-        self.services
-            .image()
+        self.image
+            .as_ref()
             .ok_or_else(|| i18n::t("Image attachments are not available"))?
             .data_url(asset_id)
     }
 
     pub fn delete_image_asset(&self, asset_id: &str) -> Result<bool, String> {
         self.require_writable()?;
-        self.services
-            .image()
+        self.image
+            .as_ref()
             .ok_or_else(|| i18n::t("Image generation is not available"))?
             .delete(asset_id)
     }
 
-    // ── artifacts ─────────────────────────────────────────────────────
-
-    /// Workspace used for shell-initiated file reads. An explicit
-    /// `--workspace` wins; otherwise the persisted setting is authoritative.
     fn current_workspace(&self) -> Result<PathBuf, String> {
         if let Some(explicit) = &self.explicit_workspace {
             return Ok(explicit.clone());
@@ -1352,14 +1206,9 @@ impl Node {
     }
 
     fn artifact_sandbox(&self) -> Result<Arc<dyn SandboxPort>, String> {
-        self.services
-            .sandbox()
-            .ok_or_else(|| i18n::t("Sandbox is not available"))
+        Ok(self.sandbox.clone())
     }
 
-    /// Read a text preview of a published workspace file for the side panel.
-    /// Artifact bodies stay on disk; only the preview crosses the shell
-    /// boundary.
     pub fn artifact_read(&self, path: &str) -> Result<ArtifactPreview, String> {
         let workspace = self.current_workspace()?;
         let sandbox = self.artifact_sandbox()?;
@@ -1382,8 +1231,6 @@ impl Node {
         })
     }
 
-    /// Absolute path of an existing workspace file, used to reveal it in the
-    /// platform file manager.
     pub fn artifact_absolute_path(&self, path: &str) -> Result<String, String> {
         let workspace = self.current_workspace()?;
         let sandbox = self.artifact_sandbox()?;
@@ -1392,13 +1239,13 @@ impl Node {
     }
 
     pub fn decision_status(&self) -> Option<DecisionStatus> {
-        self.services.decision().map(|decision| decision.status())
+        self.decision.as_ref().map(|decision| decision.status())
     }
 
     pub fn configure_decision(&self, input: DecisionConfigInput) -> Result<DecisionStatus, String> {
         self.require_writable()?;
-        self.services
-            .decision()
+        self.decision
+            .as_ref()
             .ok_or_else(|| i18n::t("The decision model is not available"))?
             .configure(input)
     }
@@ -1406,8 +1253,8 @@ impl Node {
     pub async fn test_decision(&self, state: &str) -> Result<DecisionResponse, String> {
         self.require_writable()?;
         let decision = self
-            .services
-            .decision()
+            .decision
+            .as_ref()
             .ok_or_else(|| i18n::t("The decision model is not available"))?;
         let mut questions = BTreeMap::new();
         questions.insert(
@@ -1431,8 +1278,8 @@ impl Node {
     }
 
     pub fn auxiliary_roles(&self) -> Vec<AuxiliaryRoleView> {
-        self.services
-            .auxiliary()
+        self.auxiliary
+            .as_ref()
             .map(|auxiliary| auxiliary.roles())
             .unwrap_or_default()
     }
@@ -1443,28 +1290,23 @@ impl Node {
         input: AuxiliaryRoleInput,
     ) -> Result<AuxiliaryRoleView, String> {
         self.require_writable()?;
-        self.services
-            .auxiliary()
+        self.auxiliary
+            .as_ref()
             .ok_or_else(|| i18n::t("Auxiliary models are not available"))?
             .set_role(role, input)
     }
 
     pub fn clear_auxiliary_role(&self, role: &str) -> Result<bool, String> {
         self.require_writable()?;
-        self.services
-            .auxiliary()
+        self.auxiliary
+            .as_ref()
             .ok_or_else(|| i18n::t("Auxiliary models are not available"))?
             .clear_role(role)
     }
 
-    /// Run the post-turn auxiliary work: a session title when one is needed,
-    /// and memory consolidation when it is due. A due dream supersedes the
-    /// plain maintenance pass: it has the same role and threshold, adds the
-    /// recent transcripts, and is throttled by its own success cooldown. Both
-    /// are best-effort; failures are returned as warnings, not run failures.
     pub async fn settle_auxiliary(&self, session_id: &str) -> SettleReport {
         let mut report = SettleReport::default();
-        let Some(auxiliary) = self.services.auxiliary() else {
+        let Some(auxiliary) = self.auxiliary.as_ref() else {
             return report;
         };
         if !self.writable {
@@ -1516,8 +1358,8 @@ impl Node {
     ) -> Result<MaintenanceReport, String> {
         self.require_writable()?;
         let auxiliary = self
-            .services
-            .auxiliary()
+            .auxiliary
+            .as_ref()
             .ok_or_else(|| i18n::t("Auxiliary models are not available"))?;
         auxiliary
             .maintain_memory(
@@ -1530,15 +1372,11 @@ impl Node {
     }
 
     pub fn dream_status(&self) -> Option<DreamStatusView> {
-        self.services
-            .auxiliary()
+        self.auxiliary
+            .as_ref()
             .map(|auxiliary| auxiliary.dream_status())
     }
 
-    /// Run offline memory consolidation. The default is a dry run: the new
-    /// generation is written under the memory directory, the input store and
-    /// the `current` pointer stay untouched. `apply` adopts the safe
-    /// operations and moves the pointer; nothing is deleted.
     pub async fn dream_memory(
         &self,
         project_id: Option<&str>,
@@ -1549,8 +1387,8 @@ impl Node {
     ) -> Result<DreamReport, String> {
         self.require_writable()?;
         let auxiliary = self
-            .services
-            .auxiliary()
+            .auxiliary
+            .as_ref()
             .ok_or_else(|| i18n::t("Auxiliary models are not available"))?;
         auxiliary
             .dream_memory(
@@ -1565,39 +1403,19 @@ impl Node {
     }
 
     pub fn model_status(&self) -> ModelStatus {
-        match self.services.model() {
-            Some(model) => model.status(),
-            None => ModelStatus {
-                provider: "none".to_string(),
-                model: "none".to_string(),
-                configured: false,
-                provider_id: None,
-                protocol: String::new(),
-                base_url: None,
-                has_key: false,
-                context_window: None,
-            },
-        }
+        self.model_gateway.status()
     }
 
     pub fn set_api_key(&self, key: &str) -> Result<ModelStatus, String> {
         self.require_writable()?;
-        match self.services.model() {
-            Some(model) => model.set_api_key(key),
-            None => Err(i18n::t("Model gateway is not available")),
-        }
+        self.model_gateway.set_api_key(key)
     }
 
     pub fn run_status(&self, run_id: &str) -> Option<RunStatus> {
-        if let Some(runtime) = self.services.runtime() {
-            if let Some(status) = runtime.status(run_id) {
-                return Some(status);
-            }
+        if let Some(status) = self.runtime.status(run_id) {
+            return Some(status);
         }
-        // Completed runs leave the in-memory map; the journal projection is
-        // the durable source (and the only source for another process).
-        let session = self.services.session()?;
-        let (session_id, run) = session.find_run(run_id)?;
+        let (session_id, run) = self.session.find_run(run_id)?;
         Some(RunStatus {
             run_id: run.id,
             session_id,
@@ -1628,12 +1446,9 @@ impl Node {
         self.provider_store(gateway).set_active(id)
     }
 
-    /// Best-effort catalogue metadata for model ids. Pure: no I/O, no lock.
     pub fn describe_models(&self, ids: &[String]) -> Vec<ModelSpec> {
         phi_plugins::model_catalog::describe_many(ids)
     }
-
-    // ── memory ────────────────────────────────────────────────────────
 
     fn principal(&self) -> Principal {
         let project = self
@@ -1650,15 +1465,13 @@ impl Node {
     }
 
     fn memory_port(&self) -> Result<Arc<dyn MemoryPort>, String> {
-        self.services
-            .memory()
+        self.memory
+            .clone()
             .ok_or_else(|| i18n::t("Memory is not available"))
     }
 
-    /// Read paths degrade to an empty memory when the data directory has never
-    /// created a memory database. Writes still fail honestly.
     fn memory_read_port(&self) -> Result<Option<Arc<dyn MemoryPort>>, String> {
-        if let Some(port) = self.services.memory() {
+        if let Some(port) = self.memory.clone() {
             return Ok(Some(port));
         }
         if !self.writable && !memory_database_path(&self.data_dir).exists() {
@@ -1738,10 +1551,6 @@ impl Node {
             .memory_port()?
             .forget(&self.principal(), selector, reason)?;
         if report.records > 0 || report.episodes > 0 {
-            // Dream generations are derived copies of fact text. Forgetting a
-            // memory must delete them too; they are regenerable by the next
-            // dream. A cleanup failure is reported after the factual delete so
-            // the user knows copies may remain.
             let dreams = self.data_dir.join("memory").join("dreams");
             match std::fs::remove_dir_all(&dreams) {
                 Ok(()) => {}
@@ -1782,8 +1591,6 @@ impl Node {
         Ok(models)
     }
 
-    /// Fetch the provider's live model list without persisting it. The
-    /// settings wizard previews models before the provider is saved.
     pub async fn preview_models(
         &self,
         gateway: Gateway,

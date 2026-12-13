@@ -1,5 +1,3 @@
-//! `connectors` command parsing.
-
 use std::collections::BTreeMap;
 
 use phi_contracts::plugin::ConnectorCompleteInput;

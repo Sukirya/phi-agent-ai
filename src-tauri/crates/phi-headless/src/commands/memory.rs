@@ -1,5 +1,3 @@
-//! `memory` command implementations.
-
 use phi_contracts::memory::{
     ForgetSelector, MemoryAddOutcome, MemoryAddRequest, MemoryListFilter, MemoryQuery,
 };

@@ -1,9 +1,3 @@
-//! Crash-safe file replacement.
-//!
-//! Write to a sibling temporary file, fsync it, then rename over the target.
-//! Readers see either the old complete file or the new complete file, never a
-//! torn write.
-
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};

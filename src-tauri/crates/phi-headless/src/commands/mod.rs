@@ -1,5 +1,3 @@
-//! Command dispatch for the headless shell.
-
 mod attach;
 mod connectors;
 mod decision;

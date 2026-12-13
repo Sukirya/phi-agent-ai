@@ -358,7 +358,6 @@ fn anthropic_sse_collects_text_and_tool_json() {
 
 #[test]
 fn anthropic_thinking_blocks_are_preserved_and_replayed() {
-    // Non-streaming parse keeps the thinking block and its signature.
     let value = json!({
         "content": [
             {"type": "thinking", "thinking": "consider the file", "signature": "sig-1"},
@@ -379,7 +378,6 @@ fn anthropic_thinking_blocks_are_preserved_and_replayed() {
         other => panic!("unexpected {other:?}"),
     }
 
-    // The assistant message is replayed to Anthropic with the block intact.
     let message = ChatMessage {
         role: Role::Assistant,
         blocks: response.blocks,
@@ -552,8 +550,6 @@ fn chat_thinking_sets_reasoning_effort() {
     let plan = build_http(&p, &req, false).unwrap();
     assert_eq!(plan.body["reasoning_effort"], "low");
 
-    // Compatibility providers serving custom ids receive the same effort
-    // field; APIs that do not know it ignore it.
     p.model = "custom-reasoner".into();
     let plan = build_http(&p, &req, false).unwrap();
     assert_eq!(plan.body["reasoning_effort"], "low");

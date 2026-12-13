@@ -1,18 +1,3 @@
-//! Sidecar runtime: one long-lived child process per plugin, speaking
-//! newline-delimited JSON-RPC 2.0 over stdin/stdout.
-//!
-//! Why a process boundary:
-//! - native performance in any language, with no JS engine in the hot path;
-//! - a plugin crash cannot take the node down;
-//! - enabling/disabling is start/stop, so hot plugging needs no host restart;
-//! - the process can later be wrapped in an OS sandbox without changing the
-//!   protocol.
-//!
-//! Requests are correlated by id and may run concurrently; the reader task
-//! dispatches responses to waiting callers and forwards notifications
-//! (`tool.progress`, `log`). A request timeout cancels the call and terminates
-//! the process so a hung plugin cannot pin resources forever.
-
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -38,8 +23,6 @@ pub struct RpcError {
 
 type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, RpcError>>>>>;
 
-/// Called for every sidecar notification. The manager decides what becomes an
-/// event, a log line or a progress report.
 pub type NotificationSink = Arc<dyn Fn(&str, Value) + Send + Sync>;
 
 pub struct Sidecar {
@@ -54,9 +37,6 @@ pub struct Sidecar {
 
 impl Drop for Sidecar {
     fn drop(&mut self) {
-        // Tokio's runtime shutdown does not always run `kill_on_drop` for a
-        // process still owned by a task, and a live plugin process would keep
-        // the test/app shutdown waiting. Kill synchronously on drop.
         if let Ok(mut guard) = self.child.try_lock() {
             if let Some(child) = guard.as_mut() {
                 let pid = child.id();
@@ -111,7 +91,6 @@ impl Sidecar {
         }
         #[cfg(windows)]
         {
-            // Stop a console window from flashing when a desktop plugin starts.
             #[allow(unused_imports)]
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000);
@@ -326,8 +305,6 @@ impl Sidecar {
 
     pub async fn shutdown(&self) {
         if self.alive.load(Ordering::Relaxed) {
-            // A notification, not a request: shutting down must never recurse
-            // through the request timeout path.
             self.notify("shutdown", json!({})).await;
             tokio::time::sleep(Duration::from_millis(150)).await;
         }
@@ -397,7 +374,6 @@ fn resolve_command(
             args,
         });
     }
-    // Host interpreters are allowed only with a script inside the package.
     const INTERPRETERS: &[&str] = &["node", "bun", "deno", "python3", "python", "deno.exe"];
     if !INTERPRETERS.contains(&command) {
         return Err(format!(

@@ -1,5 +1,3 @@
-//! Approval, cancellation, status and bootstrap commands.
-
 use phi_adapters::control;
 
 use crate::cli::GlobalOptions;
@@ -12,8 +10,6 @@ pub(super) fn approve(
     approved: bool,
     note: Option<String>,
 ) -> Result<i32, String> {
-    // The run lives in another process; hand the decision over through
-    // the data directory instead of composing a second writer.
     control::request_approval(&global.data_dir, &id, approved, note)?;
     print_json(&serde_json::json!({
         "type": "approval",

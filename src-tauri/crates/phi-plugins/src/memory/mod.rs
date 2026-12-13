@@ -1,10 +1,3 @@
-//! Memory plugin: admission, retrieval, lifecycle operations and agent tools.
-//!
-//! The plugin owns domain policy (what may be remembered, who may read it,
-//! how forgetting works); the SQLite adapter owns persistence and BM25 scoring.
-//! Memory content is never written to the session journal, so deleting it from
-//! the store is a complete deletion of the memory chain.
-
 mod admission;
 pub mod dream;
 mod redaction;
@@ -23,7 +16,6 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use phi_contracts::SLOT_MEMORY_STORE;
 use phi_contracts::memory::{
     ForgetReport, ForgetSelector, MemoryAddOutcome, MemoryAddRequest, MemoryEpisodeInput,
     MemoryFilter, MemoryHit, MemoryListFilter, MemoryPort, MemoryQuery, MemoryStats, MemoryStore,
@@ -39,17 +31,13 @@ use phi_domain::memory::{
 };
 use phi_i18n as i18n;
 use phi_kernel::event_bus::EventBus;
-use phi_kernel::lifecycle::{Plugin, PluginContext};
 use phi_kernel::ports::{ClockPort, IdPort, LogPort};
-use phi_kernel::registry::Contribution;
 
 use crate::tools::tool_definition::tool;
 
 const DEFAULT_LIST_LIMIT: usize = 100;
 const MAX_LIST_LIMIT: usize = 200;
 const MAX_SEARCH_LIMIT: usize = 50;
-/// Keeps the retrieval query well below SQLite's bound-variable limit and
-/// bounds hot-path work even when the task text is a pasted log.
 const MAX_QUERY_TERMS: usize = 64;
 const MAX_QUERY_CHARS: usize = 4000;
 
@@ -62,8 +50,6 @@ pub struct MemoryPlugin {
     node_id: String,
     max_fact_chars: usize,
     max_episode_chars: usize,
-    /// Serializes admission's duplicate check with the insert. Cross-process
-    /// writers are already excluded by the data-directory lock.
     write_lock: Mutex<()>,
 }
 
@@ -551,10 +537,6 @@ impl MemoryPort for MemoryPlugin {
             .get(record_id)?
             .filter(|record| self.owns(principal, record))
             .ok_or_else(|| i18n::t("Memory record not found"))?;
-        // A correction keeps the old record's attribution. The host may be a
-        // shell that no longer has the original run context (for example the
-        // CLI after the run ended), so fill the missing scoping ids from the
-        // record the principal already owns.
         let mut scoped = principal.clone();
         if scoped.project_id.is_none() {
             scoped.project_id = old.project_id.clone();
@@ -628,21 +610,6 @@ fn selector_summary(selector: &ForgetSelector) -> String {
         "all".to_string()
     } else {
         parts.join(";")
-    }
-}
-
-impl Plugin for MemoryPlugin {
-    fn id(&self) -> &'static str {
-        "plugin-memory"
-    }
-
-    fn activate(&self, _ctx: &PluginContext) -> Result<Vec<Contribution>, String> {
-        self.store.ping()?;
-        Ok(vec![Contribution {
-            plugin_id: self.id().to_string(),
-            slot: SLOT_MEMORY_STORE.to_string(),
-            id: "sqlite".to_string(),
-        }])
     }
 }
 

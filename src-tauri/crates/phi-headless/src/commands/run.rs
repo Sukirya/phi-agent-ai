@@ -1,5 +1,3 @@
-//! `run` command implementation, including approval handling and streaming.
-
 use std::io::Read;
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,7 +8,7 @@ use phi_contracts::stream::StreamPort;
 use phi_domain::view::{RunState, RunView};
 use phi_i18n as i18n;
 use phi_kernel::event_bus::EventSink;
-use phi_node::{Node, NodeConfig, compose};
+use phi_node::{Node, NodeConfig, SendOptions, compose};
 
 use crate::cli::{ApprovalMode, GlobalOptions, RunArgs};
 
@@ -71,13 +69,17 @@ pub(super) async fn run(global: GlobalOptions, args: RunArgs) -> Result<i32, Str
         session_id.clone(),
         args.approval,
     ));
-    let run_id = node.send_message_full(
+    let run_id = node.send_message(
         &session_id,
         &message,
-        None,
-        args.model.as_deref(),
-        args.thinking.as_deref(),
-        &[],
+        SendOptions {
+            provider_id: None,
+            model: args.model.as_deref(),
+            thinking: args.thinking.as_deref(),
+            attachment_ids: &[],
+            fusion: true,
+            skill: None,
+        },
     );
     let run_id = match run_id {
         Ok(run_id) => run_id,

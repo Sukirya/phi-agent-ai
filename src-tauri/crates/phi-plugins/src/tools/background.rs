@@ -1,6 +1,3 @@
-//! `BashOutput` and `KillShell`: drive shells started by `Bash` with
-//! `run_in_background=true`.
-
 use std::time::Duration;
 
 use regex::Regex;
@@ -74,11 +71,8 @@ pub(crate) async fn bash_output(
 
     let mut output = sandbox.background_output(shell_id, owner).await?;
     let mut wait_cancelled = false;
-    // A freshly spawned shell often has no output yet.
     if output.running && output.stdout.is_empty() && output.stderr.is_empty() {
         if block {
-            // Poll in short slices so new output surfaces promptly and
-            // cancellation is observed without blocking the runtime.
             let deadline = tokio::time::Instant::now() + Duration::from_millis(timeout_ms);
             loop {
                 tokio::select! {
@@ -99,8 +93,6 @@ pub(crate) async fn bash_output(
                 }
             }
         } else {
-            // Wait once so the first poll returns something useful instead of
-            // an empty buffer.
             tokio::time::sleep(Duration::from_millis(INITIAL_GRACE_MS)).await;
             let next = sandbox.background_output(shell_id, owner).await?;
             output.stdout.push_str(&next.stdout);
@@ -130,7 +122,6 @@ pub(crate) async fn bash_output(
     Ok(rendered)
 }
 
-/// Round a requested blocking wait into the supported range.
 fn block_timeout_ms(requested: Option<u64>) -> u64 {
     requested
         .unwrap_or(DEFAULT_BLOCK_TIMEOUT_MS)

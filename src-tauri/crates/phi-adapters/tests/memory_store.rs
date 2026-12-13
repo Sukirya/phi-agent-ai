@@ -1,8 +1,3 @@
-//! Integration tests for the SQLite memory store.
-//!
-//! These exercise the public `MemoryStore` contract: BM25 ranking, hard
-//! visibility boundaries, version links and full-chain deletion.
-
 use phi_adapters::memory_sqlite::SqliteMemoryStore;
 use phi_contracts::memory::{ForgetSelector, MemoryFilter, MemoryListFilter, MemoryStore};
 use phi_domain::memory::{
@@ -402,8 +397,6 @@ fn validity_comparison_is_chronological_across_precision() {
     );
     rec.valid_to = Some("2026-01-01T08:00:00.100Z".to_string());
     insert(&store, &rec);
-    // 0.5 ms after the expiry, expressed with microsecond precision. A lexical
-    // comparison of the raw strings would wrongly keep the fact.
     let hits = store
         .search(
             &["call".into()],

@@ -1,11 +1,3 @@
-//! Pairing links.
-//!
-//! A link is a single string that carries everything a new device needs to
-//! reach and verify the node once: candidate addresses, the single-use pairing
-//! secret, the node's public key and the pinned TLS certificate fingerprint.
-//! The secret is hashed at rest on the node; the link itself is printed once
-//! and expires.
-
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
@@ -14,7 +6,6 @@ use phi_i18n as i18n;
 
 use crate::identity::{KEY_LEN, decode_fixed, random_bytes};
 
-/// Prefix that distinguishes a connection link from arbitrary text.
 pub const LINK_PREFIX: &str = "phi1.";
 const LINK_VERSION: u32 = 1;
 const SECRET_LEN: usize = 32;
@@ -24,16 +15,11 @@ const SECRET_LEN: usize = 32;
 pub struct PairingLink {
     pub version: u32,
     pub pairing_id: String,
-    /// Single-use secret. The node stores only its SHA-256 hash.
     pub secret: String,
-    /// `wss://host:port/v1/attach` candidates in preference order.
     pub urls: Vec<String>,
-    /// Node's Ed25519 public key, base64url. Pinned by the client.
     pub server_public_key: String,
-    /// SHA-256 of the node's TLS certificate (hex). Pinned by the client.
     pub tls_fingerprint: String,
     pub node_id: String,
-    /// Short human-comparable fingerprint derived from the node key.
     pub fingerprint: String,
 }
 
@@ -83,7 +69,6 @@ impl PairingLink {
     }
 }
 
-/// A new single-use pairing secret, base64url of 32 random bytes.
 pub fn new_pairing_secret() -> Result<String, String> {
     let bytes = random_bytes::<SECRET_LEN>()?;
     Ok(crate::identity::encode(&bytes))

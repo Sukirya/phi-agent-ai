@@ -1,11 +1,3 @@
-//! Plugin system integration tests.
-//!
-//! These tests compose the real `PluginManager` with an in-memory event bus and
-//! install packages under a temporary data directory. The test sidecar binary
-//! (`phi-plugin-test-host`) is copied into the package, so command resolution,
-//! the initialize handshake, tools, hooks and connector calls all run through
-//! the production code path.
-
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,8 +15,6 @@ use phi_domain::agent::{AgentRole, WorkMode};
 use phi_kernel::event_bus::EventBus;
 use phi_kernel::ports::{ClockPort, IdPort, JournalPort, LogPort};
 use phi_plugins::plugin_system::PluginManager;
-
-// ─────────────────────────── test ports ───────────────────────────
 
 #[derive(Default)]
 struct TestJournal(Mutex<Vec<String>>);
@@ -213,8 +203,6 @@ fn connector_package(root: &Path) -> PathBuf {
     package
 }
 
-// ─────────────────────────── built-in plugin ───────────────────────────
-
 #[tokio::test]
 async fn builtin_inline_ui_is_enabled_and_contributes_prompt_skill_and_renderer() {
     let data = temp_dir("builtin");
@@ -265,7 +253,6 @@ async fn builtin_inline_ui_is_enabled_and_contributes_prompt_skill_and_renderer(
         .expect("resources are readable inside the skill");
     assert!(resource.body.contains("# Inline UI"));
 
-    // Disabling removes every contribution immediately.
     plugins.set_enabled("phi.inline-ui", false).unwrap();
     assert!(plugins.ui_contributions().is_empty());
     let output = plugins
@@ -275,8 +262,6 @@ async fn builtin_inline_ui_is_enabled_and_contributes_prompt_skill_and_renderer(
     let definitions = plugins.definitions();
     assert!(!definitions.iter().any(|tool| tool.id == "Skill"));
 }
-
-// ─────────────────────────── sidecar plugin ───────────────────────────
 
 #[tokio::test]
 async fn sidecar_tool_hooks_and_disable_work_end_to_end() {
@@ -290,7 +275,6 @@ async fn sidecar_tool_hooks_and_disable_work_end_to_end() {
     assert!(installed.enabled);
     assert!(!installed.trusted);
 
-    // Untrusted plugin tools carry the approval-gating capability.
     let untrusted = plugins
         .definitions()
         .into_iter()
@@ -315,7 +299,6 @@ async fn sidecar_tool_hooks_and_disable_work_end_to_end() {
             .contains(&ToolCapability::PluginExecution)
     );
 
-    // A tool call starts the sidecar lazily and returns its structured result.
     let call = ToolCall {
         id: "call_echo".to_string(),
         tool_id: "plugin__test_echo__echo".to_string(),
@@ -330,7 +313,6 @@ async fn sidecar_tool_hooks_and_disable_work_end_to_end() {
     assert_eq!(value["echo"], "hello");
     assert_eq!(value["sessionId"], "sess_test");
 
-    // Before-tool hooks can deny or rewrite, deterministically.
     let deny = plugins
         .before_tool(
             ToolHookInput {
@@ -394,11 +376,9 @@ async fn sidecar_tool_hooks_and_disable_work_end_to_end() {
             .any(|text| text.contains("TEST-HOOK-CONTEXT"))
     );
 
-    // A skill from a third-party plugin is discoverable and readable.
     let skill = plugins.read_skill("hello", None).unwrap();
     assert!(skill.body.contains("Reply with a greeting"));
 
-    // Disabling unregisters the tool and stops contributing context.
     plugins.set_enabled("test.echo", false).unwrap();
     assert!(
         !plugins
@@ -438,8 +418,6 @@ async fn sidecar_rejects_unknown_tools_and_returns_plugin_errors() {
     assert!(output.content.contains("Unknown tool"));
     plugins.shutdown_all().await;
 }
-
-// ─────────────────────────── connectors ───────────────────────────
 
 #[tokio::test]
 async fn connector_api_key_flow_stores_scopes_and_credentials() {
@@ -487,7 +465,6 @@ async fn connector_api_key_flow_stores_scopes_and_credentials() {
     assert_eq!(connector.connections[0].label, "work");
     assert!(!connector.connections[0].account.contains("secret-token"));
 
-    // A tool that needs the connector becomes visible only after connecting.
     assert!(
         plugins
             .definitions()
@@ -515,8 +492,6 @@ async fn connector_api_key_flow_stores_scopes_and_credentials() {
     plugins.shutdown_all().await;
 }
 
-// ─────────────────────────── validation ───────────────────────────
-
 #[tokio::test]
 async fn invalid_manifest_is_rejected_without_poisoning_the_node() {
     let data = temp_dir("invalid");
@@ -535,7 +510,6 @@ async fn invalid_manifest_is_rejected_without_poisoning_the_node() {
     let plugins = manager(&data);
     let error = plugins.install(&package).await.unwrap_err();
     assert!(error.contains("Unknown hook"));
-    // The manager is still usable.
     assert!(
         plugins
             .summaries()

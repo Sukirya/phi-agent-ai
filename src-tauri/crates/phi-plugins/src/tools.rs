@@ -6,15 +6,12 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use phi_contracts::SLOT_TOOL_PROVIDER;
 use phi_contracts::artifacts::ArtifactSummary;
 use phi_contracts::ports::{
     SandboxPort, SideEffect, ToolCall, ToolCapability, ToolContext, ToolDefinition, ToolOutput,
     ToolPort,
 };
 use phi_domain::agent::AgentRole;
-use phi_kernel::lifecycle::{Plugin, PluginContext};
-use phi_kernel::registry::Contribution;
 
 pub(crate) mod background;
 pub(crate) mod backup;
@@ -32,9 +29,6 @@ pub(crate) mod write;
 use crate::artifact;
 use tool_definition::tool;
 
-/// Per-tool output cap applied by the pipeline before the output enters the
-/// model context. Read keeps enough of a 2000-line result to be useful; shell
-/// tools keep a large window because their output is not paginated.
 const READ_OUTPUT_CAP: usize = 100_000;
 const SHELL_OUTPUT_CAP: usize = 30_000;
 const DEFAULT_OUTPUT_CAP: usize = 20_000;
@@ -47,13 +41,10 @@ pub(crate) fn output_cap(tool_id: &str) -> usize {
     }
 }
 
-/// Card metadata is decorative: cut at a character boundary without the
-/// truncation marker that tool-output text uses.
 fn clip_chars(value: &str, max_chars: usize) -> String {
     value.chars().take(max_chars).collect()
 }
 
-/// Wrap plain text produced by a tool that never attaches images.
 fn text_output(content: String) -> ToolOutput {
     ToolOutput {
         content,
@@ -74,20 +65,6 @@ impl BuiltinToolsPlugin {
             sandbox,
             backup_dir,
         }
-    }
-}
-
-impl Plugin for BuiltinToolsPlugin {
-    fn id(&self) -> &'static str {
-        "plugin-tools"
-    }
-
-    fn activate(&self, _ctx: &PluginContext) -> Result<Vec<Contribution>, String> {
-        Ok(vec![Contribution {
-            plugin_id: self.id().to_string(),
-            slot: SLOT_TOOL_PROVIDER.to_string(),
-            id: "builtin".to_string(),
-        }])
     }
 }
 
@@ -201,9 +178,6 @@ impl ToolPort for BuiltinToolsPlugin {
 
 impl BuiltinToolsPlugin {
     fn artifact_publish(&self, call: &ToolCall, ctx: &ToolContext) -> Result<String, String> {
-        // Subagent threads are not rendered in the transcript, so a
-        // subagent-published artifact would be invisible to the user. The
-        // lead publishes on their behalf after collecting the reports.
         if ctx.role != AgentRole::Lead {
             return Err("Only the lead agent can publish artifacts".to_string());
         }

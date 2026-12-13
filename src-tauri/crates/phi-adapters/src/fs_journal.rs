@@ -5,10 +5,8 @@ use std::sync::Mutex;
 
 use phi_kernel::ports::JournalPort;
 
-/// Largest amount read while scanning backwards for the last newline.
 const REPAIR_CHUNK_BYTES: u64 = 8 * 1024;
 
-/// Discard a torn trailing record so the next append starts on a fresh line.
 fn truncate_torn_tail(file: &mut File) -> Result<(), String> {
     let len = file
         .metadata()
@@ -26,8 +24,6 @@ fn truncate_torn_tail(file: &mut File) -> Result<(), String> {
         return Ok(());
     }
 
-    // Scan backwards in bounded chunks so a large journal is never loaded into
-    // memory just to repair its tail.
     let mut end = len;
     let mut cut = 0u64;
     while end > 0 {
@@ -50,8 +46,6 @@ fn truncate_torn_tail(file: &mut File) -> Result<(), String> {
     Ok(())
 }
 
-/// Append-only JSONL journal. Every append is flushed and synced before the
-/// call returns, so subscribers only ever observe durable events.
 pub struct JsonlJournal {
     path: PathBuf,
     lock: Mutex<()>,
@@ -78,10 +72,6 @@ impl JournalPort for JsonlJournal {
             .write(true)
             .open(&self.path)
             .map_err(|e| format!("open journal: {e}"))?;
-        // Repair a torn tail first. A crash can leave the last record without
-        // its terminating newline; appending directly would concatenate two
-        // events into one unparseable line. Truncating the fragment keeps the
-        // journal readable by replay, which only tolerates a bad final line.
         truncate_torn_tail(&mut file)?;
         file.seek(SeekFrom::End(0))
             .map_err(|e| format!("seek journal: {e}"))?;
@@ -99,9 +89,6 @@ impl JournalPort for JsonlJournal {
         if !self.path.exists() {
             return Ok(Vec::new());
         }
-        // Read bytes and decode lossily: a tail truncated in the middle of a
-        // UTF-8 sequence must not make the whole journal unreadable. The
-        // resulting invalid line simply fails JSON parsing and is skipped.
         let raw = fs::read(&self.path).map_err(|e| format!("read journal: {e}"))?;
         let text = String::from_utf8_lossy(&raw);
         Ok(text
@@ -138,7 +125,6 @@ mod tests {
     #[test]
     fn repairs_torn_tail_before_appending() {
         let (path, journal) = temp_journal("torn");
-        // Simulate a crash between writing the JSON payload and its newline.
         fs::write(&path, b"{\"partial\":true}").unwrap();
         journal.append("{\"ok\":1}").unwrap();
 
@@ -165,8 +151,6 @@ mod tests {
         fs::write(&path, b"{\"partial\":true}").unwrap();
         journal.append("{\"event\":1}").unwrap();
 
-        // A fresh journal for the same path must append after the repaired
-        // prefix, leaving only complete and parseable lines.
         let second = JsonlJournal::new(path.clone());
         second.append("{\"event\":2}").unwrap();
 
@@ -180,8 +164,6 @@ mod tests {
         let (path, _journal) = temp_journal("bus-restore");
         fs::write(&path, b"{\"partial\":true}").unwrap();
 
-        // Publishing repairs the torn tail before writing the first complete
-        // record, so replay sees only well-formed lines.
         let bus = EventBus::new(
             Arc::new(JsonlJournal::new(path.clone())),
             Arc::new(SystemClock::new()),
@@ -205,7 +187,6 @@ mod tests {
     fn tolerates_truncated_utf8_tail() {
         let (path, journal) = temp_journal("utf8");
         let mut bytes = b"{\"a\":1}\n".to_vec();
-        // A multi-byte character cut in half, with no terminating newline.
         bytes.extend_from_slice(&[0xE4, 0xB8]);
         fs::write(&path, &bytes).unwrap();
 

@@ -1,18 +1,3 @@
-//! Connector connections: authorization, credential storage and scoping.
-//!
-//! Installing a plugin and connecting an account are separate user actions.
-//! A connector is a named group of tools that needs a connection before those
-//! tools appear in the model catalog. Connections are per instance: one
-//! connector can hold several accounts, and the newest connected instance is
-//! the default.
-//!
-//! Credential storage: this module keeps secrets in
-//! `<data-dir>/secrets/connectors.json`, written atomically with `0600` on
-//! Unix. The file never leaves the machine and is never included in logs or
-//! views. Replacing this store with an OS keychain implementation is a
-//! contained change behind this module; the rest of the connector code does
-//! not touch secret bytes.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -35,7 +20,6 @@ use phi_kernel::ports::LogPort;
 
 const ATTEMPT_TTL: Duration = Duration::from_secs(15 * 60);
 
-/// Sidecar calls needed for connector flows implemented by the plugin.
 #[async_trait]
 pub trait ConnectorRuntime: Send + Sync {
     async fn call(
@@ -55,7 +39,6 @@ struct ConnectionRecord {
     connector_id: String,
     label: String,
     account: String,
-    /// `connected`, `expired` or `error`.
     status: String,
     connected_at: String,
     expires_at: Option<String>,
@@ -150,7 +133,6 @@ impl ConnectorStore {
         Ok(())
     }
 
-    /// Views for every connector declared by an enabled plugin.
     pub fn views(&self, connectors: &[(String, String, ConnectorManifest)]) -> Vec<ConnectorView> {
         let state = self.state.lock().unwrap();
         let secrets = self.secrets.lock().unwrap();
@@ -204,8 +186,6 @@ impl ConnectorStore {
         })
     }
 
-    /// Begin an authorization flow. OAuth flows start a loopback listener and
-    /// return the URL to show the user; API-key flows return the field list.
     pub async fn begin(
         self: &Arc<Self>,
         plugin_id: &str,
@@ -393,7 +373,6 @@ impl ConnectorStore {
         self.pending.lock().unwrap().remove(attempt_id);
     }
 
-    /// Complete an API-key or pasted-code flow.
     pub async fn complete(
         self: &Arc<Self>,
         plugin_id: &str,
@@ -569,7 +548,6 @@ impl ConnectorStore {
         self.save()
     }
 
-    /// Remove a connection and its secret.
     pub async fn disconnect(&self, plugin_id: &str, connection_id: &str) -> Result<bool, String> {
         let removed = {
             let mut state = self.state.lock().unwrap();
@@ -643,8 +621,6 @@ impl ConnectorStore {
                 .await
             {
                 Ok(response) => response,
-                // A declarative connector (API key only) has no sidecar to
-                // call; the stored credential is the whole test.
                 Err(error) if error.contains("does not provide an executable runtime") => {
                     return Ok(None);
                 }
@@ -663,8 +639,6 @@ impl ConnectorStore {
         Ok(None)
     }
 
-    /// Credentials for a tool invocation. Refreshes an expired OAuth token when
-    /// a refresh token is available.
     pub async fn credentials(
         &self,
         plugin_id: &str,
@@ -1042,7 +1016,6 @@ fn connection_status(record: &ConnectionRecord, secrets: &Secrets) -> String {
     if !expired(expires_at) {
         return "connected".to_string();
     }
-    // An expired access token is fine when a refresh token can replace it.
     let refreshable = record
         .secret_ref
         .as_ref()
@@ -1085,8 +1058,6 @@ fn truncate(value: &str, max: usize) -> String {
     value.chars().take(max).collect()
 }
 
-/// `application/x-www-form-urlencoded` body. Kept local so the plugin runtime
-/// does not depend on a form feature of the HTTP client.
 fn form_body(pairs: &[(String, String)]) -> String {
     let mut out = String::new();
     for (index, (key, value)) in pairs.iter().enumerate() {

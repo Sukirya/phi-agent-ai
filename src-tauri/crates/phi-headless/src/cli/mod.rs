@@ -1,5 +1,3 @@
-//! Command-line surface: global options, command parsing and help text.
-
 use std::path::PathBuf;
 
 use phi_contracts::auxiliary::{AuxiliaryRoleInput, DecisionConfigInput, ImageConfigInput};
@@ -209,7 +207,6 @@ pub(crate) enum Command {
     Help,
 }
 
-/// Find `--lang` before the regular parser so usage errors are localized.
 pub(crate) fn scan_lang(raw: &[String]) -> Option<String> {
     let mut index = 0;
     while index < raw.len() {
@@ -238,7 +235,6 @@ pub(crate) fn parse_cli(raw: Vec<String>) -> Result<(GlobalOptions, Command), St
                 index += 1;
             }
             "--json" => {
-                // stdout is already JSONL; accepted for compatibility.
                 index += 1;
             }
             "--data-dir" => {

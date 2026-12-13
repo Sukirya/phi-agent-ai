@@ -1,8 +1,3 @@
-//! Backups for workspace writes and edits.
-//!
-//! Every overwrite keeps the previous contents in the backup directory so a
-//! write is reversible even though it runs without approval.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -17,10 +12,6 @@ pub(crate) fn save(backup_dir: &Path, requested: &str, bytes: &[u8]) -> Result<P
     Ok(path)
 }
 
-/// Keep only the newest `MAX_BACKUPS` backups. File names start with a
-/// timestamp (`%Y%m%d-%H%M%S%3f`), so lexicographic order is age order.
-/// Pruning is best effort: a failed cleanup must not fail the backup that was
-/// just written.
 fn prune(backup_dir: &Path) {
     let Ok(entries) = fs::read_dir(backup_dir) else {
         return;
@@ -50,9 +41,6 @@ mod tests {
     fn keeps_only_the_newest_backups() {
         let dir = std::env::temp_dir().join(format!("phi-backup-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
-        // Synthetic names start in 2000 so every existing backup sorts before
-        // the one `save` writes at the current time. Zero padding keeps the
-        // index order lexicographic.
         for index in 0..205 {
             let name = format!("20000101-000000{index:03}.bak");
             fs::write(dir.join(name), b"old").unwrap();

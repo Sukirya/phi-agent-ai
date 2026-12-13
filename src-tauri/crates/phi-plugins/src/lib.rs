@@ -1,5 +1,3 @@
-//! Built-in plugin implementations (the official distribution baseline).
-
 #[cfg(any(target_os = "android", test))]
 mod android_runtime;
 pub mod approver;
@@ -20,6 +18,5 @@ pub mod policy;
 pub mod provider_store;
 pub mod sandbox;
 pub mod session;
-pub mod store;
 pub mod subagent;
 pub mod tools;

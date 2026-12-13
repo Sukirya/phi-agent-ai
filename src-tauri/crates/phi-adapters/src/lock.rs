@@ -1,9 +1,3 @@
-//! Single-writer guard for a data directory.
-//!
-//! Journal sequence numbers, session projections and config files assume one
-//! writer. Read-only shells do not lock: atomic file replacement and torn-line
-//! tolerant journal reads keep them safe while a writer is active.
-
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::Path;
 

@@ -1,11 +1,3 @@
-//! Memory contracts: the host-provided principal, the thin memory interface
-//! promised by `docs/40-runtime/context-and-memory.md` §7, and the storage
-//! port implemented by adapters.
-//!
-//! The caller never supplies a scope that can widen access: `Principal` is
-//! built by the host (node), and `search`/`list` only ever see records the
-//! principal is allowed to read.
-
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -13,8 +5,6 @@ use phi_domain::memory::{
     AdmissionRejection, Episode, EpisodeSource, MemoryRecord, MemoryScope, MemoryState, SourceTrust,
 };
 
-/// Host-derived identity of the current caller. Constructed by the shell, never
-/// accepted from plugin or model input.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Principal {
@@ -44,16 +34,12 @@ impl Principal {
     }
 }
 
-/// Retrieval request. `scopes` can only narrow what the principal may read.
 #[derive(Clone, Debug)]
 pub struct MemoryQuery {
     pub text: String,
     pub limit: usize,
-    /// Empty means every scope the principal can see.
     pub scopes: Vec<MemoryScope>,
-    /// Minimum BM25 score. Zero keeps any record that matched a query term.
     pub min_score: f64,
-    /// Include invalidated/superseded records (audit and traceability views).
     pub include_inactive: bool,
 }
 
@@ -69,12 +55,9 @@ impl Default for MemoryQuery {
     }
 }
 
-/// Owner-level listing used by settings and the CLI. The user id is filled from
-/// the principal; filters can only narrow the owner's own records.
 #[derive(Clone, Debug, Default)]
 pub struct MemoryListFilter {
     pub user_id: String,
-    /// Substring search over the fact text (SQL LIKE, case-insensitive for ASCII).
     pub text: Option<String>,
     pub scopes: Vec<MemoryScope>,
     pub states: Vec<MemoryState>,
@@ -99,7 +82,6 @@ pub struct MemoryStats {
     pub redacted: u64,
 }
 
-/// Optional raw source attached to a new fact.
 #[derive(Clone, Debug)]
 pub struct MemoryEpisodeInput {
     pub content: String,
@@ -108,8 +90,6 @@ pub struct MemoryEpisodeInput {
     pub session_id: Option<String>,
 }
 
-/// A candidate fact. The scope selects which attribution fields the host fills
-/// from the principal; callers cannot name another user or project.
 #[derive(Clone, Debug)]
 pub struct MemoryAddRequest {
     pub fact: String,
@@ -119,7 +99,6 @@ pub struct MemoryAddRequest {
     pub valid_from: Option<String>,
     pub valid_to: Option<String>,
     pub episode: Option<MemoryEpisodeInput>,
-    /// Optional human-readable note kept with the record.
     pub reason: Option<String>,
 }
 
@@ -168,13 +147,9 @@ pub struct MemoryHit {
     pub matched_terms: Vec<String>,
 }
 
-/// Which records `forget` removes. An empty selector without `all` is refused:
-/// deleting everything must be an explicit act. Every selector is intersected
-/// with the principal's user id.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ForgetSelector {
-    /// Explicitly forget everything the principal owns.
     #[serde(default)]
     pub all: bool,
     pub ids: Vec<String>,
@@ -213,30 +188,16 @@ pub struct ForgetReport {
     pub episodes: u64,
 }
 
-/// Retrieval filter derived from a `Principal`. Visibility is encoded here,
-/// in one place, and enforced by the store query.
 #[derive(Clone, Debug)]
 pub struct MemoryFilter {
     pub user_id: String,
     pub project_id: Option<String>,
     pub agent_id: Option<String>,
     pub run_id: Option<String>,
-    /// Narrowing only; empty means all visible scopes.
     pub scopes: Vec<MemoryScope>,
     pub include_inactive: bool,
 }
 
-/// The thin lifecycle interface promised by the design. Implemented by the
-/// memory plugin; shells talk to it through `Services`.
-///
-/// Two visibility levels apply:
-/// - `search` enforces execution-scope visibility derived from the principal
-///   (user, project, agent, run).
-/// - `list`, `get`, `episode`, `invalidate`, `supersede`, `correct` and
-///   `forget` are host owner-management operations. They authorize on
-///   `principal.user_id` and may inspect every memory the owner owns, across
-///   projects and runs; the owner's settings/CLI surface is allowed to manage
-///   what a run cannot see from another scope.
 pub trait MemoryPort: Send + Sync {
     fn add(
         &self,
@@ -275,12 +236,7 @@ pub trait MemoryPort: Send + Sync {
     fn stats(&self, principal: &Principal) -> Result<MemoryStats, String>;
 }
 
-/// Storage port. The SQLite adapter implements this; tokenization and admission
-/// stay in the plugin. Term-level access is deliberate: the backend owns BM25
-/// scoring so a future vector backend can be swapped in without touching the
-/// service layer.
 pub trait MemoryStore: Send + Sync {
-    /// Atomically persist a record, its search terms and the optional episode.
     fn insert(
         &self,
         record: &MemoryRecord,
@@ -289,15 +245,12 @@ pub trait MemoryStore: Send + Sync {
         episode: Option<&Episode>,
     ) -> Result<(), String>;
 
-    /// Find an active record with the same normalized fact and attribution.
     fn find_duplicate(
         &self,
         normalized_fact: &str,
         record: &MemoryRecord,
     ) -> Result<Option<MemoryRecord>, String>;
 
-    /// BM25 retrieval over records the filter permits. `now` is an RFC 3339
-    /// timestamp used to exclude facts outside their valid interval.
     fn search(
         &self,
         terms: &[String],
@@ -310,10 +263,8 @@ pub trait MemoryStore: Send + Sync {
     fn episode(&self, id: &str) -> Result<Option<Episode>, String>;
     fn list(&self, filter: &MemoryListFilter) -> Result<Vec<MemoryRecord>, String>;
 
-    /// Mark a record invalidated. Returns false when the record does not exist.
     fn invalidate(&self, id: &str, at: &str, reason: &str) -> Result<bool, String>;
 
-    /// Insert the replacement and mark the old record superseded, atomically.
     fn supersede(
         &self,
         old_id: &str,
@@ -325,12 +276,9 @@ pub trait MemoryStore: Send + Sync {
         reason: &str,
     ) -> Result<(), String>;
 
-    /// Delete matching records, their search terms and linked episodes, plus
-    /// episodes that belong to the same attribution scope. Returns counts.
     fn forget(&self, user_id: &str, selector: &ForgetSelector) -> Result<ForgetReport, String>;
 
     fn stats(&self, user_id: &str) -> Result<MemoryStats, String>;
 
-    /// Health probe used by plugin activation.
     fn ping(&self) -> Result<(), String>;
 }

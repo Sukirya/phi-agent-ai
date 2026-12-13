@@ -1,10 +1,3 @@
-//! End-to-end attach tests over loopback TLS.
-//!
-//! Each test composes a writable `Node` (the same composition the desktop and
-//! headless shells use), starts the attach server on an ephemeral port, pairs
-//! a client through a connection link, and drives real commands. This is the
-//! headless acceptance path for the M4 attach work.
-
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -184,7 +177,6 @@ async fn pair_query_and_stream_over_loopback() {
             other => panic!("expected Subscribed, got {other:?}"),
         }
 
-        // Replay starts with the session's own SessionStarted event.
         let first = next_event(&mut client, &session.id).await;
         assert_eq!(first.payload["type"], "SessionStarted");
         let cursor = first.seq;
@@ -281,8 +273,6 @@ async fn command_ids_are_idempotent_and_expire() {
 async fn view_devices_cannot_mutate_and_can_be_revoked() {
     tokio::time::timeout(TEST_TIMEOUT, async {
         let fixture = Fixture::start("roles", "127.0.0.1:0".parse().unwrap()).await;
-        // Each device is one client identity directory; two devices must not
-        // share a key or they would be the same device entry.
         let control_dir = fixture.root.join("client-control");
         let view_dir = fixture.root.join("client-view");
         let control_server = fixture
@@ -292,7 +282,6 @@ async fn view_devices_cannot_mutate_and_can_be_revoked() {
         let mut control = fixture.connect_from(&control_dir, &control_server).await;
         let mut viewer = fixture.connect_from(&view_dir, &view_server).await;
 
-        // The view device can read.
         let bootstrap = match viewer.command(Command::Bootstrap).await.unwrap() {
             CommandOutcome::Bootstrap { bootstrap } => bootstrap,
             other => panic!("expected Bootstrap, got {other:?}"),
@@ -303,7 +292,6 @@ async fn view_devices_cannot_mutate_and_can_be_revoked() {
             "a view device's bootstrap has no side effects"
         );
 
-        // …but not write.
         let error = viewer
             .command(Command::SessionCreate { title: None })
             .await
@@ -333,7 +321,6 @@ async fn view_devices_cannot_mutate_and_can_be_revoked() {
         };
         assert!(revoked);
 
-        // The live viewer connection is closed and the pin no longer works.
         assert!(
             viewer.command(Command::Ping).await.is_err(),
             "revocation closes the live connection"
@@ -373,7 +360,6 @@ async fn bad_pairing_secret_and_tls_pins_are_rejected() {
         let error = pair(&fixture.client_dir, &bad_tls, None).await.unwrap_err();
         assert_eq!(error.code, "connection", "{error}");
 
-        // The untouched link still works: a rejected attempt consumes nothing.
         let paired = pair(&fixture.client_dir, &link, Some("Laptop"))
             .await
             .unwrap();
@@ -514,7 +500,6 @@ async fn invite_requests_are_served_from_the_control_directory() {
             }
             other => panic!("expected Bootstrap, got {other:?}"),
         }
-        // The invite role is enforced, not just displayed.
         let error = client
             .command(Command::SessionCreate { title: None })
             .await
@@ -551,7 +536,6 @@ async fn tampered_pins_are_rejected_on_reconnect() {
             .unwrap_err();
         assert_eq!(error.code, "connection", "{error}");
 
-        // Restoring the original pin works again.
         store.save_server(paired.clone()).unwrap();
         let mut client = fixture.connect(&paired).await;
         client.command(Command::Ping).await.unwrap();

@@ -1,11 +1,3 @@
-//! `ToolSearch`: on-demand discovery for deferred tools.
-//!
-//! Built-in tools are always sent to the model. Extensions and MCP servers may
-//! mark additional tools `deferred`; the model finds them with `ToolSearch` and
-//! the loop adds the matches to later requests. This mirrors Claude Code's tool
-//! discovery and keeps large extension schemas out of the context until they
-//! are needed.
-
 use serde_json::json;
 
 use phi_contracts::ports::{SideEffect, ToolCapability, ToolDefinition};
@@ -28,12 +20,6 @@ pub(crate) fn definition() -> ToolDefinition {
     )
 }
 
-/// Rank deferred definitions against a query.
-///
-/// `select:` lists exact names (comma separated). Otherwise a tool is a match
-/// when at least one query word appears in its id or description (OR
-/// semantics); the score is the number of matched words, and ties are sorted
-/// by id for determinism.
 pub(crate) fn matches(
     definitions: &[ToolDefinition],
     query: &str,
@@ -90,7 +76,6 @@ pub(crate) fn matches(
         .collect()
 }
 
-/// Model-facing result: the matched definitions with their schemas.
 pub(crate) fn render(matches: &[ToolDefinition]) -> String {
     if matches.is_empty() {
         return "No matching tools found.".to_string();

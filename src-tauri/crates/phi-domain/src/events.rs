@@ -2,18 +2,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::agent::{AgentRole, AgentStatus, MessageKind, WorkMode};
+use super::governance::{ApprovalStatus, PolicyEffect, RiskLevel};
 use super::memory::{MemoryScope, SourceTrust};
 use super::message::Role;
 
-/// Domain event catalog (MVP subset).
-///
-/// Events are serialized into the journal envelope's `payload` with a `type`
-/// discriminator. All events on the session line use the session id as the
-/// aggregate id, so a single write order gives a restorable session stream.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 pub enum DomainEvent {
-    // ── session / turn ────────────────────────────────────────────────
     SessionStarted {
         session_id: String,
         owner_node_id: String,
@@ -25,7 +20,6 @@ pub enum DomainEvent {
     SessionRenamed {
         session_id: String,
         title: String,
-        /// `user`, `auxiliary` or `import`.
         source: String,
     },
     TurnStarted {
@@ -43,8 +37,6 @@ pub enum DomainEvent {
         message_id: String,
         role: Role,
         content_ref: String,
-        /// Message thread: `main` for the user/lead conversation,
-        /// `agent:<agentId>` for a subagent. Missing on old journals.
         #[serde(default)]
         thread_id: Option<String>,
         #[serde(default)]
@@ -55,7 +47,6 @@ pub enum DomainEvent {
         kind: Option<MessageKind>,
     },
 
-    // ── agents ────────────────────────────────────────────────────────
     AgentCreated {
         agent_id: String,
         session_id: String,
@@ -85,7 +76,6 @@ pub enum DomainEvent {
         delivered_to: Option<String>,
     },
 
-    // ── optional model surfaces ───────────────────────────────────────
     ImageGenerated {
         asset_id: String,
         session_id: Option<String>,
@@ -188,9 +178,6 @@ pub enum DomainEvent {
         swept: u64,
         store_path: String,
     },
-    /// Metadata-only record of a layered context compaction. The full
-    /// transcript stays in the session journal; bucket counts describe the
-    /// Remember/Fix/Forget resume brief that replaced the compacted spans.
     ContextCompacted {
         run_id: String,
         step_id: String,
@@ -208,7 +195,6 @@ pub enum DomainEvent {
         forget: u64,
     },
 
-    // ── run / step ────────────────────────────────────────────────────
     RunScheduled {
         run_id: String,
         session_id: String,
@@ -227,7 +213,6 @@ pub enum DomainEvent {
         run_id: String,
         step_id: String,
         index: u64,
-        phase: String,
     },
     StepCompleted {
         run_id: String,
@@ -263,15 +248,12 @@ pub enum DomainEvent {
         note: String,
     },
 
-    // ── model calls ───────────────────────────────────────────────────
     ModelCallIssued {
         call_id: String,
         run_id: String,
         step_id: String,
         model: String,
         max_output_tokens: u32,
-        /// Character counts of the assembled prompt segments. Tokens are not
-        /// counted locally; the UI labels the resulting split as estimated.
         #[serde(default)]
         system_chars: u64,
         #[serde(default)]
@@ -304,7 +286,6 @@ pub enum DomainEvent {
         retry_attempt: Option<u32>,
     },
 
-    // ── tools ─────────────────────────────────────────────────────────
     ToolInvokeRequested {
         invocation_id: String,
         run_id: String,
@@ -316,7 +297,7 @@ pub enum DomainEvent {
     ToolInvokeDecided {
         invocation_id: String,
         run_id: String,
-        decision: String,
+        decision: PolicyEffect,
         rationale: String,
     },
     ToolInvokeStarted {
@@ -341,44 +322,32 @@ pub enum DomainEvent {
         evidence: String,
     },
 
-    // ── retired ───────────────────────────────────────────────────────
-    /// Retired workbench protocol. Kept only so journals written before
-    /// 2026-11-20 still replay; nothing publishes it and projections ignore
-    /// the stored view.
     UiViewUpdated {
         run_id: String,
         view: Value,
     },
 
-    // ── approval ──────────────────────────────────────────────────────
     ApprovalRequested {
         approval_id: String,
         invocation_id: String,
         run_id: String,
         tool_id: String,
         action_digest: String,
-        /// Localized human-readable risk sentence.
         risk: String,
-        /// Structured risk tier (`low`, `medium`, `high`). Defaulted so
-        /// journals written before this field existed still deserialize.
         #[serde(default)]
-        risk_level: String,
+        risk_level: RiskLevel,
         args_preview: Value,
         expires_at: String,
     },
     ApprovalResolved {
         approval_id: String,
-        status: String,
+        status: ApprovalStatus,
         by: String,
     },
     ApprovalExpired {
         approval_id: String,
     },
 
-    // ── memory ────────────────────────────────────────────────────────
-    // Memory events are metadata only. The fact text lives in the memory
-    // store so `forget` can erase it completely; the journal keeps an
-    // audit trail that survives the deletion without retaining content.
     MemoryAdmitted {
         memory_id: String,
         scope: MemoryScope,
@@ -401,15 +370,12 @@ pub enum DomainEvent {
         reason: String,
     },
     MemoryForgotten {
-        /// Selector summary (for example `all`, `ids:3` or `run:run_x`).
         scope: String,
         records: u64,
         episodes: u64,
         reason: String,
     },
 
-    // ── kernel / node ────────────────────────────────────────────────
-    /// Composition-time activation metadata. The aggregate id is `node`.
     PluginActivated {
         plugin_id: String,
         contributions: Vec<String>,
@@ -423,23 +389,18 @@ pub enum DomainEvent {
         reason: String,
     },
 
-    // ── plugins ───────────────────────────────────────────────────────
-    /// A plugin was enabled, disabled or its trust changed. The aggregate is
-    /// the node id (`plugin:<id>`), not a session.
     PluginStateChanged {
         plugin_id: String,
         enabled: bool,
         trusted: bool,
         reason: String,
     },
-    /// A connector instance was connected or removed.
     ConnectorStateChanged {
         plugin_id: String,
         connector_id: String,
         connection_id: String,
         status: String,
     },
-    /// Throttled tool progress from a long-running plugin call.
     PluginToolProgress {
         plugin_id: String,
         tool_id: String,

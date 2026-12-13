@@ -1,10 +1,3 @@
-//! `serve`: a long-running writable node with the attach endpoint.
-//!
-//! The node is composed exactly like the desktop and one-shot headless shells.
-//! Attached devices drive it through the attach protocol; the process stays
-//! alive until Ctrl+C. Session titles and due memory maintenance run after
-//! each successful run, like the desktop shell's settle path.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,8 +10,6 @@ use crate::cli::{GlobalOptions, ServeArgs};
 
 use super::support::print_json;
 
-/// Forwards completed runs to the settle path without coupling the server
-/// crate to auxiliary-model policy.
 struct SettleSignal(tokio::sync::mpsc::UnboundedSender<String>);
 
 impl EventSink for SettleSignal {

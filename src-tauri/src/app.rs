@@ -8,8 +8,6 @@ use phi_node::{Node, NodeConfig, compose as compose_node};
 
 pub struct AppStateHandle(pub Arc<Node>);
 
-/// Desktop composition: resolve platform paths and register shell sinks.
-/// All domain wiring lives in `node::compose`, shared with headless mode.
 pub fn compose(app: AppHandle) -> Result<Arc<Node>, String> {
     let data_dir = app.path().app_data_dir().map_err(|error| {
         i18n::t_args(

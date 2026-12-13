@@ -1,10 +1,3 @@
-//! Lead ↔ subagent delegation tools.
-//!
-//! The lead agent creates persistent subagent instances, each with its own
-//! message thread and child run. Subagents cannot delegate further; they can
-//! send directed messages to sibling agents. The plugin only coordinates —
-//! every subagent tool call still passes policy, approval and sandbox checks.
-
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -12,19 +5,15 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use phi_contracts::SLOT_TOOL_PROVIDER;
 use phi_contracts::ports::{
-    SideEffect, StartRunRequest, ThinkingEffort, ToolCall, ToolCapability, ToolContext,
-    ToolDefinition, ToolOutput, ToolPort,
+    ModelPort, RuntimePort, SessionPort, SideEffect, StartRunRequest, ThinkingEffort, ToolCall,
+    ToolCapability, ToolContext, ToolDefinition, ToolOutput, ToolPort,
 };
-use phi_contracts::services::Services;
 use phi_domain::agent::{AgentRole, AgentStatus, AgentView, MessageKind, WorkMode};
 use phi_domain::events::DomainEvent;
 use phi_domain::message::{ContentBlock, Role};
 use phi_kernel::event_bus::EventBus;
-use phi_kernel::lifecycle::{Plugin, PluginContext};
 use phi_kernel::ports::{IdPort, LogPort};
-use phi_kernel::registry::Contribution;
 
 use crate::tools::tool_definition::tool;
 
@@ -32,7 +21,9 @@ const MAX_ACTIVE_SUBAGENTS: usize = 4;
 const DEFAULT_WAIT_SECS: u64 = 180;
 
 pub struct SubagentToolsPlugin {
-    services: Arc<Services>,
+    session: Arc<dyn SessionPort>,
+    model: Arc<dyn ModelPort>,
+    runtime: Arc<dyn RuntimePort>,
     bus: Arc<EventBus>,
     ids: Arc<dyn IdPort>,
     log: Arc<dyn LogPort>,
@@ -40,13 +31,17 @@ pub struct SubagentToolsPlugin {
 
 impl SubagentToolsPlugin {
     pub fn new(
-        services: Arc<Services>,
+        session: Arc<dyn SessionPort>,
+        model: Arc<dyn ModelPort>,
+        runtime: Arc<dyn RuntimePort>,
         bus: Arc<EventBus>,
         ids: Arc<dyn IdPort>,
         log: Arc<dyn LogPort>,
     ) -> Self {
         Self {
-            services,
+            session,
+            model,
+            runtime,
             bus,
             ids,
             log,
@@ -79,15 +74,9 @@ impl SubagentToolsPlugin {
         if ctx.role != AgentRole::Lead {
             return Self::bad("Only the lead agent can delegate to a subagent".to_string());
         }
-        let Some(session) = self.services.session() else {
-            return Self::bad("Session store is not available".to_string());
-        };
-        let Some(model) = self.services.model() else {
-            return Self::bad("Model gateway is not available".to_string());
-        };
-        let Some(runtime) = self.services.runtime() else {
-            return Self::bad("Runtime is not available".to_string());
-        };
+        let session = self.session.clone();
+        let model = self.model.clone();
+        let runtime = self.runtime.clone();
 
         let model_id = Self::required_str(&call.input, "model")?;
         let description = call
@@ -97,8 +86,6 @@ impl SubagentToolsPlugin {
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .unwrap_or("Subagent task");
-        // Claude Code's Agent tool carries a free-form prompt. The legacy
-        // structured `brief` object remains accepted as a fallback.
         let prompt = call
             .input
             .get("prompt")
@@ -324,9 +311,7 @@ impl SubagentToolsPlugin {
         timeout_secs: u64,
         cancel: CancellationToken,
     ) -> Result<ToolOutput, String> {
-        let Some(session) = self.services.session() else {
-            return Self::bad("Session store is not available".to_string());
-        };
+        let session = self.session.clone();
         let deadline = Instant::now() + Duration::from_secs(timeout_secs);
         loop {
             let views: Vec<Option<AgentView>> = ids.iter().map(|id| session.agent(id)).collect();
@@ -366,9 +351,7 @@ impl SubagentToolsPlugin {
     }
 
     fn send_message(&self, call: &ToolCall, ctx: &ToolContext) -> Result<ToolOutput, String> {
-        let Some(session) = self.services.session() else {
-            return Self::bad("Session store is not available".to_string());
-        };
+        let session = self.session.clone();
         let to_agent_id = call
             .input
             .get("to")
@@ -427,9 +410,7 @@ impl SubagentToolsPlugin {
                 "The lead is not running; start a new turn to talk to it".to_string(),
             );
         }
-        let Some(runtime) = self.services.runtime() else {
-            return Self::bad("Runtime is not available".to_string());
-        };
+        let runtime = self.runtime.clone();
         if session.active_root_run(&recipient.session_id).is_none() {
             return Self::bad(
                 "The turn is already closed; start a new turn to wake this subagent".to_string(),
@@ -474,9 +455,7 @@ impl SubagentToolsPlugin {
         if ctx.role != AgentRole::Lead {
             return Self::bad("Only the lead agent can cancel a subagent".to_string());
         }
-        let Some(session) = self.services.session() else {
-            return Self::bad("Session store is not available".to_string());
-        };
+        let session = self.session.clone();
         let agent_id = call
             .input
             .get("task_id")
@@ -499,15 +478,9 @@ impl SubagentToolsPlugin {
             .get("reason")
             .and_then(Value::as_str)
             .unwrap_or("cancelled by the lead");
-        let cancelled = self
-            .services
-            .runtime()
-            .map(|runtime| {
-                session
-                    .active_run_for_agent(&agent.id)
-                    .map(|run_id| runtime.cancel(&run_id, reason))
-                    .unwrap_or(false)
-            })
+        let cancelled = session
+            .active_run_for_agent(&agent.id)
+            .map(|run_id| self.runtime.cancel(&run_id, reason))
             .unwrap_or(false);
         if !cancelled {
             let _ = self.bus.publish(
@@ -602,19 +575,5 @@ impl ToolPort for SubagentToolsPlugin {
             "TaskStop" => self.cancel_agent(call, ctx),
             other => Self::bad(format!("Unknown agent tool: {other}")),
         }
-    }
-}
-
-impl Plugin for SubagentToolsPlugin {
-    fn id(&self) -> &'static str {
-        "plugin-subagent"
-    }
-
-    fn activate(&self, _ctx: &PluginContext) -> Result<Vec<Contribution>, String> {
-        Ok(vec![Contribution {
-            plugin_id: self.id().to_string(),
-            slot: SLOT_TOOL_PROVIDER.to_string(),
-            id: "subagent".to_string(),
-        }])
     }
 }

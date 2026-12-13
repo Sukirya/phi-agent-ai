@@ -1,18 +1,10 @@
-//! Bounded recursive file walk shared by the Glob and Grep tools.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use tokio_util::sync::CancellationToken;
 
-/// Stop after this many directory entries so a search cannot run away on a
-/// huge tree. The tools report the cut honestly instead of silently dropping
-/// matches.
 pub(crate) const MAX_ENTRIES: usize = 20_000;
 
-/// Dependency and build directories are skipped so searches spend their
-/// budget on project sources. `.git` is never useful for Glob/Grep and can
-/// contain millions of entries.
 const IGNORED_DIRS: &[&str] = &[
     ".git",
     ".hg",
@@ -29,9 +21,6 @@ const IGNORED_DIRS: &[&str] = &[
     ".cache",
 ];
 
-/// Collect files under `root`. Directory symlinks are never followed: they
-/// can point outside the workspace and would bypass the sandbox jail. Returns
-/// the files found in traversal order and whether the entry cap was hit.
 pub(crate) fn walk_files(
     root: &Path,
     cancel: &CancellationToken,

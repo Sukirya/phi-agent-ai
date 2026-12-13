@@ -1,6 +1,3 @@
-//! Integration tests for the memory plugin: admission, visibility, lifecycle
-//! and content-free audit events.
-
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -260,11 +257,9 @@ fn visibility_is_enforced_by_scope_not_by_callers() {
     assert!(one[0].contains("Fly"));
     assert!(!one.iter().any(|fact| fact.contains("Railway")));
 
-    // The user-scoped preference is visible from another project.
     let other_project = search(&plugin, &p2, "dark theme");
     assert_eq!(other_project.len(), 1);
 
-    // A different user shares nothing, even with the same project id.
     let mut intruder = principal("project_one");
     intruder.user_id = "someone_else".to_string();
     assert!(search(&plugin, &intruder, "deploys").is_empty());

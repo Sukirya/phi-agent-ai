@@ -1,15 +1,3 @@
-//! Wire-protocol adapters for the model gateway.
-//!
-//! The rest of the node speaks one internal shape (`ContentBlock`). This
-//! module translates it to/from the three protocols users actually configure:
-//!
-//! - Anthropic Messages (`/v1/messages`)
-//! - OpenAI Chat Completions (`/v1/chat/completions`)
-//! - OpenAI Responses (`/v1/responses`)
-//!
-//! Request building and SSE decoding are pure functions so they can be tested
-//! without a network or a UI.
-
 mod anthropic;
 mod common;
 mod openai_chat;

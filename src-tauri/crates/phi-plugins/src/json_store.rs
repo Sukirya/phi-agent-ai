@@ -7,9 +7,6 @@ use phi_kernel::fs_atomic::write_atomic;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-/// Small JSON-backed settings store for optional surfaces. Mutations are
-/// written before they become visible in memory, so a failed write never
-/// reports success.
 pub struct JsonStore<T> {
     path: PathBuf,
     inner: Mutex<T>,

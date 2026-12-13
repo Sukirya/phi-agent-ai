@@ -1,12 +1,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use phi_contracts::SLOT_CONTEXT_CONTRIBUTOR;
 use phi_contracts::ports::{AssembledContext, ContextPort, SandboxPort};
 use phi_contracts::util::truncate_chars;
 use phi_domain::message::{ChatMessage, ContentBlock, Role};
-use phi_kernel::lifecycle::{Plugin, PluginContext};
-use phi_kernel::registry::Contribution;
 
 pub struct DefaultContextPlugin {
     sandbox: Arc<dyn SandboxPort>,
@@ -15,20 +12,6 @@ pub struct DefaultContextPlugin {
 impl DefaultContextPlugin {
     pub fn new(sandbox: Arc<dyn SandboxPort>) -> Self {
         Self { sandbox }
-    }
-}
-
-impl Plugin for DefaultContextPlugin {
-    fn id(&self) -> &'static str {
-        "plugin-context"
-    }
-
-    fn activate(&self, _ctx: &PluginContext) -> Result<Vec<Contribution>, String> {
-        Ok(vec![Contribution {
-            plugin_id: self.id().to_string(),
-            slot: SLOT_CONTEXT_CONTRIBUTOR.to_string(),
-            id: "default".to_string(),
-        }])
     }
 }
 
@@ -61,9 +44,6 @@ impl ContextPort for DefaultContextPlugin {
         );
 
         for name in ["AGENTS.md", "CLAUDE.md", ".phi/AGENTS.md"] {
-            // Project instructions are workspace content: resolve them through
-            // the sandbox so a junction/symlink cannot smuggle in a file from
-            // outside the workspace.
             let path = match self.sandbox.resolve_path(workspace, name) {
                 Ok(path) => path,
                 Err(_) => continue,
@@ -80,11 +60,6 @@ impl ContextPort for DefaultContextPlugin {
     }
 }
 
-/// Estimate the token cost of a string. ASCII text averages roughly four
-/// characters per token, while CJK text averages roughly one character per
-/// token. Weighing non-ASCII characters ×4 and dividing by four keeps both
-/// cases close to the provider tokenizer, instead of assuming one character
-/// per token everywhere.
 fn text_cost(text: &str) -> usize {
     text.chars()
         .map(|ch| if ch.is_ascii() { 1 } else { 4 })
@@ -92,9 +67,6 @@ fn text_cost(text: &str) -> usize {
         .div_ceil(4)
 }
 
-/// Estimated token cost of a message: the weighted text of every block plus a
-/// small per-message overhead for role markers and structural framing. Images
-/// count as a flat estimate because their encoded size is unknown here.
 fn message_cost(message: &ChatMessage) -> usize {
     let content = message
         .blocks
@@ -116,9 +88,6 @@ fn message_cost(message: &ChatMessage) -> usize {
     (content + 8).max(1)
 }
 
-/// Estimated token cost of a message list, in the same units as the history
-/// budget. The compaction trigger consumes this so it compares like with like
-/// against a budget that is no longer counted in raw characters.
 pub(crate) fn messages_cost(messages: &[ChatMessage]) -> usize {
     messages.iter().map(message_cost).sum()
 }
@@ -132,9 +101,6 @@ fn is_user_task(message: &ChatMessage) -> bool {
 }
 
 fn trim_history(history: Vec<ChatMessage>, max_history_units: usize) -> Vec<ChatMessage> {
-    // The first user text message is the task. It is always retained: trimming
-    // the oldest messages first would otherwise drop the only description of
-    // what the agent is supposed to do in a long run.
     let task_index = history.iter().position(is_user_task);
     let task = task_index.map(|index| history[index].clone());
     let task_size = task.as_ref().map(message_cost).unwrap_or(0);
@@ -155,7 +121,6 @@ fn trim_history(history: Vec<ChatMessage>, max_history_units: usize) -> Vec<Chat
     }
     kept.reverse();
 
-    // Never start with an orphan tool_result (its tool_use was trimmed away).
     while kept.first().map(|m| {
         m.role == Role::User
             && !m.blocks.is_empty()
@@ -229,8 +194,6 @@ mod tests {
 
     #[test]
     fn message_cost_weights_cjk_and_images() {
-        // 400 ASCII characters are ~100 tokens; the same count of CJK
-        // characters is ~400 tokens. A flat image cost dominates text.
         let ascii = ChatMessage::user_text("x".repeat(400));
         let cjk = ChatMessage::user_text("字".repeat(400));
         assert_eq!(message_cost(&ascii), 108);

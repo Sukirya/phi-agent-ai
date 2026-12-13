@@ -1,15 +1,3 @@
-//! Persistent attach state under `<data-dir>/attach/`.
-//!
-//! Devices are identified by their Ed25519 public key; pairing sessions store
-//! only the SHA-256 hash of the single-use secret; command ids keep their
-//! result for a bounded retention window so a resend after a lost
-//! acknowledgement returns the original answer instead of executing twice.
-//!
-//! Every file is written atomically. The server process is the only writer:
-//! the node's data-directory lock is held by the server shell, and
-//! `attach invite` hands its request to the server through the control
-//! directory instead of editing these files.
-
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -72,8 +60,6 @@ fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
     write_atomic(path, &bytes)
 }
-
-// ─────────────────────────── devices ───────────────────────────────────────
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -171,7 +157,6 @@ impl DeviceStore {
         write_json(&self.path, &*file)
     }
 
-    /// Update the operator-visible fields and/or the last-seen stamp.
     pub fn update(
         &self,
         id: &str,
@@ -208,15 +193,10 @@ impl DeviceStore {
     }
 }
 
-// ─────────────────────────── pairing sessions ──────────────────────────────
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairingSession {
     pub id: String,
-    /// SHA-256 hex of the single-use secret. The plaintext never reaches the
-    /// server when the invite was created by `attach invite`, and is not
-    /// retained here when created in-process.
     pub secret_hash: String,
     #[serde(default)]
     pub label: Option<String>,
@@ -302,10 +282,6 @@ impl PairingStore {
         write_json(&self.path, &*file)
     }
 
-    /// Atomically validate and consume a pairing session. A second connection
-    /// racing with the same link sees `None` and must not register a device.
-    /// Call [`PairingStore::attach_device`] after the device is stored, or
-    /// [`PairingStore::release`] if storing failed.
     pub fn reserve(
         &self,
         pairing_id: &str,
@@ -392,8 +368,6 @@ fn sweep(file: &mut PairingsFile) {
     let now = Utc::now();
     let history_cutoff = now - Duration::seconds(PAIRING_HISTORY_SECS);
     file.sessions.retain(|session| {
-        // A used or cancelled session is kept briefly for debugging, then
-        // dropped. A never-used session is useless once expired.
         let inactive_at = session
             .used_at
             .as_deref()
@@ -405,8 +379,6 @@ fn sweep(file: &mut PairingsFile) {
         }
     });
 }
-
-// ─────────────────────────── command deduplication ─────────────────────────
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -493,11 +465,6 @@ fn prune_commands(file: &mut CommandsFile) {
     }
 }
 
-// ─────────────────────────── server info & invites ─────────────────────────
-
-/// Public, non-secret description of a running attach server. Written at
-/// start so a local `attach invite` can compose a link without access to the
-/// node's private key.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerInfo {
@@ -533,9 +500,6 @@ pub fn invites_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("control").join("attach").join("invites")
 }
 
-/// A pairing invite requested by `attach invite`. Only the hash of the secret
-/// travels to the server; the CLI keeps the plaintext and prints it in the
-/// link.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InviteRequest {

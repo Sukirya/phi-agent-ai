@@ -13,17 +13,10 @@ use phi_kernel::fs_atomic::write_atomic;
 pub struct AppConfig {
     pub node_id: Option<String>,
     pub workspace: Option<String>,
-    /// BCP 47 tag such as `en` or `zh-CN`. Missing means "detect".
     pub language: Option<String>,
-    /// UI theme preference: `system`, `light` or `dark`. Missing means
-    /// "system".
     pub theme: Option<String>,
-    /// Composer send behavior: `enter` or `mod_enter`. Missing means `enter`.
     pub send_key: Option<String>,
-    /// Tool approval behavior: `standard` or `full_access`. Missing means
-    /// `standard`; full access skips approval prompts for `ask` decisions.
     pub approval_mode: Option<String>,
-    /// Experimental Android foreground service; opt-in only.
     pub android_background_enabled: bool,
 }
 
@@ -64,9 +57,6 @@ impl ConfigStore {
         self.inner.lock().unwrap().clone()
     }
 
-    /// Mutate and persist. Returns an error when the new state cannot be made
-    /// durable, so callers never report success for a lost setting. The
-    /// in-memory snapshot only advances after the write succeeds.
     pub fn update<T>(&self, mutate: impl FnOnce(&mut AppConfig) -> T) -> Result<T, String> {
         let mut guard = self.inner.lock().unwrap();
         let mut next = guard.clone();
@@ -136,8 +126,6 @@ mod tests {
     #[test]
     fn failed_write_leaves_snapshot_unchanged() {
         let dir = temp_dir("failure");
-        // A regular file cannot become the parent directory, so `write_atomic`
-        // fails while creating the parent of the store path.
         let blocker = dir.join("not-a-directory");
         fs::write(&blocker, b"blocker").unwrap();
         let store = ConfigStore::load(blocker.join("config.json"), log());

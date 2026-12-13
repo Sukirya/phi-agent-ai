@@ -1,5 +1,3 @@
-//! `Edit`: Claude Code's exact-string replacement editor.
-
 use std::fs;
 use std::path::Path;
 
@@ -66,8 +64,6 @@ pub(crate) fn run(
         return Err(format!("File not found: {requested}"));
     }
     let bytes = read::load(&path)?;
-    // Editing is a textual operation: lossy decoding would write U+FFFD back
-    // and silently corrupt the file, so require strict UTF-8.
     let content = String::from_utf8(bytes).map_err(|_| {
         "File is not valid UTF-8; refusing to edit it as text. Convert the file to UTF-8 first."
             .to_string()
@@ -208,7 +204,6 @@ mod tests {
     #[test]
     fn refuses_non_utf8_files_without_writing() {
         let (dir, ws, backups) = root("non-utf8");
-        // GBK-encoded "中文" followed by ASCII: valid GBK, invalid UTF-8.
         let original: &[u8] = b"\xd6\xd0\xce\xc4\nASCII\n";
         fs::write(ws.join("gbk.txt"), original).unwrap();
         let error = run(

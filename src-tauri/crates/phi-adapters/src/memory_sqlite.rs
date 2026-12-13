@@ -1,13 +1,3 @@
-//! SQLite-backed memory store.
-//!
-//! One file holds facts (`memories`), raw source fragments (`episodes`) and a
-//! small inverted index (`memory_terms`) used by BM25. Memory text never goes
-//! into the session journal, so `forget` can erase the complete chain by
-//! deleting rows from this database.
-//!
-//! The schema is versioned with `PRAGMA user_version`; a mismatch fails loudly
-//! instead of silently writing into an unknown layout.
-
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
@@ -30,9 +20,6 @@ const VISIBILITY_PROJECT: &str = "project";
 const VISIBILITY_AGENT: &str = "agent";
 const VISIBILITY_RUN: &str = "run";
 
-/// Store all timestamps in one canonical UTC-millisecond form. Lexical order
-/// then equals chronological order regardless of the caller's precision or
-/// offset syntax (`Z` versus `+00:00`, 3 versus 9 fractional digits).
 fn canonical_timestamp(raw: &str) -> String {
     DateTime::parse_from_rfc3339(raw)
         .map(|time| {
@@ -51,8 +38,6 @@ pub struct SqliteMemoryStore {
 }
 
 impl SqliteMemoryStore {
-    /// Open (or create) a database. A read-only open never creates the file and
-    /// never writes: `forget`, `add` and schema migration fail honestly.
     pub fn open(path: impl AsRef<Path>, writable: bool) -> Result<Self, String> {
         let path = path.as_ref().to_path_buf();
         if writable {
@@ -97,8 +82,6 @@ impl SqliteMemoryStore {
         })
     }
 
-    /// Ephemeral store for tests and for an explicitly disabled persistent
-    /// backend. Lives only as long as the process.
     pub fn open_in_memory() -> Result<Self, String> {
         let conn = Connection::open_in_memory()
             .map_err(|e| format!("memory store: cannot open in-memory database: {e}"))?;
@@ -347,8 +330,6 @@ fn push_visibility_clause(filter: &MemoryFilter, alias: &str, params: &mut Vec<V
         params.push(Value::Text(project_id.clone()));
     }
     if let Some(agent_id) = &filter.agent_id {
-        // Agent knowledge is project-bound: the same agent definition used in
-        // another project must not inherit this project's memories.
         clauses.push(format!(
             "({alias}.scope = 'agent' AND {alias}.user_id = ? AND {alias}.agent_id = ? \
              AND {alias}.project_id IS ?)"
@@ -475,8 +456,6 @@ impl MemoryStore for SqliteMemoryStore {
 
         let conn = self.conn.lock().unwrap();
 
-        // Corpus statistics use the same visibility and validity rules as the
-        // candidate query, so IDF reflects what the principal can actually see.
         let mut stats_params: Vec<Value> = Vec::new();
         let visibility = push_visibility_clause(filter, "m", &mut stats_params);
         let mut stats_sql = format!(
@@ -784,9 +763,6 @@ impl MemoryStore for SqliteMemoryStore {
             )
             .map_err(|e| format!("memory store: cannot delete memories: {e}"))? as u64;
 
-        // Linked episodes first, then episodes that match the same attribution
-        // scope (defensive: an episode without a surviving record is still part
-        // of the chain the user asked to erase).
         let mut episodes = 0u64;
         for episode_id in &episode_ids {
             episodes += tx
@@ -814,9 +790,6 @@ impl MemoryStore for SqliteMemoryStore {
         let has_attribution_selector = !selector.scopes.is_empty()
             || selector.project_id.is_some()
             || selector.run_id.is_some();
-        // A pure id selector must not widen into "all episodes of the user";
-        // only linked episodes are part of that chain. `all` and attribution
-        // selectors also erase episodes that match the same scope.
         if selector.all || has_attribution_selector {
             episodes += tx
                 .execute(

@@ -1,10 +1,7 @@
-//! Shared builder for tool definitions announced to the model.
-
 use serde_json::{Value, json};
 
 use phi_contracts::ports::{SideEffect, ToolCapability, ToolDefinition};
 
-/// Build a tool definition whose protocol name equals its id.
 pub(crate) fn tool(
     id: &str,
     description: &str,
@@ -28,12 +25,6 @@ pub(crate) fn tool(
     }
 }
 
-/// Read an optional non-negative integer argument.
-///
-/// Missing or JSON `null` means `None`; a value of the right type is returned
-/// as-is; anything else is an actionable error. Strict parsing matters because
-/// a model sending `"offset": "5"` must learn the expected type instead of
-/// silently falling back to the default.
 pub(crate) fn optional_u64(args: &Value, key: &str) -> Result<Option<u64>, String> {
     match args.get(key) {
         None | Some(Value::Null) => Ok(None),
@@ -44,8 +35,6 @@ pub(crate) fn optional_u64(args: &Value, key: &str) -> Result<Option<u64>, Strin
     }
 }
 
-/// Read an optional boolean argument. See [`optional_u64`] for the strictness
-/// rationale.
 pub(crate) fn optional_bool(args: &Value, key: &str) -> Result<Option<bool>, String> {
     match args.get(key) {
         None | Some(Value::Null) => Ok(None),

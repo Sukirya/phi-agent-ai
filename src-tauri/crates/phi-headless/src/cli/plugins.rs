@@ -1,5 +1,3 @@
-//! `plugins` command parsing.
-
 use std::path::PathBuf;
 
 use phi_i18n as i18n;

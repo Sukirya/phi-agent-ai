@@ -1,12 +1,3 @@
-//! TLS for the attach transport.
-//!
-//! Every connection is TLS, including loopback. The node presents a
-//! self-signed certificate generated on first start; devices pin its SHA-256
-//! fingerprint from the pairing link, so no CA or hostname validation is
-//! involved. Certificate regeneration (deleting the TLS directory) therefore
-//! requires re-pairing, which is the honest failure mode: a silently trusted
-//! new certificate would defeat the pin.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -20,17 +11,12 @@ use phi_kernel::fs_atomic::write_atomic;
 
 use crate::identity::constant_time_eq;
 
-/// A loaded server certificate and its fingerprint.
 pub struct ServerTls {
     pub config: Arc<ServerConfig>,
     pub cert_der: CertificateDer<'static>,
-    /// Lowercase hex SHA-256 of the DER certificate.
     pub fingerprint: String,
 }
 
-/// Load the node certificate and key from `dir`, generating them on first
-/// start. The key file is written atomically and restricted to the owner on
-/// Unix.
 pub fn load_or_create_server_tls(dir: &Path) -> Result<ServerTls, String> {
     let cert_path = dir.join("cert.der");
     let key_path = dir.join("key.der");
@@ -105,8 +91,6 @@ fn server_config(cert: CertificateDer<'static>, key: Vec<u8>) -> Result<ServerCo
         })
 }
 
-/// A client configuration that trusts exactly one certificate, identified by
-/// its SHA-256 fingerprint. `server_name` is ignored by design.
 pub fn client_config(tls_fingerprint: &str) -> Result<Arc<ClientConfig>, String> {
     let expected = decode_fingerprint(tls_fingerprint)?;
     let provider = Arc::new(rustls::crypto::ring::default_provider());
@@ -199,7 +183,6 @@ impl ServerCertVerifier for PinnedCertVerifier {
     }
 }
 
-/// Default on-disk location for the node certificate and key.
 pub fn tls_dir(attach_dir: &Path) -> PathBuf {
     attach_dir.join("tls")
 }

@@ -1,5 +1,3 @@
-//! `Grep`: Claude Code's content search.
-
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};

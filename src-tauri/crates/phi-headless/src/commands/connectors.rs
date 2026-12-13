@@ -1,6 +1,3 @@
-//! `connectors` commands. OAuth flows keep the process alive so the loopback
-//! callback listener can receive the authorization code.
-
 use std::time::{Duration, Instant};
 
 use phi_contracts::plugin::ConnectorCompleteInput;
@@ -32,8 +29,6 @@ pub(super) async fn begin(
     if !is_oauth {
         return Ok(0);
     }
-    // Keep the listener alive until the browser callback arrives. The user
-    // can still complete from another shell by passing --code to `complete`.
     let started = Instant::now();
     loop {
         if started.elapsed() > OAUTH_WAIT {

@@ -1,11 +1,3 @@
-//! Plugin package assets.
-//!
-//! Built-in packages are compiled into the binary so desktop, headless and
-//! mobile all ship the same official plugins without a resource path lookup.
-//! Third-party packages are ordinary directories under `<data-dir>/plugins`.
-//! Every read is confined to the package directory; `..`, absolute paths and
-//! symlink escapes are rejected.
-
 use std::path::{Component, Path, PathBuf};
 
 use super::PluginEntry;
@@ -13,13 +5,9 @@ use super::PluginSource;
 
 pub struct BuiltinPlugin {
     pub manifest: &'static str,
-    /// `(relative path, UTF-8 content)`. Binary assets are not defined by the
-    /// built-in set yet; a plugin UI can inline data URLs.
     pub files: &'static [(&'static str, &'static str)],
 }
 
-/// Official plugins shipped with the application. Each one is a normal
-/// package: the host has no privileged path for them.
 pub static BUILTIN_PLUGINS: &[BuiltinPlugin] = &[BuiltinPlugin {
     manifest: include_str!("../../../../resources/plugins/phi.inline-ui/plugin.json"),
     files: &[
@@ -38,7 +26,6 @@ pub static BUILTIN_PLUGINS: &[BuiltinPlugin] = &[BuiltinPlugin {
     ],
 }];
 
-/// Reject a relative path that could escape the package directory.
 pub fn safe_relative(path: &str) -> Result<PathBuf, String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
@@ -67,7 +54,6 @@ pub fn safe_relative(path: &str) -> Result<PathBuf, String> {
     Ok(safe)
 }
 
-/// Read a UTF-8 asset from the package.
 pub fn read_text(entry: &PluginEntry, relative: &str) -> Result<String, String> {
     let bytes = read_bytes(entry, relative)?;
     String::from_utf8(bytes).map_err(|_| format!("{relative} is not valid UTF-8"))
@@ -105,8 +91,6 @@ pub fn read_bytes(entry: &PluginEntry, relative: &str) -> Result<Vec<u8>, String
     }
 }
 
-/// Read a UTF-8 asset from a package before a `PluginEntry` exists (manifest
-/// load). Same confinement rules as [`read_text`].
 pub fn read_source_text(source: &PluginSource, relative: &str) -> Result<String, String> {
     let safe = safe_relative(relative)?;
     match source {
@@ -139,12 +123,10 @@ pub fn read_source_text(source: &PluginSource, relative: &str) -> Result<String,
     }
 }
 
-/// True when the package contains the asset (without reading its bytes).
 pub fn exists(entry: &PluginEntry, relative: &str) -> bool {
     read_bytes(entry, relative).is_ok()
 }
 
-/// Recursively copy a package directory. Used by install and update.
 pub fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
     std::fs::create_dir_all(to)
         .map_err(|error| format!("Failed to create {}: {error}", to.display()))?;
