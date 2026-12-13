@@ -1,4 +1,4 @@
-use phi_adapters::control;
+use phi_plugins::adapters::control;
 
 use crate::cli::GlobalOptions;
 

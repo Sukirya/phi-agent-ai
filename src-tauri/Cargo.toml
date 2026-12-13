@@ -14,15 +14,7 @@ members = [
     "crates/phi-kernel",
     "crates/phi-i18n",
     "crates/phi-domain",
-    "crates/phi-contracts",
-    "crates/phi-adapters",
-    "crates/phi-gateway",
-    "crates/phi-session",
-    "crates/phi-tools",
-    "crates/phi-memory",
-    "crates/phi-auxiliary",
-    "crates/phi-extensions",
-    "crates/phi-runtime",
+    "crates/phi-plugins",
     "crates/phi-node",
     "crates/phi-attach",
     "crates/phi-headless",
@@ -78,7 +70,6 @@ tauri-plugin-dialog = { workspace = true }
 tauri-plugin-opener = { workspace = true }
 serde_json = { workspace = true }
 phi-kernel = { path = "crates/phi-kernel" }
-phi-contracts = { path = "crates/phi-contracts" }
 phi-domain = { path = "crates/phi-domain" }
 phi-i18n = { path = "crates/phi-i18n" }
 phi-node = { path = "crates/phi-node" }

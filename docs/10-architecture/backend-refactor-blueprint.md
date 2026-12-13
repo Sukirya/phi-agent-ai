@@ -86,3 +86,25 @@ L3  phi-node        (compose + domain sub-facades: sessions(), models(), memory(
 - **Step 2**: Delete `phi-plugins` → `phi-runtime`, `phi-model`, `phi-tools`, `phi-memory`, `phi-ext`; move `json_store` into `phi-adapters`; split god files (≤ 400 lines target).
 - **Step 3**: Rewrite `phi-node` (unified `ProviderStore` / `NodeSettings` + sub-facades) and update `phi-attach`, `phi-headless`, `phi-agent`, and frontend TS types.
 - **Step 4**: Update `AGENT.md` / `docs/10-architecture/module-map.md`, `cargo fmt --all`, push branch and verify via GitHub Actions.
+
+
+---
+
+## 7. Revision (2026-12-13): implementation-layer consolidation
+
+Steps 1–2 above produced seven L2 implementation crates and a separate
+`phi-contracts` crate. That topology added manifest/dependency duplication and
+a single-implementation port trait per service while removing no runtime code.
+The applied revision:
+
+- merged `phi-adapters`, `phi-gateway`, `phi-session`, `phi-tools`,
+  `phi-memory`, `phi-runtime`, `phi-auxiliary` and `phi-extensions` into one
+  `phi-plugins` crate with bounded-context folders;
+- folded `phi-contracts` into `phi-domain/src/contracts/`;
+- deleted the single-implementation port traits and injected concrete types;
+- kept `phi-kernel`, `phi-i18n`, `phi-node`, `phi-attach` and
+  `phi-headless` as separate crates.
+
+The workspace is now seven crates (`phi-kernel`, `phi-i18n`, `phi-domain`,
+`phi-plugins`, `phi-node`, `phi-attach`, `phi-headless`) plus the desktop
+shell.

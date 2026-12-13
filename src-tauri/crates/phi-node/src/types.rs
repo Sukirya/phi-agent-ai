@@ -4,13 +4,13 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use phi_contracts::plugin::{ConnectorView, PluginSummaryView, SkillSummary};
-use phi_contracts::ports::ModelStatus;
-use phi_contracts::provider::ProviderView;
-use phi_contracts::stream::StreamPort;
+use phi_domain::contracts::plugin::{ConnectorView, PluginSummaryView, SkillSummary};
+use phi_domain::contracts::ports::ModelStatus;
+use phi_domain::contracts::provider::ProviderView;
+use phi_domain::contracts::stream::StreamPort;
 use phi_domain::view::{PendingApprovalView, SessionSummary, SessionView};
-use phi_extensions::PluginUiContribution;
 use phi_kernel::event_bus::EventSink;
+use phi_plugins::extensions::PluginUiContribution;
 
 #[derive(Clone)]
 pub struct NodeConfig {

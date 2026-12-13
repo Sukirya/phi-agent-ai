@@ -1,4 +1,4 @@
-use phi_contracts::provider::{Gateway, ProviderInput};
+use phi_domain::contracts::provider::{Gateway, ProviderInput};
 use phi_i18n as i18n;
 
 use crate::cli::GlobalOptions;

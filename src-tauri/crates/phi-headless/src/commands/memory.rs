@@ -1,4 +1,4 @@
-use phi_contracts::memory::{
+use phi_domain::contracts::memory::{
     ForgetSelector, MemoryAddOutcome, MemoryAddRequest, MemoryListFilter, MemoryQuery,
 };
 use phi_i18n as i18n;

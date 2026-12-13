@@ -1,10 +1,10 @@
 use phi_i18n as i18n;
 
 pub(super) fn parse_id(rest: &[String], position: usize) -> Result<String, String> {
-    if let Some(value) = rest.get(position) {
-        if !value.starts_with('-') {
-            return Ok(value.clone());
-        }
+    if let Some(value) = rest.get(position)
+        && !value.starts_with('-')
+    {
+        return Ok(value.clone());
     }
     let mut index = 0;
     while index < rest.len() {

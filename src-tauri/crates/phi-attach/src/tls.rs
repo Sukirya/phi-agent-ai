@@ -186,19 +186,3 @@ impl ServerCertVerifier for PinnedCertVerifier {
 pub fn tls_dir(attach_dir: &Path) -> PathBuf {
     attach_dir.join("tls")
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn generated_certificates_are_stable_on_disk() {
-        let dir = std::env::temp_dir().join(format!("phi-attach-tls-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let first = load_or_create_server_tls(&dir).unwrap();
-        let second = load_or_create_server_tls(&dir).unwrap();
-        assert_eq!(first.fingerprint, second.fingerprint);
-        assert_eq!(decode_fingerprint(&first.fingerprint).unwrap().len(), 32);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-}

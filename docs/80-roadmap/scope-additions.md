@@ -498,6 +498,18 @@
 - **当前状态**：后端、桌面命令、前端管理页、Inline UI 插件、headless 命令、集成测试与示例已完成；OS 级 sidecar 沙箱、签名/市场、keychain 适配是后续项。
 - **文档影响**：重写 `30-extension/plugin-system.md`；新增 `30-extension/plugin-development.md`、`60-frontend/plugin-ui.md`、ADR-0020/0021；修订 `40-runtime/tools-and-skills.md`、`10-architecture/module-map.md`、`AGENT.md`。
 
+### 2.38 后端拆分回退：实现层合并与端口收敛（2026-12-13）
+
+- **原状**：上一轮重构把 `phi-plugins` 按 bounded context 拆成 `phi-gateway`、`phi-session`、`phi-tools`、`phi-memory`、`phi-runtime`、`phi-auxiliary`、`phi-extensions`，并把 `phi-contracts` 从 `phi-domain` 中独立出来；跨 crate 调用依赖 13 个单实现 port trait。
+- **为什么回退**：拆分没有带来行为简化，仓库从 9 个 crate 膨胀到 15 个，每个实现 crate 重复声明 kernel/domain/contracts/i18n 依赖，跨 crate 端口层只增加了 `Arc<dyn Trait>` 间接和默认空实现。
+- **当前实现**：
+  - 7 个实现 crate 与 `phi-adapters` 合并为单个 `phi-plugins`，内部按 `gateway/`、`runtime/`、`session/`、`tools/`、`memory/`、`auxiliary/`、`extensions/`、`adapters/` 分目录。
+  - `phi-contracts` 合并进 `phi-domain/src/contracts/`；`phi-domain` 只保留领域模型、跨 shell DTO、provider 配置和 redaction 等纯数据/纯函数。
+  - 删除 13 个单实现 port trait，运行期依赖改为具体类型；`ToolPort`/`StreamPort` 因多实现保留。
+  - 删除旧协议别名、字符串模型兼容反序列化、未实现的 keychain 引用、未完成的 reference-image 参数、`ProviderFile.version` 迁移补丁及一批死代码。
+- **测试影响**：保留 headless 端到端、策略/沙箱/redaction、记忆与协议解析测试；删除约 500 行兼容性/重复测试。
+- **文档影响**：`AGENT.md` Layout、`docs/10-architecture/backend-refactor-blueprint.md`。
+
 ## 3. 维护约定
 
 - 新增原设计之外的能力：先在 §1 加一行，再在 §2 加一节。

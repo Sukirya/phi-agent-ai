@@ -1,4 +1,4 @@
-use phi_contracts::memory::{
+use phi_domain::contracts::memory::{
     ForgetSelector, MemoryAddRequest, MemoryEpisodeInput, MemoryListFilter, MemoryQuery,
 };
 use phi_domain::memory::{EpisodeSource, MemoryScope, MemoryState, SourceTrust};

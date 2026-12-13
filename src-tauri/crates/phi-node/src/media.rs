@@ -1,12 +1,12 @@
 use std::io::Write;
 use std::path::Path;
 
-use phi_contracts::artifacts::ArtifactPreview;
-use phi_contracts::auxiliary::{
+use phi_domain::contracts::artifacts::ArtifactPreview;
+use phi_domain::contracts::auxiliary::{
     ImageAsset, ImageConfigInput, ImageRequest, ImageResponse, ImageStatus,
 };
 use phi_i18n as i18n;
-use phi_tools::artifact;
+use phi_plugins::tools::artifact;
 
 use crate::node::Node;
 

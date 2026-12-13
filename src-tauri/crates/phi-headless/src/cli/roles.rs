@@ -1,4 +1,4 @@
-use phi_contracts::auxiliary::AuxiliaryRoleInput;
+use phi_domain::contracts::auxiliary::AuxiliaryRoleInput;
 use phi_i18n as i18n;
 
 use super::Command;

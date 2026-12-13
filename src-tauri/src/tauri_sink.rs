@@ -1,6 +1,6 @@
 use tauri::{AppHandle, Emitter};
 
-use phi_contracts::stream::{ModelStreamEvent, StreamPort};
+use phi_domain::contracts::stream::{ModelStreamEvent, StreamPort};
 use phi_kernel::event_bus::{EventRecord, EventSink};
 
 pub struct TauriEventSink {

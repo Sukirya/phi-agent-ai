@@ -61,13 +61,14 @@ dependency direction at compile time:
 
 - `crates/phi-kernel/` — mechanisms only (event bus, lifecycle, registry,
   mechanism ports, atomic file replacement). No domain vocabulary.
-- `crates/phi-domain/` — messages, domain events and session read models.
-- `crates/phi-contracts/` — ports, typed service handles, provider profiles,
-  stream events, extension-slot names.
-- `crates/phi-plugins/` — built-in implementations: model gateway, protocol
-  adapters, tools, policy, approvals, session projection, sandbox.
-- `crates/phi-adapters/` — filesystem journal/blob/config, system clock/ids,
-  JSONL sinks, data-directory lock and cross-process control files.
+- `crates/phi-domain/` — domain model and cross-shell DTOs: messages, events,
+  session read models, provider profiles, stream events, extension-slots.
+- `crates/phi-plugins/` — every built-in implementation, grouped by bounded
+  context: `gateway/` (providers, protocols, catalog), `runtime/` (loop, policy,
+  approvals, context, subagent), `session/`, `tools/`, `memory/`, `auxiliary/`
+  (image, decision, roles) and `extensions/` (plugin host, sidecar, skills,
+  connectors). `adapters/` holds filesystem journal/blob/config, SQLite memory,
+  system clock/ids, sinks, locks and control files.
 - `crates/phi-i18n/` — language selection and the translation catalog.
 - `crates/phi-node/` — shell-independent composition. Desktop and headless
   both call `compose` and use the same `Node`.
@@ -121,11 +122,11 @@ session identity; durable message IDs complete stream handoffs. Regression
 coverage and bounded rendering rules are recorded in
 `docs/70-quality/frontend-cleanup-2026-12-06.md`.
 
-The dependency direction is enforced where it matters: `phi-kernel` and
-`phi-domain` are leaves; `phi-contracts` depends on `phi-domain`; `phi-plugins`
-and `phi-adapters` depend on the contracts/domain/kernel set; `phi-node`
-composes everything; shells only talk to `phi-node`. Never add a dependency
-from a lower crate to a higher one.
+The dependency direction is enforced where it matters: `phi-kernel` is a leaf;
+`phi-domain` depends only on `phi-i18n`; `phi-plugins` depends on the
+domain/kernel set; `phi-node` composes everything; shells only talk to
+`phi-node`. Never add a dependency from a lower crate to a higher one, and
+never let a Tauri type leave `src-tauri/src/`.
 
 ## Android shell
 
@@ -315,7 +316,7 @@ and `ImageGenerate` are deferred: they enter the request only after
 `ToolSearch` matches them, so their schemas cost no context until needed.
 
 Context compaction is layered and request-local
-(`crates/phi-plugins/src/loop_plugin/compaction.rs`). When the assembled history
+(`crates/phi-plugins/src/runtime/loop_plugin/compaction.rs`). When the assembled history
 reaches `PHI_COMPACTION_THRESHOLD` (default 0.6) of the history budget, identical
 tool calls keep only their latest result, repeated failures keep one
 representative error, long errors keep their first line and tail, expired signed
@@ -512,12 +513,12 @@ The agent can surface a workspace file into the conversation. The built-in
 `ArtifactPublish` tool (lead agent only) takes a workspace-relative `path`
 plus optional `title` and `description`; it resolves the path through the
 sandbox and returns an `ArtifactSummary` JSON tool result
-(`phi-contracts/src/artifacts.rs`). The result is metadata only — name, MIME,
+(`phi-domain/src/contracts/artifacts.rs`). The result is metadata only — name, MIME,
 kind, byte count — so file bodies never enter the model context or the
 journal. New deliverables are written with `Write` first and published
 afterwards; publishing itself never reads or changes the file.
 
-`phi-plugins/src/artifact.rs` classifies by extension and a NUL/UTF-8 sniff
+`phi-plugins/src/tools/artifact.rs` classifies by extension and a NUL/UTF-8 sniff
 into `text`, `markdown`, `html` or `other`. The desktop transcript renders the
 tool result as an artifact card rather than a tool activity row
 (`src/components/ArtifactCard.tsx`). Previewable kinds open
@@ -533,8 +534,7 @@ surface.
 ## Tests and CI
 
 - Rust unit tests live next to the code; integration tests live in the
-  `tests/` directory of `phi-headless`, `phi-attach`, `phi-adapters` and
-  `phi-plugins`. `phi-attach/tests/attach.rs` drives a real TLS server over
+  `tests/` directory of `phi-headless`, `phi-attach` and `phi-plugins`. `phi-attach/tests/attach.rs` drives a real TLS server over
   loopback: pairing, roles, revocation, idempotency, expiry and resume.
 - Headless smoke tests use `env!("CARGO_BIN_EXE_phi-headless")`.
 - `bun run visual` renders the real app against a fixture Tauri bridge

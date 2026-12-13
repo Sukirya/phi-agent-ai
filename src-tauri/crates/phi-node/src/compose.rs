@@ -4,36 +4,34 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use phi_adapters::config::ConfigStore;
-use phi_adapters::control;
-use phi_adapters::fs_blob::FsBlobStore;
-use phi_adapters::fs_journal::JsonlJournal;
-use phi_adapters::lock::DataDirLock;
-use phi_adapters::memory_sqlite::SqliteMemoryStore;
-use phi_adapters::system::{StderrLog, SystemClock, UuidIds};
-use phi_auxiliary::auxiliary::{AuxiliaryDeps, AuxiliaryPlugin};
-use phi_auxiliary::decision::DecisionPlugin;
-use phi_auxiliary::image::ImagePlugin;
-use phi_contracts::auxiliary::{AuxiliaryPort, DecisionPort, ImagePort};
-use phi_contracts::capabilities::{ApprovalMode, RuntimeDeps, ToolRegistry};
-use phi_contracts::memory::{MemoryPort, MemoryStore};
-use phi_contracts::ports::{ApproverPort, RuntimePort};
-use phi_contracts::stream::StreamHub;
-use phi_extensions::PluginManager;
-use phi_gateway::model_gateway::ModelGateway;
-use phi_gateway::provider_store::ProviderStore;
+use phi_domain::contracts::stream::StreamHub;
 use phi_i18n as i18n;
 use phi_kernel::event_bus::EventBus;
 use phi_kernel::ports::LogPort;
-use phi_memory::MemoryPlugin;
-use phi_runtime::approver::HumanApprover;
-use phi_runtime::context::DefaultContextPlugin;
-use phi_runtime::loop_plugin::LoopPlugin;
-use phi_runtime::policy::DefaultPolicyPlugin;
-use phi_runtime::subagent::SubagentToolsPlugin;
-use phi_session::SessionPlugin;
-use phi_tools::BuiltinToolsPlugin;
-use phi_tools::sandbox::FsSandboxPlugin;
+use phi_plugins::adapters::config::ConfigStore;
+use phi_plugins::adapters::control;
+use phi_plugins::adapters::fs_blob::FsBlobStore;
+use phi_plugins::adapters::fs_journal::JsonlJournal;
+use phi_plugins::adapters::lock::DataDirLock;
+use phi_plugins::adapters::memory_sqlite::SqliteMemoryStore;
+use phi_plugins::adapters::system::{StderrLog, SystemClock, UuidIds};
+use phi_plugins::auxiliary::decision::DecisionPlugin;
+use phi_plugins::auxiliary::image::ImagePlugin;
+use phi_plugins::auxiliary::{AuxiliaryDeps, AuxiliaryPlugin};
+use phi_plugins::extensions::PluginManager;
+use phi_plugins::gateway::model_gateway::ModelGateway;
+use phi_plugins::gateway::provider_store::ProviderStore;
+use phi_plugins::memory::MemoryPlugin;
+use phi_plugins::runtime::approver::HumanApprover;
+use phi_plugins::runtime::context::DefaultContextPlugin;
+use phi_plugins::runtime::deps::{ApprovalMode, RuntimeDeps};
+use phi_plugins::runtime::loop_plugin::LoopPlugin;
+use phi_plugins::runtime::policy::DefaultPolicyPlugin;
+use phi_plugins::runtime::subagent::SubagentToolsPlugin;
+use phi_plugins::session::SessionPlugin;
+use phi_plugins::tools::api::ToolRegistry;
+use phi_plugins::tools::builtins::BuiltinToolsPlugin;
+use phi_plugins::tools::sandbox::FsSandboxPlugin;
 
 use crate::node::Node;
 use crate::types::{NodeConfig, RunMode};
@@ -104,13 +102,13 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         config.data_dir.join("providers.json"),
         log.clone(),
     ));
-    if config.writable {
-        if let Err(error) = providers.seed_from_env() {
-            log.warn(&i18n::t_args(
-                "Failed to import provider environment variables: {error}",
-                &[("error", error)],
-            ));
-        }
+    if config.writable
+        && let Err(error) = providers.seed_from_env()
+    {
+        log.warn(&i18n::t_args(
+            "Failed to import provider environment variables: {error}",
+            &[("error", error)],
+        ));
     }
     let image_providers = Arc::new(ProviderStore::load(
         config.data_dir.join("image-providers.json"),
@@ -157,7 +155,7 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
     let context = Arc::new(DefaultContextPlugin::new(sandbox.clone()));
 
     let memory_path = memory_database_path(&config.data_dir);
-    let memory_store: Option<Arc<dyn MemoryStore>> = if config.writable || memory_path.exists() {
+    let memory_store: Option<Arc<SqliteMemoryStore>> = if config.writable || memory_path.exists() {
         match SqliteMemoryStore::open(&memory_path, config.writable) {
             Ok(store) => Some(Arc::new(store)),
             Err(error) => {
@@ -214,9 +212,7 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         AuxiliaryDeps {
             model: model_gateway.clone(),
             session: session.clone(),
-            memory: memory
-                .as_ref()
-                .map(|memory| memory.clone() as Arc<dyn MemoryPort>),
+            memory: memory.clone(),
         },
         config.data_dir.join("auxiliary.json"),
         config.data_dir.join("memory").join("maintenance.json"),
@@ -238,12 +234,10 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         tools: tools_registry.clone(),
         approval_mode: approval_mode.clone(),
         plugins: Some(plugins.clone()),
-        memory: memory
-            .as_ref()
-            .map(|memory| memory.clone() as Arc<dyn MemoryPort>),
-        image: Some(image.clone() as Arc<dyn ImagePort>),
-        decision: Some(decision.clone() as Arc<dyn DecisionPort>),
-        auxiliary: Some(auxiliary.clone() as Arc<dyn AuxiliaryPort>),
+        memory: memory.clone(),
+        image: Some(image.clone()),
+        decision: Some(decision.clone()),
+        auxiliary: Some(auxiliary.clone()),
     };
     let runtime = Arc::new(LoopPlugin::new(
         bus.clone(),
@@ -313,12 +307,10 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         approver,
         sandbox,
         approval_mode,
-        memory: memory
-            .as_ref()
-            .map(|memory| memory.clone() as Arc<dyn MemoryPort>),
-        image: Some(image as Arc<dyn ImagePort>),
-        decision: Some(decision as Arc<dyn DecisionPort>),
-        auxiliary: Some(auxiliary as Arc<dyn AuxiliaryPort>),
+        memory: memory.clone(),
+        image: Some(image),
+        decision: Some(decision),
+        auxiliary: Some(auxiliary),
         data_dir: config.data_dir,
         workspace,
         explicit_workspace: config.workspace,
@@ -329,8 +321,8 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
 }
 
 fn spawn_control_watcher(
-    runtime: Arc<dyn RuntimePort>,
-    approver: Arc<dyn ApproverPort>,
+    runtime: Arc<LoopPlugin>,
+    approver: Arc<HumanApprover>,
     data_dir: PathBuf,
 ) -> ControlWatcher {
     let stop = Arc::new(AtomicBool::new(false));

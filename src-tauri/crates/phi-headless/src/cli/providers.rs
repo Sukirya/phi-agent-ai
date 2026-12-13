@@ -1,4 +1,4 @@
-use phi_contracts::provider::{Gateway, ModelSpec, ProviderInput};
+use phi_domain::contracts::provider::{Gateway, ModelSpec, ProviderInput};
 use phi_i18n as i18n;
 
 use super::Command;
@@ -173,10 +173,10 @@ fn parse_provider_input(
             }
         }
     }
-    if input.id.is_none() {
-        if let Some(first) = positional.first() {
-            input.id = Some(first.clone());
-        }
+    if input.id.is_none()
+        && let Some(first) = positional.first()
+    {
+        input.id = Some(first.clone());
     }
     if require_id && input.id.is_none() {
         return Err(i18n::t("update requires a provider id"));

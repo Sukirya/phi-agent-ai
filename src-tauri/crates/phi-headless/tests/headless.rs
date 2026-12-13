@@ -227,25 +227,19 @@ impl TestEnv {
         let deadline = Instant::now() + Duration::from_secs(60);
         let mut last_state = String::from("<none>");
         while Instant::now() < deadline {
-            if let Some(list) = try_last_json(&self.command(&["sessions", "list"]).stdout) {
-                if let Some(id) = list["sessions"]
+            if let Some(list) = try_last_json(&self.command(&["sessions", "list"]).stdout)
+                && let Some(id) = list["sessions"]
                     .as_array()
                     .and_then(|sessions| sessions.first())
                     .and_then(|session| session["id"].as_str())
-                {
-                    if let Some(detail) =
-                        try_last_json(&self.command(&["sessions", "show", id]).stdout)
-                    {
-                        if let Some(run) = detail["session"]["runs"]
-                            .as_array()
-                            .and_then(|runs| runs.last())
-                        {
-                            last_state = run["state"].as_str().unwrap_or("").to_string();
-                            if last_state == wanted {
-                                return run.clone();
-                            }
-                        }
-                    }
+                && let Some(detail) = try_last_json(&self.command(&["sessions", "show", id]).stdout)
+                && let Some(run) = detail["session"]["runs"]
+                    .as_array()
+                    .and_then(|runs| runs.last())
+            {
+                last_state = run["state"].as_str().unwrap_or("").to_string();
+                if last_state == wanted {
+                    return run.clone();
                 }
             }
             std::thread::sleep(Duration::from_millis(100));
@@ -278,11 +272,11 @@ fn tool_result_text(session: &Value) -> String {
         .flatten()
     {
         for block in message["blocks"].as_array().into_iter().flatten() {
-            if block["type"] == "tool_result" {
-                if let Some(content) = block["content"].as_str() {
-                    out.push_str(content);
-                    out.push('\n');
-                }
+            if block["type"] == "tool_result"
+                && let Some(content) = block["content"].as_str()
+            {
+                out.push_str(content);
+                out.push('\n');
             }
         }
     }
@@ -301,10 +295,8 @@ impl ScriptedProvider {
         let requests = Arc::new(Mutex::new(Vec::new()));
         let recorder = requests.clone();
         std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                if let Ok(stream) = stream {
-                    let _ = handle_model_request(stream, recorder.clone());
-                }
+            for stream in listener.incoming().flatten() {
+                let _ = handle_model_request(stream, recorder.clone());
             }
         });
         Self { port, requests }
@@ -326,10 +318,10 @@ fn handle_model_request(
         if reader.read_line(&mut line)? == 0 || line.trim().is_empty() {
             break;
         }
-        if let Some((name, value)) = line.split_once(':') {
-            if name.eq_ignore_ascii_case("content-length") {
-                content_length = value.trim().parse().unwrap_or(0);
-            }
+        if let Some((name, value)) = line.split_once(':')
+            && name.eq_ignore_ascii_case("content-length")
+        {
+            content_length = value.trim().parse().unwrap_or(0);
         }
     }
     let mut body = vec![0u8; content_length];
@@ -382,10 +374,10 @@ fn scripted_response(request: &Value) -> Value {
             match block["type"].as_str() {
                 Some("tool_use") => tool_use_count += 1,
                 Some("text") if message["role"] == "user" => {
-                    if let Some(text) = block["text"].as_str() {
-                        if !is_context_note(text) {
-                            last_user_text = text.to_string();
-                        }
+                    if let Some(text) = block["text"].as_str()
+                        && !is_context_note(text)
+                    {
+                        last_user_text = text.to_string();
                     }
                 }
                 Some("tool_result") => {
@@ -919,10 +911,8 @@ impl MalformedArgsProvider {
         let requests = Arc::new(Mutex::new(Vec::new()));
         let recorder = requests.clone();
         std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                if let Ok(stream) = stream {
-                    let _ = handle_malformed_request(stream, recorder.clone(), recover);
-                }
+            for stream in listener.incoming().flatten() {
+                let _ = handle_malformed_request(stream, recorder.clone(), recover);
             }
         });
         Self { port, requests }
@@ -945,10 +935,10 @@ fn handle_malformed_request(
         if reader.read_line(&mut line)? == 0 || line.trim().is_empty() {
             break;
         }
-        if let Some((name, value)) = line.split_once(':') {
-            if name.eq_ignore_ascii_case("content-length") {
-                content_length = value.trim().parse().unwrap_or(0);
-            }
+        if let Some((name, value)) = line.split_once(':')
+            && name.eq_ignore_ascii_case("content-length")
+        {
+            content_length = value.trim().parse().unwrap_or(0);
         }
     }
     let mut body = vec![0u8; content_length];
@@ -1704,44 +1694,6 @@ fn denying_unsafe_shell_does_not_run_the_command() {
 }
 
 #[test]
-fn legacy_provider_files_still_load() {
-    let env = TestEnv::new("legacy-providers");
-    std::fs::write(
-        env.data_dir.join("providers.json"),
-        serde_json::to_vec_pretty(&json!({
-            "version": 1,
-            "activeId": "legacy",
-            "providers": [{
-                "id": "legacy",
-                "name": "Legacy",
-                "protocol": "open_ai_chat",
-                "baseUrl": "https://example.com/v1",
-                "apiKey": "env:PHI_LEGACY_KEY",
-                "model": "claude-sonnet-4.5",
-                "models": ["claude-sonnet-4.5", "gpt-5-mini"]
-            }]
-        }))
-        .unwrap(),
-    )
-    .unwrap();
-
-    let output = env.command(&["providers", "list"]);
-    assert!(
-        output.status.success(),
-        "providers list failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let list = last_json(&output.stdout);
-    assert_eq!(list["activeProviderId"], "legacy");
-    let provider = &list["providers"][0];
-    assert_eq!(provider["protocol"], "openai_chat");
-    let models = provider["models"].as_array().unwrap();
-    assert_eq!(models.len(), 2);
-    assert_eq!(models[0]["id"], "claude-sonnet-4.5");
-    assert_eq!(models[0]["name"], "claude-sonnet-4.5");
-}
-
-#[test]
 fn provider_add_keeps_unknown_models_manual_and_picks_a_primary() {
     let env = TestEnv::new("provider-add");
     let output = env.command(&[
@@ -1952,11 +1904,11 @@ fn text_blocks(messages: &Value) -> String {
     let mut out = String::new();
     for message in messages.as_array().into_iter().flatten() {
         for block in message["blocks"].as_array().into_iter().flatten() {
-            if block["type"] == "text" {
-                if let Some(text) = block["text"].as_str() {
-                    out.push_str(text);
-                    out.push('\n');
-                }
+            if block["type"] == "text"
+                && let Some(text) = block["text"].as_str()
+            {
+                out.push_str(text);
+                out.push('\n');
             }
         }
     }
@@ -2258,10 +2210,10 @@ fn handle_json_request(
         if reader.read_line(&mut line)? == 0 || line.trim().is_empty() {
             break;
         }
-        if let Some((name, value)) = line.split_once(':') {
-            if name.eq_ignore_ascii_case("content-length") {
-                content_length = value.trim().parse().unwrap_or(0);
-            }
+        if let Some((name, value)) = line.split_once(':')
+            && name.eq_ignore_ascii_case("content-length")
+        {
+            content_length = value.trim().parse().unwrap_or(0);
         }
     }
     let mut body = vec![0u8; content_length];

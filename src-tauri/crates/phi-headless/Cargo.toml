@@ -11,8 +11,7 @@ path = "src/main.rs"
 [dependencies]
 phi-kernel = { path = "../phi-kernel" }
 phi-domain = { path = "../phi-domain" }
-phi-contracts = { path = "../phi-contracts" }
-phi-adapters = { path = "../phi-adapters" }
+phi-plugins = { path = "../phi-plugins" }
 phi-node = { path = "../phi-node" }
 phi-attach = { path = "../phi-attach" }
 phi-i18n = { path = "../phi-i18n" }

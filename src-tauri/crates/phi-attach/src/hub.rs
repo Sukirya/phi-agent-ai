@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, RwLock};
 
-use phi_contracts::stream::{ModelStreamEvent, StreamPort};
+use phi_domain::contracts::stream::{ModelStreamEvent, StreamPort};
 use phi_kernel::event_bus::{EventBus, EventRecord, EventSink};
 
 use crate::protocol::ServerFrame;
@@ -255,7 +255,7 @@ mod tests {
 
     #[tokio::test]
     async fn stream_deltas_follow_the_owning_session_and_stop_at_terminal() {
-        use phi_contracts::stream::StreamKind;
+        use phi_domain::contracts::stream::StreamKind;
 
         let bus = bus();
         let hub = AttachHub::new();

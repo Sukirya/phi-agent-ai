@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use phi_contracts::plugin::ConnectorCompleteInput;
+use phi_domain::contracts::plugin::ConnectorCompleteInput;
 use phi_i18n as i18n;
 
 use super::support::{open_node, print_json};

@@ -7,10 +7,9 @@ license.workspace = true
 [dependencies]
 phi-kernel = { path = "../phi-kernel" }
 phi-domain = { path = "../phi-domain" }
-phi-contracts = { path = "../phi-contracts" }
 phi-node = { path = "../phi-node" }
 phi-i18n = { path = "../phi-i18n" }
-phi-adapters = { path = "../phi-adapters" }
+phi-plugins = { path = "../phi-plugins" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }

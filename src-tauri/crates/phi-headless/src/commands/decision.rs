@@ -1,4 +1,4 @@
-use phi_contracts::auxiliary::DecisionConfigInput;
+use phi_domain::contracts::auxiliary::DecisionConfigInput;
 
 use crate::cli::GlobalOptions;
 

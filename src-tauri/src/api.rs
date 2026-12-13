@@ -4,20 +4,22 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
 
 use crate::app::AppStateHandle;
-use phi_contracts::artifacts::ArtifactPreview;
-use phi_contracts::auxiliary::{
+use phi_domain::contracts::artifacts::ArtifactPreview;
+use phi_domain::contracts::auxiliary::{
     AuxiliaryRoleInput, AuxiliaryRoleView, DecisionConfigInput, DecisionResponse, DecisionStatus,
     ImageAsset, ImageConfigInput, ImageStatus,
 };
-use phi_contracts::memory::{
+use phi_domain::contracts::memory::{
     ForgetReport, ForgetSelector, MemoryAddOutcome, MemoryAddRequest, MemoryHit, MemoryListFilter,
     MemoryQuery, MemoryStats,
 };
-use phi_contracts::plugin::{
+use phi_domain::contracts::plugin::{
     ConnectorCompleteInput, ConnectorConnectView, ConnectorView, PluginDetailView,
     PluginSummaryView,
 };
-use phi_contracts::provider::{Gateway, ModelSpec, ProviderInput, ProviderTestView, ProviderView};
+use phi_domain::contracts::provider::{
+    Gateway, ModelSpec, ProviderInput, ProviderTestView, ProviderView,
+};
 use phi_domain::memory::{MemoryRecord, MemoryScope, SourceTrust};
 use phi_domain::view::SessionSummary;
 use phi_i18n as i18n;

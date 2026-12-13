@@ -1,19 +1,23 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use phi_adapters::config::ConfigStore;
-use phi_adapters::lock::DataDirLock;
-use phi_contracts::auxiliary::{AuxiliaryPort, DecisionPort, ImagePort};
-use phi_contracts::capabilities::ApprovalMode;
-use phi_contracts::memory::MemoryPort;
-use phi_contracts::ports::{ApproverPort, RuntimePort, SandboxPort, SessionPort};
-use phi_contracts::provider::Gateway;
+use phi_domain::contracts::provider::Gateway;
 use phi_domain::view::SessionSummary;
-use phi_extensions::PluginManager;
-use phi_gateway::model_gateway::ModelGateway;
-use phi_gateway::provider_store::ProviderStore;
 use phi_i18n as i18n;
 use phi_kernel::event_bus::EventBus;
+use phi_plugins::adapters::config::ConfigStore;
+use phi_plugins::adapters::lock::DataDirLock;
+use phi_plugins::auxiliary::AuxiliaryPlugin;
+use phi_plugins::auxiliary::decision::DecisionPlugin;
+use phi_plugins::auxiliary::image::ImagePlugin;
+use phi_plugins::extensions::PluginManager;
+use phi_plugins::gateway::model_gateway::ModelGateway;
+use phi_plugins::gateway::provider_store::ProviderStore;
+use phi_plugins::runtime::approver::HumanApprover;
+use phi_plugins::runtime::deps::ApprovalMode;
+use phi_plugins::runtime::loop_plugin::LoopPlugin;
+use phi_plugins::session::SessionPlugin;
+use phi_plugins::tools::sandbox::FsSandboxPlugin;
 
 use crate::compose::ControlWatcher;
 use crate::types::{Bootstrap, RunMode, UiPreferences};
@@ -29,15 +33,15 @@ pub struct Node {
     pub(crate) decision_providers: Arc<ProviderStore>,
     pub(crate) model_gateway: Arc<ModelGateway>,
     pub(crate) plugins: Arc<PluginManager>,
-    pub(crate) session: Arc<dyn SessionPort>,
-    pub(crate) runtime: Arc<dyn RuntimePort>,
-    pub(crate) approver: Arc<dyn ApproverPort>,
-    pub(crate) sandbox: Arc<dyn SandboxPort>,
+    pub(crate) session: Arc<SessionPlugin>,
+    pub(crate) runtime: Arc<LoopPlugin>,
+    pub(crate) approver: Arc<HumanApprover>,
+    pub(crate) sandbox: Arc<FsSandboxPlugin>,
     pub(crate) approval_mode: Arc<ApprovalMode>,
-    pub(crate) memory: Option<Arc<dyn MemoryPort>>,
-    pub(crate) image: Option<Arc<dyn ImagePort>>,
-    pub(crate) decision: Option<Arc<dyn DecisionPort>>,
-    pub(crate) auxiliary: Option<Arc<dyn AuxiliaryPort>>,
+    pub(crate) memory: Option<Arc<phi_plugins::memory::MemoryPlugin>>,
+    pub(crate) image: Option<Arc<ImagePlugin>>,
+    pub(crate) decision: Option<Arc<DecisionPlugin>>,
+    pub(crate) auxiliary: Option<Arc<AuxiliaryPlugin>>,
     pub(crate) data_dir: PathBuf,
     pub(crate) workspace: PathBuf,
     pub(crate) explicit_workspace: Option<PathBuf>,

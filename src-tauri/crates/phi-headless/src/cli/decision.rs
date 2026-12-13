@@ -1,4 +1,4 @@
-use phi_contracts::auxiliary::DecisionConfigInput;
+use phi_domain::contracts::auxiliary::DecisionConfigInput;
 use phi_i18n as i18n;
 
 use super::Command;

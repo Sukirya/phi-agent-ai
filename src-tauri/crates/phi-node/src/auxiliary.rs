@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use phi_contracts::auxiliary::{
+use phi_domain::contracts::auxiliary::{
     AuxiliaryRoleInput, AuxiliaryRoleView, DecisionConfigInput, DecisionQuestion, DecisionRequest,
     DecisionResponse, DecisionStatus, DreamReport, DreamStatusView, MaintenanceReport,
     SettleReport,
@@ -101,7 +101,7 @@ impl Node {
                         None,
                         true,
                         "threshold",
-                        phi_memory::dream::DEFAULT_TRANSCRIPTS,
+                        phi_plugins::memory::dream::DEFAULT_TRANSCRIPTS,
                         cancel,
                     )
                     .await

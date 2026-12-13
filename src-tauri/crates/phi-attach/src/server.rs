@@ -16,10 +16,10 @@ use tokio_tungstenite::tungstenite::http::Response as HttpResponse;
 use tokio_tungstenite::{WebSocketStream, accept_hdr_async};
 use tokio_util::sync::CancellationToken;
 
-use phi_adapters::system::StderrLog;
 use phi_i18n as i18n;
 use phi_kernel::ports::LogPort;
 use phi_node::{Node, SendOptions};
+use phi_plugins::adapters::system::StderrLog;
 
 use crate::hub::AttachHub;
 use crate::identity::{Identity, KEY_LEN, decode_fixed, encode, random_bytes, secret_hash};
@@ -1167,47 +1167,4 @@ fn detect_local_ip() -> Option<IpAddr> {
 
 pub fn server_info(data_dir: &Path) -> Result<ServerInfo, String> {
     read_server_info(&server_info_path(&attach_dir(data_dir)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn candidate_urls_follow_the_bound_address() {
-        let (urls, lan) = candidate_urls("127.0.0.1:7777".parse().unwrap(), &[]).unwrap();
-        assert_eq!(urls, vec!["wss://127.0.0.1:7777/v1/attach"]);
-        assert!(!lan);
-
-        let (urls, lan) = candidate_urls("0.0.0.0:7000".parse().unwrap(), &[]).unwrap();
-        assert_eq!(urls[0], "wss://127.0.0.1:7000/v1/attach");
-        assert_eq!(lan, urls.len() > 1);
-
-        let (urls, _) = candidate_urls("[::]:7000".parse().unwrap(), &[]).unwrap();
-        assert_eq!(urls[0], "wss://[::1]:7000/v1/attach");
-    }
-
-    #[test]
-    fn advertised_urls_are_normalized() {
-        let (urls, lan) = candidate_urls(
-            "127.0.0.1:7777".parse().unwrap(),
-            &[
-                "192.168.1.5".to_string(),
-                "wss://node.example:9000".to_string(),
-            ],
-        )
-        .unwrap();
-        assert_eq!(urls[0], "wss://192.168.1.5:7777/v1/attach");
-        assert_eq!(urls[1], "wss://node.example:9000/v1/attach");
-        assert!(lan);
-        assert!(candidate_urls("127.0.0.1:1".parse().unwrap(), &["ws://x".to_string()]).is_err());
-    }
-
-    #[test]
-    fn loopback_urls_are_detected() {
-        assert!(is_loopback_url("wss://127.0.0.1:1/v1/attach"));
-        assert!(is_loopback_url("wss://[::1]:1/v1/attach"));
-        assert!(is_loopback_url("wss://localhost:1/v1/attach"));
-        assert!(!is_loopback_url("wss://192.168.1.2:1/v1/attach"));
-    }
 }

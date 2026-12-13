@@ -1,9 +1,11 @@
 use std::path::PathBuf;
 
-use phi_contracts::auxiliary::{AuxiliaryRoleInput, DecisionConfigInput, ImageConfigInput};
-use phi_contracts::memory::{ForgetSelector, MemoryAddRequest, MemoryListFilter, MemoryQuery};
-use phi_contracts::plugin::ConnectorCompleteInput;
-use phi_contracts::provider::{Gateway, ProviderInput};
+use phi_domain::contracts::auxiliary::{AuxiliaryRoleInput, DecisionConfigInput, ImageConfigInput};
+use phi_domain::contracts::memory::{
+    ForgetSelector, MemoryAddRequest, MemoryListFilter, MemoryQuery,
+};
+use phi_domain::contracts::plugin::ConnectorCompleteInput;
+use phi_domain::contracts::provider::{Gateway, ProviderInput};
 use phi_i18n as i18n;
 
 mod attach;

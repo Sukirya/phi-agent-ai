@@ -2,13 +2,13 @@ use std::io::Read;
 use std::sync::Arc;
 use std::time::Duration;
 
-use phi_adapters::jsonl_sink::{JsonlEventSink, JsonlStreamSink};
-use phi_contracts::provider::Gateway;
-use phi_contracts::stream::StreamPort;
+use phi_domain::contracts::provider::Gateway;
+use phi_domain::contracts::stream::StreamPort;
 use phi_domain::view::{RunState, RunView};
 use phi_i18n as i18n;
 use phi_kernel::event_bus::EventSink;
 use phi_node::{Node, NodeConfig, SendOptions, compose};
+use phi_plugins::adapters::jsonl_sink::{JsonlEventSink, JsonlStreamSink};
 
 use crate::cli::{ApprovalMode, GlobalOptions, RunArgs};
 
@@ -124,12 +124,11 @@ pub(super) async fn run(global: GlobalOptions, args: RunArgs) -> Result<i32, Str
 
 async fn wait_for_terminal(node: &Node, session_id: &str, run_id: &str) -> Result<RunView, String> {
     loop {
-        if let Some(session) = node.session_view(session_id) {
-            if let Some(run) = session.runs.iter().find(|run| run.id == run_id) {
-                if run.state.is_terminal() {
-                    return Ok(run.clone());
-                }
-            }
+        if let Some(session) = node.session_view(session_id)
+            && let Some(run) = session.runs.iter().find(|run| run.id == run_id)
+            && run.state.is_terminal()
+        {
+            return Ok(run.clone());
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }

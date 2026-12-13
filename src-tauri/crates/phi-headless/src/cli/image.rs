@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use phi_contracts::auxiliary::ImageConfigInput;
+use phi_domain::contracts::auxiliary::ImageConfigInput;
 use phi_i18n as i18n;
 
 use super::Command;

@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use phi_contracts::memory::{
+use phi_domain::contracts::memory::{
     ForgetReport, ForgetSelector, MemoryAddOutcome, MemoryAddRequest, MemoryHit, MemoryListFilter,
-    MemoryPort, MemoryQuery, MemoryStats, Principal,
+    MemoryQuery, MemoryStats, Principal,
 };
 use phi_domain::memory::{Episode, MemoryRecord};
 use phi_i18n as i18n;
@@ -26,13 +26,13 @@ impl Node {
         }
     }
 
-    fn memory_port(&self) -> Result<Arc<dyn MemoryPort>, String> {
+    fn memory_port(&self) -> Result<Arc<phi_plugins::memory::MemoryPlugin>, String> {
         self.memory
             .clone()
             .ok_or_else(|| i18n::t("Memory is not available"))
     }
 
-    fn memory_read_port(&self) -> Result<Option<Arc<dyn MemoryPort>>, String> {
+    fn memory_read_port(&self) -> Result<Option<Arc<phi_plugins::memory::MemoryPlugin>>, String> {
         if let Some(port) = self.memory.clone() {
             return Ok(Some(port));
         }

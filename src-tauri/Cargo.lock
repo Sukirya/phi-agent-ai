@@ -3114,29 +3114,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "phi-adapters"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "hex",
- "phi-contracts",
- "phi-domain",
- "phi-i18n",
- "phi-kernel",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "uuid",
-]
-
-[[package]]
 name = "phi-agent"
 version = "0.1.0"
 dependencies = [
  "jni 0.22.4",
  "ndk-context",
- "phi-contracts",
  "phi-domain",
  "phi-i18n",
  "phi-kernel",
@@ -3159,12 +3141,11 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "hex",
- "phi-adapters",
- "phi-contracts",
  "phi-domain",
  "phi-i18n",
  "phi-kernel",
  "phi-node",
+ "phi-plugins",
  "rcgen",
  "rustls",
  "serde",
@@ -3178,26 +3159,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "phi-contracts"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "hex",
- "phi-domain",
- "phi-i18n",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "tokio-util",
- "ts-rs",
-]
-
-[[package]]
 name = "phi-domain"
 version = "0.1.0"
 dependencies = [
+ "hex",
+ "phi-i18n",
+ "regex",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "ts-rs",
 ]
 
@@ -3205,13 +3175,12 @@ dependencies = [
 name = "phi-headless"
 version = "0.1.0"
 dependencies = [
- "phi-adapters",
  "phi-attach",
- "phi-contracts",
  "phi-domain",
  "phi-i18n",
  "phi-kernel",
  "phi-node",
+ "phi-plugins",
  "serde",
  "serde_json",
  "tokio",
@@ -3234,8 +3203,6 @@ dependencies = [
 name = "phi-node"
 version = "0.1.0"
 dependencies = [
- "phi-adapters",
- "phi-contracts",
  "phi-domain",
  "phi-i18n",
  "phi-kernel",
@@ -3260,13 +3227,12 @@ dependencies = [
  "libc",
  "ndk-context",
  "pdf-extract",
- "phi-adapters",
- "phi-contracts",
  "phi-domain",
  "phi-i18n",
  "phi-kernel",
  "regex",
  "reqwest",
+ "rusqlite",
  "serde",
  "serde_json",
  "sha2 0.11.1",

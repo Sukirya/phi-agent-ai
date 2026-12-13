@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use phi_contracts::stream::ModelStreamEvent;
+use phi_domain::contracts::stream::ModelStreamEvent;
 use phi_domain::view::SessionSummary;
 use phi_kernel::event_bus::EventRecord;
 use phi_node::{Bootstrap, SessionDetail};

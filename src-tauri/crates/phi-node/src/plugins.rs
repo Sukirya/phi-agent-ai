@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use phi_contracts::plugin::{
+use phi_domain::contracts::plugin::{
     ConnectorCompleteInput, ConnectorConnectView, ConnectorView, PluginDetailView,
     PluginSummaryView,
 };

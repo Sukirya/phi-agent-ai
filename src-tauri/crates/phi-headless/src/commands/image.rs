@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use phi_contracts::auxiliary::{ImageConfigInput, ImageRequest};
+use phi_domain::contracts::auxiliary::{ImageConfigInput, ImageRequest};
 use phi_i18n as i18n;
 
 use crate::cli::GlobalOptions;
@@ -35,7 +35,6 @@ pub(super) async fn generate(
                 prompt,
                 size,
                 count,
-                reference_assets: Vec::new(),
             },
         )
         .await?;
@@ -52,7 +51,7 @@ pub(super) async fn generate(
                 let extension = out
                     .extension()
                     .and_then(|extension| extension.to_str())
-                    .unwrap_or_else(|| match asset.mime.as_str() {
+                    .unwrap_or(match asset.mime.as_str() {
                         "image/jpeg" => "jpg",
                         "image/webp" => "webp",
                         "image/gif" => "gif",

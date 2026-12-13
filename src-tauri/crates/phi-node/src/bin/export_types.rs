@@ -4,23 +4,25 @@ use std::path::{Path, PathBuf};
 
 use ts_rs::{Config, TS};
 
-use phi_contracts::artifacts::{ArtifactPreview, ArtifactSummary};
-use phi_contracts::auxiliary::{
+use phi_domain::contracts::artifacts::{ArtifactPreview, ArtifactSummary};
+use phi_domain::contracts::auxiliary::{
     AuxiliaryRoleInput, AuxiliaryRoleView, DecisionAnswer, DecisionConfigInput, DecisionResponse,
     DecisionStatus, ImageAsset, ImageConfigInput, ImageStatus,
 };
-use phi_contracts::memory::{ForgetReport, MemoryAddOutcome, MemoryHit, MemoryStats};
-use phi_contracts::plugin::{
+use phi_domain::contracts::memory::{ForgetReport, MemoryAddOutcome, MemoryHit, MemoryStats};
+use phi_domain::contracts::plugin::{
     ConnectorCompleteInput, ConnectorConnectView, PluginDetailView, PluginSummaryView,
 };
-use phi_contracts::ports::{ModelStatus, ThinkingEffort};
-use phi_contracts::provider::{ModelSpec, Protocol, ProviderInput, ProviderTestView, ProviderView};
-use phi_contracts::stream::ModelStreamEvent;
+use phi_domain::contracts::ports::{ModelStatus, ThinkingEffort};
+use phi_domain::contracts::provider::{
+    ModelSpec, Protocol, ProviderInput, ProviderTestView, ProviderView,
+};
+use phi_domain::contracts::stream::ModelStreamEvent;
 use phi_domain::memory::MemoryRecord;
 use phi_domain::message::{ContentBlock, Role};
 use phi_domain::view::{PendingApprovalView, SessionSummary, SessionView};
-use phi_extensions::PluginUiContribution;
 use phi_node::{Bootstrap, SendResult, SessionDetail};
+use phi_plugins::extensions::PluginUiContribution;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));

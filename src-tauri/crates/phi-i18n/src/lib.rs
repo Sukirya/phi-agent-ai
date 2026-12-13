@@ -126,9 +126,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         }
         "Environment variable {name} is not set" => "环境变量 {name} 未设置",
         "Environment variable {name} is empty" => "环境变量 {name} 为空",
-        "OS Keychain is not enabled yet ({name}); use an env: reference or literal: for development" => {
-            "OS Keychain 尚未启用（{name}）；请先使用 env: 引用或 literal:（仅开发）"
-        }
         "API key is empty" => "API Key 为空",
 
         "Sandbox is not available" => "沙箱不可用",

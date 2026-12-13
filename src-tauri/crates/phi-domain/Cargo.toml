@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+phi-i18n = { path = "../phi-i18n" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 ts-rs = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+regex = { workspace = true }

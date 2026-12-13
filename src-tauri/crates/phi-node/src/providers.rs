@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
-use phi_contracts::ports::{ModelPort, ModelStatus};
-use phi_contracts::provider::{Gateway, ModelSpec, ProviderInput, ProviderTestView, ProviderView};
-use phi_gateway::provider_store::ProviderStore;
+use phi_domain::contracts::ports::ModelStatus;
+use phi_domain::contracts::provider::{
+    Gateway, ModelSpec, ProviderInput, ProviderTestView, ProviderView,
+};
+use phi_plugins::gateway::provider_store::ProviderStore;
 
 use crate::node::Node;
 
@@ -56,7 +58,7 @@ impl Node {
     }
 
     pub fn describe_models(&self, ids: &[String]) -> Vec<ModelSpec> {
-        phi_gateway::model_catalog::describe_many(ids)
+        phi_plugins::gateway::model_catalog::describe_many(ids)
     }
 
     pub async fn test_provider(&self, gateway: Gateway, id: Option<&str>) -> ProviderTestView {

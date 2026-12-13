@@ -61,13 +61,6 @@ impl ContentBlock {
             mime: mime.into(),
         }
     }
-
-    pub fn as_tool_use(&self) -> Option<(&str, &str, &Value)> {
-        match self {
-            ContentBlock::ToolUse { id, name, input } => Some((id, name, input)),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

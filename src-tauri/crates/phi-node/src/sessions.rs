@@ -1,12 +1,11 @@
 use std::path::PathBuf;
 
-use phi_adapters::control;
-use phi_contracts::plugin::PluginPort;
-use phi_contracts::ports::{RunStatus, StartRunRequest, ThinkingEffort};
 use phi_domain::agent::{AgentView, WorkMode};
+use phi_domain::contracts::ports::{RunStatus, StartRunRequest, ThinkingEffort};
 use phi_domain::message::{ChatMessage, ContentBlock, Role};
 use phi_domain::view::{PendingApprovalView, SessionSummary, SessionView};
 use phi_i18n as i18n;
+use phi_plugins::adapters::control;
 
 use crate::node::Node;
 use crate::types::{RunMode, SendOptions, SessionDetail};
