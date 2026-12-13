@@ -8,35 +8,4 @@ import type { SessionSummary } from "./SessionSummary";
 import type { SkillSummary } from "./SkillSummary";
 import type { UiPreferences } from "./UiPreferences";
 
-export type Bootstrap = { nodeId: string, mode: string, modeReason: string, model: ModelStatus, workspace: string | null, sessions: Array<SessionSummary>, lastSessionId: string | null, providers: Array<ProviderView>, activeProviderId: string | null, language: string,
-/**
- * Installed plugins and their live state.
- */
-plugins: Array<PluginSummaryView>,
-/**
- * Connector definitions and their connection instances.
- */
-connectors: Array<ConnectorView>,
-/**
- * UI contributions of enabled plugins, grouped by plugin. History can
- * render before any extra request.
- */
-pluginUi: Array<PluginUiContribution>,
-/**
- * Skills contributed by enabled plugins (frontmatter only). The composer
- * uses this for explicit `/skill` invocation.
- */
-skills: Array<SkillSummary>, preferences: UiPreferences,
-/**
- * Absolute path of the node's data directory.
- */
-dataDir: string,
-/**
- * Version of the node binary the shell is connected to.
- */
-version: string,
-/**
- * Host platform (`windows`, `macos`, `linux`, `android`, `ios`). The
- * desktop title bar uses it to match the window chrome.
- */
-platform: string, };
+export type Bootstrap = { nodeId: string, mode: string, modeReason: string, model: ModelStatus, workspace: string | null, sessions: Array<SessionSummary>, lastSessionId: string | null, providers: Array<ProviderView>, activeProviderId: string | null, language: string, plugins: Array<PluginSummaryView>, connectors: Array<ConnectorView>, pluginUi: Array<PluginUiContribution>, skills: Array<SkillSummary>, preferences: UiPreferences, dataDir: string, version: string, platform: string, };

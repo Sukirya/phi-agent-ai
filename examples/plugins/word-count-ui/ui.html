@@ -1,0 +1,84 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        margin: 0;
+        font-family: var(--font-sans, system-ui, sans-serif);
+        color: var(--text-primary, #18181b);
+        background: transparent;
+      }
+      .card {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        align-items: baseline;
+        padding: 16px 18px;
+        border: 1px solid var(--border-soft, #e4e4e7);
+        border-radius: var(--radius-md, 12px);
+        background: var(--bg-subtle, #fafafa);
+      }
+      .value { font-size: 28px; font-weight: 600; }
+      .label { color: var(--text-muted, #71717a); font-size: 13px; }
+      .source {
+        margin-top: 10px;
+        color: var(--text-muted, #71717a);
+        font-size: 13px;
+        white-space: pre-wrap;
+      }
+      button {
+        margin-top: 12px;
+        padding: 6px 12px;
+        border: 1px solid var(--border-soft, #e4e4e7);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text-primary, #18181b);
+        font: inherit;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div><div class="value" id="words">0</div><div class="label">words</div></div>
+      <div><div class="value" id="chars">0</div><div class="label">characters</div></div>
+      <div><div class="value" id="lines">0</div><div class="label">lines</div></div>
+    </div>
+    <div class="source" id="source"></div>
+    <button id="send" type="button">Send this text back to the agent</button>
+    <script>
+      let current = "";
+      const words = document.getElementById("words");
+      const chars = document.getElementById("chars");
+      const lines = document.getElementById("lines");
+      const source = document.getElementById("source");
+
+      function render(text) {
+        current = text || "";
+        const trimmed = current.trim();
+        words.textContent = String(trimmed ? trimmed.split(/\s+/).length : 0);
+        chars.textContent = String(current.length);
+        lines.textContent = String(current ? current.split("\n").length : 0);
+        source.textContent = current.slice(0, 600);
+        requestAnimationFrame(() =>
+          parent.postMessage({ type: "phi.resize", height: document.body.scrollHeight + 8 }, "*"),
+        );
+      }
+
+      document.getElementById("send").addEventListener("click", () => {
+        parent.postMessage(
+          { type: "phi.send", text: `Counted this text:\n\n${current}` },
+          "*",
+        );
+      });
+
+      window.addEventListener("message", (event) => {
+        const data = event.data || {};
+        if (data.type === "phi.render") render(String(data.content || ""));
+      });
+      parent.postMessage({ type: "phi.ready" }, "*");
+    </script>
+  </body>
+</html>

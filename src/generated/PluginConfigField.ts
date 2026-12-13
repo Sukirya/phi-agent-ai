@@ -2,8 +2,4 @@
 import type { PluginConfigOption } from "./PluginConfigOption";
 import type { JsonValue } from "./serde_json/JsonValue";
 
-export type PluginConfigField = { key: string, label: string, description: string,
-/**
- * `string`, `text`, `secret`, `number`, `boolean` or `select`.
- */
-fieldType: string, default: JsonValue, options: Array<PluginConfigOption>, placeholder: string, };
+export type PluginConfigField = { key: string, label: string, description: string, fieldType: string, default: JsonValue, options: Array<PluginConfigOption>, placeholder: string, };

@@ -6,17 +6,4 @@ import type { PluginUiView } from "./PluginUiView";
 import type { SkillSummary } from "./SkillSummary";
 import type { JsonValue } from "./serde_json/JsonValue";
 
-export type PluginDetailView = { promptChars: number, skills: Array<SkillSummary>, tools: Array<PluginToolView>, hooks: Array<string>, connectors: Array<ConnectorView>, ui: PluginUiView, config: Array<PluginConfigField>, configValues: { [key in string]: JsonValue }, errors: Array<string>, installDir: string | null, id: string, name: string, version: string, apiVersion: number, description: string, author: string | null, homepage: string | null, builtin: boolean, enabled: boolean, trusted: boolean,
-/**
- * True when the package ships executable code (a sidecar or a UI iframe).
- */
-hasCode: boolean,
-/**
- * `stopped`, `running`, `error` or `invalid`.
- */
-status: string, error: string | null,
-/**
- * Human capability summary: `skills`, `prompt`, `tools`, `hooks`,
- * `connectors`, `ui`.
- */
-capabilities: Array<string>, permissions: Array<string>, defaultEnabled: boolean, };
+export type PluginDetailView = { promptChars: number, skills: Array<SkillSummary>, tools: Array<PluginToolView>, hooks: Array<string>, connectors: Array<ConnectorView>, ui: PluginUiView, config: Array<PluginConfigField>, configValues: { [key in string]: JsonValue }, errors: Array<string>, installDir: string | null, id: string, name: string, version: string, apiVersion: number, description: string, author: string | null, homepage: string | null, builtin: boolean, enabled: boolean, trusted: boolean, hasCode: boolean, status: string, error: string | null, capabilities: Array<string>, permissions: Array<string>, defaultEnabled: boolean, };

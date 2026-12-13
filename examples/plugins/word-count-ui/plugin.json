@@ -1,0 +1,44 @@
+{
+  "id": "example.word-count",
+  "name": "Word Count",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Renders fenced `wordcount` blocks as a live word/character card and shows how a UI-only plugin is packaged.",
+  "author": "Phi Agent examples",
+  "platforms": [],
+  "permissions": ["ui.message", "ui.panel"],
+  "ui": {
+    "messageRenderers": [
+      {
+        "id": "word-count",
+        "label": "Word count",
+        "kind": "iframe",
+        "fence": "wordcount",
+        "entry": "ui.html"
+      }
+    ],
+    "messageActions": [
+      {
+        "id": "summarize",
+        "label": "Summarize this reply",
+        "prompt": "Summarize the following reply in three bullets:\n\n{text}"
+      }
+    ],
+    "composerActions": [
+      {
+        "id": "wordcount",
+        "label": "Insert word-count block",
+        "insert": "\n```wordcount\nPaste text here to count words.\n```\n"
+      }
+    ],
+    "panels": [
+      {
+        "id": "about",
+        "title": "Word Count",
+        "entry": "panel.html"
+      }
+    ],
+    "statusItems": [{ "id": "word-count", "label": "Word Count", "panel": "about" }]
+  },
+  "defaultEnabled": false
+}

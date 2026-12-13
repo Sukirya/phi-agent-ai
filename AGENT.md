@@ -92,7 +92,7 @@ dependency direction at compile time:
 ### UI foundation (UI v2 & rya-ui)
 
 The frontend consumes pinned npm releases of the standalone `rya-ui` library
-(`@rya-ui/styles` and `@rya-ui/solid`, currently `0.1.0`). Its repository is
+(`@rya-ui/styles` and `@rya-ui/solid`, currently `0.2.0`). Its repository is
 `Sukirya/rya-ui`; `./rya-ui` is an optional, independent development checkout,
 not an application dependency. Do not add `file:` dependencies, application
 workspace overrides or TypeScript paths into that checkout. Publish library

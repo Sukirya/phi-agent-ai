@@ -1,0 +1,60 @@
+{
+  "id": "example.full-demo",
+  "name": "Full Demo",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "One plugin that contributes a prompt, a skill, a tool, a hook, a connector and a UI renderer.",
+  "author": "Phi Agent examples",
+  "platforms": ["desktop", "server", "headless"],
+  "prompt": "prompt.md",
+  "skills": ["skills/handoff/SKILL.md"],
+  "permissions": ["prompt.inject", "skills", "tool", "hook", "connector", "ui.message", "process"],
+  "runtime": { "kind": "sidecar", "command": "node", "args": ["./server.mjs"] },
+  "tools": [
+    {
+      "name": "handoff_note",
+      "description": "Record a short handoff note for the next session and return the stored count.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "note": { "type": "string", "description": "The note to keep" } },
+        "required": ["note"]
+      },
+      "sideEffect": "reversible",
+      "capabilities": ["workspace_write"],
+      "deferred": true
+    }
+  ],
+  "hooks": ["run.finished"],
+  "connectors": [
+    {
+      "id": "full-demo",
+      "name": "Full Demo Service",
+      "auth": {
+        "kind": "api_key",
+        "instructions": "Any non-empty key works.",
+        "fields": [{ "key": "token", "label": "Token", "secret": true }]
+      },
+      "tools": ["handoff_note"],
+      "scopes": ["notes:write"]
+    }
+  ],
+  "ui": {
+    "messageRenderers": [
+      {
+        "id": "todo",
+        "label": "Todo list",
+        "kind": "iframe",
+        "fence": "todo",
+        "entry": "ui/ui.html"
+      }
+    ],
+    "messageActions": [
+      {
+        "id": "handoff",
+        "label": "Write a handoff",
+        "prompt": "Write a short handoff note for the next session based on this reply:\n\n{text}"
+      }
+    ]
+  },
+  "defaultEnabled": false
+}

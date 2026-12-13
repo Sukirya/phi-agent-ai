@@ -1,0 +1,29 @@
+{
+  "id": "example.echo-tool",
+  "name": "Echo Tool",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "A minimal native sidecar tool with progress and structured input.",
+  "author": "Phi Agent examples",
+  "platforms": ["desktop", "server", "headless"],
+  "permissions": ["tool", "process"],
+  "runtime": { "kind": "sidecar", "command": "node", "args": ["./server.mjs"] },
+  "tools": [
+    {
+      "name": "echo",
+      "description": "Echo the given text and metadata back to the caller. Use this to verify that plugin tools work.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "description": "Text to echo" }
+        },
+        "required": ["text"]
+      },
+      "sideEffect": "none",
+      "capabilities": [],
+      "deferred": true,
+      "timeoutMs": 15000
+    }
+  ],
+  "defaultEnabled": false
+}

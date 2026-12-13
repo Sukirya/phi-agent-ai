@@ -36,6 +36,12 @@
 !/tests/
 !/tests/**
 
+# Plugin SDK and reference packages (used by integration tests and docs)
+!/examples/
+!/examples/**
+!/plugins/
+!/plugins/**
+
 # Desktop core
 !/src-tauri/
 !/src-tauri/**

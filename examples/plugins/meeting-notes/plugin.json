@@ -1,0 +1,12 @@
+{
+  "id": "example.meeting-notes",
+  "name": "Meeting Notes",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Turns a meeting transcript into decisions, owners and follow-ups.",
+  "author": "Phi Agent examples",
+  "platforms": [],
+  "skills": ["skills/meeting-notes/SKILL.md"],
+  "permissions": ["skills"],
+  "defaultEnabled": false
+}

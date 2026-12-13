@@ -2,8 +2,4 @@
 import type { ConnectionView } from "./ConnectionView";
 import type { ConnectorField } from "./ConnectorField";
 
-export type ConnectorView = { id: string, pluginId: string, pluginName: string, name: string, description: string, icon: string | null, authKind: string, scopes: Array<string>, fields: Array<ConnectorField>, instructions: string,
-/**
- * Connected instances, oldest first.
- */
-connections: Array<ConnectionView>, tools: Array<string>, };
+export type ConnectorView = { id: string, pluginId: string, pluginName: string, name: string, description: string, icon: string | null, authKind: string, scopes: Array<string>, fields: Array<ConnectorField>, instructions: string, connections: Array<ConnectionView>, tools: Array<string>, };

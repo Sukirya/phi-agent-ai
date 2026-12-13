@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { margin: 0; font-family: var(--font-sans, system-ui, sans-serif); color: var(--text-primary, #18181b); background: transparent; }
+      .card { padding: 14px 16px; border: 1px solid var(--border-soft, #e4e4e7); border-radius: 12px; background: var(--bg-subtle, #fafafa); }
+      h3 { margin: 0 0 8px; font-size: 15px; }
+      ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+      li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+      input { margin-top: 3px; }
+      .done { color: var(--text-muted, #71717a); text-decoration: line-through; }
+    </style>
+  </head>
+  <body>
+    <div class="card"><h3>Todo</h3><ul id="list"></ul></div>
+    <script>
+      const list = document.getElementById("list");
+      function render(text) {
+        list.replaceChildren();
+        for (const raw of String(text || "").split("\n")) {
+          const line = raw.trim();
+          if (!line) continue;
+          const done = /^x\s+/i.test(line);
+          const label = line.replace(/^x\s+/i, "");
+          const li = document.createElement("li");
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.checked = done;
+          box.disabled = true;
+          const span = document.createElement("span");
+          span.textContent = label;
+          if (done) span.className = "done";
+          li.append(box, span);
+          list.append(li);
+        }
+        requestAnimationFrame(() =>
+          parent.postMessage({ type: "phi.resize", height: document.body.scrollHeight + 8 }, "*"),
+        );
+      }
+      window.addEventListener("message", (event) => {
+        if (event.data?.type === "phi.render") render(event.data.content);
+      });
+      parent.postMessage({ type: "phi.ready" }, "*");
+    </script>
+  </body>
+</html>

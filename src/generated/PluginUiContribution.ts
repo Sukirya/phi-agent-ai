@@ -5,8 +5,4 @@ import type { MessageRendererManifest } from "./MessageRendererManifest";
 import type { PanelManifest } from "./PanelManifest";
 import type { StatusItemManifest } from "./StatusItemManifest";
 
-/**
- * UI contributions grouped by plugin, exposed to shells through the
- * bootstrap snapshot so history renders before any extra request.
- */
 export type PluginUiContribution = { pluginId: string, pluginName: string, renderers: Array<MessageRendererManifest>, messageActions: Array<MessageActionManifest>, composerActions: Array<ComposerActionManifest>, panels: Array<PanelManifest>, statusItems: Array<StatusItemManifest>, };

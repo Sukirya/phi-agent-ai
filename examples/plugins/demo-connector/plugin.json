@@ -1,0 +1,39 @@
+{
+  "id": "example.demo-connector",
+  "name": "Demo Connector",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Shows an API-key connector with one tool that requires the connection.",
+  "author": "Phi Agent examples",
+  "platforms": ["desktop", "server", "headless"],
+  "permissions": ["tool", "connector", "process"],
+  "runtime": { "kind": "sidecar", "command": "node", "args": ["./server.mjs"] },
+  "connectors": [
+    {
+      "id": "demo",
+      "name": "Demo Service",
+      "description": "A fake service used to exercise the connector UI.",
+      "auth": {
+        "kind": "api_key",
+        "instructions": "Enter any non-empty token. This example accepts every token.",
+        "fields": [
+          { "key": "token", "label": "API token", "placeholder": "demo-token", "secret": true }
+        ]
+      },
+      "tools": ["demo_whoami"],
+      "scopes": ["profile:read"]
+    }
+  ],
+  "tools": [
+    {
+      "name": "demo_whoami",
+      "description": "Return the connected demo account and a masked token.",
+      "inputSchema": { "type": "object", "properties": {} },
+      "sideEffect": "none",
+      "capabilities": [],
+      "deferred": true,
+      "connector": "demo"
+    }
+  ],
+  "defaultEnabled": false
+}

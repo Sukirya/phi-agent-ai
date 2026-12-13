@@ -1,0 +1,22 @@
+{
+  "id": "example.notify-done",
+  "name": "Finish Notifications",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Appends a local notification record whenever an agent run finishes.",
+  "author": "Phi Agent examples",
+  "platforms": ["desktop", "server", "headless"],
+  "permissions": ["hook", "process"],
+  "runtime": { "kind": "sidecar", "command": "node", "args": ["./server.mjs"] },
+  "hooks": ["run.finished", "agent.finished"],
+  "config": [
+    {
+      "key": "logFile",
+      "label": "Notification log",
+      "description": "Relative to the plugin data directory.",
+      "fieldType": "string",
+      "default": "notifications.log"
+    }
+  ],
+  "defaultEnabled": false
+}

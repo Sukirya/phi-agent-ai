@@ -54,6 +54,7 @@ export type { ProviderInput } from "./ProviderInput";
 export type { ProviderTestView } from "./ProviderTestView";
 export type { ProviderView } from "./ProviderView";
 export type { RendererKind } from "./RendererKind";
+export type { RiskLevel } from "./RiskLevel";
 export type { Role } from "./Role";
 export type { RunState } from "./RunState";
 export type { RunView } from "./RunView";
