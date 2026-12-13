@@ -44,6 +44,18 @@ Commands:
       [--grant-egress] [--disabled]
   decision show
   decision test --state TEXT
+  web status
+  web configure [--search-provider tavily|searxng] [--search-endpoint URL]
+      [--search-key env:NAME|literal:VALUE|VALUE] [--clear-search-key]
+      [--search-max-results N] [--search-max-per-turn N]
+      [--grant-search-egress|--deny-search-egress]
+      [--enable-search|--disable-search]
+      [--grant-fetch-egress|--deny-fetch-egress]
+      [--enable-fetch|--disable-fetch]
+      [--fetch-max-bytes N] [--fetch-timeout-secs N] [--fetch-max-chars N]
+      [--fetch-max-per-turn N]
+  web search QUERY [--max-results N]
+  web fetch URL [--start-index N] [--max-chars N]
   roles list
   roles set <role> --model MODEL [--provider ID] [--thinking LEVEL] [--grant-egress]
   roles clear <role>

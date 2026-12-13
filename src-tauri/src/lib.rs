@@ -59,6 +59,8 @@ pub fn run() {
             api::describe_models,
             api::get_image_status,
             api::configure_image,
+            api::get_web_status,
+            api::configure_web,
             api::get_decision_status,
             api::configure_decision,
             api::test_decision,

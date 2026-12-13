@@ -20,6 +20,7 @@ use phi_domain::contracts::plugin::{
 use phi_domain::contracts::provider::{
     Gateway, ModelSpec, ProviderInput, ProviderTestView, ProviderView,
 };
+use phi_domain::contracts::web::{WebConfigInput, WebStatus};
 use phi_domain::memory::{MemoryRecord, MemoryScope, SourceTrust};
 use phi_domain::view::SessionSummary;
 use phi_i18n as i18n;
@@ -408,6 +409,19 @@ pub async fn configure_image(
     input: ImageConfigInput,
 ) -> Result<ImageStatus, String> {
     blocking(&state, move |node| node.configure_image(input)).await
+}
+
+#[tauri::command]
+pub async fn get_web_status(state: State<'_, AppStateHandle>) -> Result<Option<WebStatus>, String> {
+    blocking(&state, |node| Ok(node.web_status())).await
+}
+
+#[tauri::command]
+pub async fn configure_web(
+    state: State<'_, AppStateHandle>,
+    input: WebConfigInput,
+) -> Result<WebStatus, String> {
+    blocking(&state, move |node| node.configure_web(input)).await
 }
 
 #[tauri::command]

@@ -37,6 +37,8 @@ pub fn output_cap(tool_id: &str) -> usize {
     match tool_id {
         "Read" => READ_OUTPUT_CAP,
         "Bash" | "BashOutput" => SHELL_OUTPUT_CAP,
+        "WebFetch" => 120_000,
+        "WebSearch" => 40_000,
         _ => DEFAULT_OUTPUT_CAP,
     }
 }

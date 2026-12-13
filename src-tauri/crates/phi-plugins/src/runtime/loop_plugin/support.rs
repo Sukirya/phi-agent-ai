@@ -66,6 +66,17 @@ pub(super) fn image_ready(ctx: &RunContext) -> bool {
         .unwrap_or(false)
 }
 
+pub(super) fn web_tool_ready(ctx: &RunContext, tool: &ToolDefinition) -> bool {
+    let Some(web) = ctx.deps.web.as_ref() else {
+        return false;
+    };
+    match tool.id.as_str() {
+        "WebSearch" => web.search_ready(),
+        "WebFetch" => web.fetch_ready(),
+        _ => false,
+    }
+}
+
 pub(super) fn tool_allowed(ctx: &RunContext, image_ready: bool, tool: &ToolDefinition) -> bool {
     if !ctx.fusion && tool.capabilities.contains(&ToolCapability::AgentControl) {
         return false;
@@ -93,6 +104,9 @@ pub(super) fn tool_allowed(ctx: &RunContext, image_ready: bool, tool: &ToolDefin
         return false;
     }
     if !image_ready && tool.capabilities.contains(&ToolCapability::ImageGeneration) {
+        return false;
+    }
+    if tool.capabilities.contains(&ToolCapability::WebAccess) && !web_tool_ready(ctx, tool) {
         return false;
     }
     true

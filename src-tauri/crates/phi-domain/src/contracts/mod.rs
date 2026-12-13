@@ -7,3 +7,4 @@ pub mod provider;
 pub mod redaction;
 pub mod stream;
 pub mod util;
+pub mod web;

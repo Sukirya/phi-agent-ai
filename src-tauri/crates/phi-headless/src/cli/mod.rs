@@ -21,6 +21,7 @@ mod roles;
 mod run;
 mod sessions;
 mod status;
+pub(crate) mod web;
 
 pub(crate) use attach::{AttachArgs, ServeArgs};
 pub(crate) use help::print_help;
@@ -95,6 +96,17 @@ pub(crate) enum Command {
     DecisionShow,
     DecisionTest {
         state: String,
+    },
+    WebStatus,
+    WebConfigure(web::WebConfigPatch),
+    WebSearch {
+        query: String,
+        max_results: Option<u32>,
+    },
+    WebFetch {
+        url: String,
+        start_index: Option<usize>,
+        max_chars: Option<usize>,
     },
     RolesList,
     RolesSet {
@@ -295,6 +307,7 @@ pub(crate) fn parse_cli(raw: Vec<String>) -> Result<(GlobalOptions, Command), St
         "agents" => sessions::parse_agents(rest)?,
         "image" => image::parse_image(rest)?,
         "decision" => decision::parse_decision(rest)?,
+        "web" => web::parse_web(rest)?,
         "roles" => roles::parse_roles(rest)?,
         "approve" => status::parse_approve(rest)?,
         "cancel" => Command::Cancel(common::parse_id(rest, 0)?),

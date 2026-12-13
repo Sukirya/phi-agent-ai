@@ -32,6 +32,7 @@ pub enum ToolCapability {
     AgentControl,
     AgentMessaging,
     ExternalEgress,
+    WebAccess,
     ImageGeneration,
     PluginExecution,
     SkillRead,

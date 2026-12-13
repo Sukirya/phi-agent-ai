@@ -706,6 +706,11 @@ impl DefaultPolicyPlugin {
                 "Agent coordination does not touch the workspace; each subagent action is still policy-checked",
             ));
         }
+        if has(ToolCapability::WebAccess) {
+            return allow(i18n::t(
+                "External web access; the web configuration and egress grant gate it",
+            ));
+        }
         if has(ToolCapability::ExternalEgress) {
             return allow(i18n::t(
                 "External service call; the endpoint configuration and egress grant gate it",
@@ -753,6 +758,9 @@ mod tests {
                 ToolCapability::ExternalEgress,
                 ToolCapability::ImageGeneration,
             ],
+            "WebSearch" | "WebFetch" => {
+                vec![ToolCapability::ExternalEgress, ToolCapability::WebAccess]
+            }
             _ => Vec::new(),
         };
         PolicyInput {
@@ -762,6 +770,14 @@ mod tests {
             capabilities,
             side_effect: SideEffect::None,
         }
+    }
+
+    #[test]
+    fn web_tools_are_allowed_by_policy() {
+        let d = policy().evaluate(&input("WebSearch", json!({"query": "rust"})));
+        assert_eq!(d.effect, PolicyEffect::Allow);
+        let d = policy().evaluate(&input("WebFetch", json!({"url": "https://example.com"})));
+        assert_eq!(d.effect, PolicyEffect::Allow);
     }
 
     #[test]

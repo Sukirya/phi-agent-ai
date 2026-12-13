@@ -487,6 +487,65 @@ fn zh(msgid: &str) -> Option<&'static str> {
             "由决策模型自动放行（概率 {probability}，阈值 {threshold}）"
         }
 
+        "Web search is disabled" => "网页搜索已禁用",
+        "Web search egress is not granted" => "未授予网页搜索外发授权",
+        "Web fetch is disabled" => "网页抓取已禁用",
+        "Web fetch egress is not granted" => "未授予网页抓取外发授权",
+        "Unknown web search provider: {provider}" => "未知网页搜索后端：{provider}",
+        "The SearXNG endpoint is required" => "必须提供 SearXNG 端点",
+        "The search query is empty" => "搜索词为空",
+        "The search query is too long (max 1000 characters)" => "搜索词过长（最多 1000 字符）",
+        "The search provider returned an invalid response" => "搜索后端返回了无效响应",
+        "The {provider} search request failed: {error}" => "{provider} 搜索请求失败：{error}",
+        "The {provider} search request returned {status}: {body}" => {
+            "{provider} 搜索请求返回 {status}：{body}"
+        }
+        "The {provider} search response is not valid JSON: {error}" => {
+            "{provider} 搜索响应不是有效 JSON：{error}"
+        }
+        "Web search limit reached for this turn (max {max})" => {
+            "本轮网页搜索次数已达上限（最多 {max} 次）"
+        }
+        "Web fetch limit reached for this turn (max {max})" => {
+            "本轮网页抓取次数已达上限（最多 {max} 次）"
+        }
+        "The URL is empty" => "URL 为空",
+        "Invalid URL: {error}" => "URL 无效：{error}",
+        "Only http and https URLs can be fetched" => "只能抓取 http 或 https URL",
+        "URLs with embedded credentials are not allowed" => "不允许在 URL 中内嵌凭据",
+        "The URL has no host" => "URL 缺少主机名",
+        "Private or local addresses are not allowed" => "不允许访问私网或本地地址",
+        "The endpoint is empty" => "端点为空",
+        "Invalid endpoint: {error}" => "端点无效：{error}",
+        "The endpoint must use http or https" => "端点必须使用 http 或 https",
+        "The endpoint has no host" => "端点缺少主机名",
+        "Failed to initialize the web search client: {error}" => {
+            "初始化网页搜索客户端失败：{error}"
+        }
+        "Failed to initialize the web fetch client: {error}" => "初始化网页抓取客户端失败：{error}",
+        "Failed to fetch {url}: {error}" => "抓取 {url} 失败：{error}",
+        "The page returned {status}: {body}" => "页面返回 {status}：{body}",
+        "Failed to read the response: {error}" => "读取响应失败：{error}",
+        "The response is too large (max {max} bytes)" => "响应过大（最多 {max} 字节）",
+        "Failed to extract text from the PDF: {error}" => "从 PDF 提取文本失败：{error}",
+        "Failed to extract the page: {error}" => "提取页面内容失败：{error}",
+        "Unsupported content type: {content_type}" => "不支持的内容类型：{content_type}",
+        "Missing required argument: query" => "缺少必需参数：query",
+        "Missing required argument: url" => "缺少必需参数：url",
+        "Web access is not available" => "网页访问能力不可用",
+        "Web search is not available" => "网页搜索能力不可用",
+        "Web fetch is not available" => "网页抓取能力不可用",
+        "External web access; the web configuration and egress grant gate it" => {
+            "外部网页访问；由网页配置与外发授权共同把关"
+        }
+        "web requires a subcommand: status, configure, search or fetch" => {
+            "web 需要子命令：status、configure、search 或 fetch"
+        }
+        "Unknown web subcommand: {command}" => "未知 web 子命令：{command}",
+        "web search requires a query" => "web search 需要搜索词",
+        "web fetch requires a URL" => "web fetch 需要 URL",
+        "Cancelled" => "已取消",
+
         "This auxiliary role is not configured" => "该辅助角色尚未配置",
         "Auxiliary egress is not granted for this role" => "未授予该辅助角色的外发授权",
         "Auxiliary role is not configured: {role}" => "辅助角色尚未配置：{role}",

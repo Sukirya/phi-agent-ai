@@ -32,6 +32,7 @@ use phi_plugins::session::SessionPlugin;
 use phi_plugins::tools::api::ToolRegistry;
 use phi_plugins::tools::builtins::BuiltinToolsPlugin;
 use phi_plugins::tools::sandbox::FsSandboxPlugin;
+use phi_plugins::web::WebPlugin;
 
 use crate::node::Node;
 use crate::types::NodeConfig;
@@ -208,6 +209,8 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         log.clone(),
     ));
 
+    let web = Arc::new(WebPlugin::new(config.data_dir.join("web.json"))?);
+
     let auxiliary = Arc::new(AuxiliaryPlugin::new(
         AuxiliaryDeps {
             model: model_gateway.clone(),
@@ -236,6 +239,7 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         plugins: Some(plugins.clone()),
         memory: memory.clone(),
         image: Some(image.clone()),
+        web: Some(web.clone()),
         decision: Some(decision.clone()),
         auxiliary: Some(auxiliary.clone()),
     };
@@ -262,6 +266,7 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         tools_registry.register(memory.clone());
     }
     tools_registry.register(image.clone());
+    tools_registry.register(web.clone());
     tools_registry.register(subagent.clone());
 
     if config.writable {
@@ -300,6 +305,7 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         approval_mode,
         memory: memory.clone(),
         image: Some(image),
+        web: Some(web),
         decision: Some(decision),
         auxiliary: Some(auxiliary),
         data_dir: config.data_dir,

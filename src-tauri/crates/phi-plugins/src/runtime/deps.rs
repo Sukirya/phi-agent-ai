@@ -13,6 +13,7 @@ use crate::runtime::policy::DefaultPolicyPlugin;
 use crate::session::SessionPlugin;
 use crate::tools::api::ToolRegistry;
 use crate::tools::sandbox::FsSandboxPlugin;
+use crate::web::WebPlugin;
 
 pub struct ApprovalMode {
     full_access: AtomicBool,
@@ -47,6 +48,7 @@ pub struct RuntimeDeps {
     pub plugins: Option<Arc<PluginManager>>,
     pub memory: Option<Arc<MemoryPlugin>>,
     pub image: Option<Arc<ImagePlugin>>,
+    pub web: Option<Arc<WebPlugin>>,
     pub decision: Option<Arc<DecisionPlugin>>,
     pub auxiliary: Option<Arc<AuxiliaryPlugin>>,
 }

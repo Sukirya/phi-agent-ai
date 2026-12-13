@@ -7,6 +7,7 @@ mod plugins;
 mod providers;
 mod sessions;
 mod types;
+mod web;
 
 pub use compose::compose;
 pub use node::Node;

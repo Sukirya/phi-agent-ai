@@ -72,6 +72,7 @@ docs/
 │   ├── auxiliary-models.md          # 文本辅助角色 + 生图绑定模型网关
 │   ├── decision-model.md            # Jev 类型化决策：审批分流/输出压缩
 │   ├── tools-and-skills.md          # 工具与技能
+│   ├── web-access.md                # WebSearch / WebFetch：配置、安全边界与 headless
 │   ├── android-linux.md             # Android 内置 Alpine：模型命令执行与原生打包
 │   ├── android-background.md        # Android 后台任务服务、恢复同步与真机验收
 │   ├── model-gateway.md             # 模型网关与路由
@@ -135,6 +136,7 @@ docs/
 | `40-runtime/auxiliary-models.md` | 🌿 | 文本辅助角色；生图绑定模型网关 |
 | `40-runtime/decision-model.md` | 🌿 | Jev 类型化决策：审批分流、输出压缩 |
 | `40-runtime/tools-and-skills.md` | 🌿 | 工具/技能/MCP/沙箱 |
+| [40-runtime/web-access.md](40-runtime/web-access.md) | 🌿 | WebSearch / WebFetch：后端、配置、SSRF 与 headless（2026-12-13） |
 | `40-runtime/model-gateway.md` | 🌿 | 路由/缓存/计量/密钥 |
 | `40-runtime/context-and-memory.md` | 🌿 | 上下文分层/记忆 MVP |
 | `40-runtime/dreaming.md` | 🌿 | 梦整理（离线记忆巩固）与上下文压缩（2026-11-29） |
@@ -145,6 +147,7 @@ docs/
 | `50-distributed/handoff.md` | 🌿 | 换端（预留 R1） |
 | `60-frontend/multi-frontend.md` | 🌿 | 外壳/区域/响应式/离线 UX |
 | [60-frontend/nsh-migration.md](60-frontend/nsh-migration.md) | 🌱 | 桌面与 Android 迁移计划，原型待验证 |
+| [60-frontend/gpui-migration.md](60-frontend/gpui-migration.md) | 🌱 | Native GPUI desktop parity contracts, static implementation pass and remaining validation |
 | [60-frontend/ui-v2-design.md](60-frontend/ui-v2-design.md) | 🌿 | UI v2 设计与实现记录：导航模型、双 frame、设置 IA、动效（2026-12-04） |
 | `design/SPEC.md` | 🌿 | 桌面 UI 视觉规格：tokens/布局/风险分级/动效 |
 | [70-quality/frontend-review-2026-12-06.md](70-quality/frontend-review-2026-12-06.md) | 🌿 | src 全量静态审查：25 项问题、保留的复杂度与后续顺序 |

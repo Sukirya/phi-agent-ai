@@ -18,6 +18,7 @@ use phi_plugins::runtime::deps::ApprovalMode;
 use phi_plugins::runtime::loop_plugin::LoopPlugin;
 use phi_plugins::session::SessionPlugin;
 use phi_plugins::tools::sandbox::FsSandboxPlugin;
+use phi_plugins::web::WebPlugin;
 
 use crate::compose::ControlWatcher;
 use crate::types::{Bootstrap, UiPreferences};
@@ -38,6 +39,7 @@ pub struct Node {
     pub(crate) approval_mode: Arc<ApprovalMode>,
     pub(crate) memory: Option<Arc<phi_plugins::memory::MemoryPlugin>>,
     pub(crate) image: Option<Arc<ImagePlugin>>,
+    pub(crate) web: Option<Arc<WebPlugin>>,
     pub(crate) decision: Option<Arc<DecisionPlugin>>,
     pub(crate) auxiliary: Option<Arc<AuxiliaryPlugin>>,
     pub(crate) data_dir: PathBuf,

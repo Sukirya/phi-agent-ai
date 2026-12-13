@@ -66,9 +66,10 @@ dependency direction at compile time:
 - `crates/phi-plugins/` — every built-in implementation, grouped by bounded
   context: `gateway/` (providers, protocols, catalog), `runtime/` (loop, policy,
   approvals, context, subagent), `session/`, `tools/`, `memory/`, `auxiliary/`
-  (image, decision, roles) and `extensions/` (plugin host, sidecar, skills,
-  connectors). `adapters/` holds filesystem journal/blob/config, SQLite memory,
-  system clock/ids, sinks, locks and control files.
+  (image, decision, roles), `web/` (WebSearch / WebFetch) and `extensions/`
+  (plugin host, sidecar, skills, connectors). `adapters/` holds filesystem
+  journal/blob/config, SQLite memory, system clock/ids, sinks, locks and
+  control files.
 - `crates/phi-i18n/` — language selection and the translation catalog.
 - `crates/phi-node/` — shell-independent composition. Desktop and headless
   both call `compose` and use the same `Node`.
@@ -314,6 +315,8 @@ Core tools (`Read`/`Write`/`Edit`/`Glob`/`Grep`/`Bash`/`BashOutput`/`KillShell`/
 `ArtifactPublish`) are always sent to the model. `MemorySearch`, `MemoryWrite`
 and `ImageGenerate` are deferred: they enter the request only after
 `ToolSearch` matches them, so their schemas cost no context until needed.
+`WebSearch` and `WebFetch` are not deferred: they appear once the user grants
+search or fetch egress, and stay hidden otherwise.
 
 Context compaction is layered and request-local
 (`crates/phi-plugins/src/runtime/loop_plugin/compaction.rs`). When the assembled history
@@ -442,6 +445,29 @@ phi-headless memory dream --project <workspace> --dry-run
 phi-headless memory dream --project <workspace> --apply
 phi-headless memory dream-status
 ```
+
+## Web access
+
+`WebSearch` and `WebFetch` live in `phi-plugins/src/web/` and are configured by
+`<data-dir>/web.json`. They are separate capabilities with separate egress
+grants: search sends the query to Tavily (keyless by default, or an API key) or
+a self-hosted SearXNG endpoint; fetch retrieves one http(s) URL and extracts
+readable Markdown. The desktop settings page is not wired yet; configure through
+headless:
+
+```bash
+phi-headless web status
+phi-headless web configure --grant-search-egress
+phi-headless web search "query"
+phi-headless web fetch https://example.com
+```
+
+`WebFetch` rejects loopback, private, link-local, ULA, CGNAT, multicast and
+unspecified addresses. A custom reqwest DNS resolver filters the addresses at
+connect time, the client disables proxies, redirects are limited and may not
+downgrade https to http, and the body is capped. Extracted page content is
+untrusted data; the tool result says so and never executes or renders it.
+Details: `docs/40-runtime/web-access.md`.
 
 ## Inline interface blocks
 

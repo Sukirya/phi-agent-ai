@@ -18,6 +18,9 @@ use phi_domain::contracts::provider::{
     ModelSpec, Protocol, ProviderInput, ProviderTestView, ProviderView,
 };
 use phi_domain::contracts::stream::ModelStreamEvent;
+use phi_domain::contracts::web::{
+    WebConfigInput, WebFetchResponse, WebSearchResponse, WebSearchResult, WebStatus,
+};
 use phi_domain::memory::MemoryRecord;
 use phi_domain::message::{ContentBlock, Role};
 use phi_domain::view::{PendingApprovalView, SessionSummary, SessionView};
@@ -49,6 +52,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     ImageAsset::export_all(&config)?;
     ImageConfigInput::export_all(&config)?;
     ImageStatus::export_all(&config)?;
+    WebConfigInput::export_all(&config)?;
+    WebStatus::export_all(&config)?;
+    WebSearchResult::export_all(&config)?;
+    WebSearchResponse::export_all(&config)?;
+    WebFetchResponse::export_all(&config)?;
     DecisionConfigInput::export_all(&config)?;
     DecisionStatus::export_all(&config)?;
     DecisionAnswer::export_all(&config)?;

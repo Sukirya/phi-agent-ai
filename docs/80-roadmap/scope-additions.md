@@ -56,6 +56,8 @@
 | 35 | 审批完全访问模式 | 安全 + 运行时 + 界面 | 已实现（2026-12-06） | `phi-contracts/src/services.rs`、`phi-plugins/src/loop_plugin/tool_pipeline.rs`、`phi-adapters/src/config.rs`、`phi-node/src/node.rs`、`src/scenes/settings/GeneralSection.tsx` |
 | 36 | 桌面与 Android 外壳迁移 | 界面 | 选型已定，迁移待验证 | [ADR-0018](../adr/0018-native-shell-ui.md)、[验收计划](../60-frontend/nsh-migration.md) |
 | 37 | 插件系统 v1 与 Inline UI 插件化 | 扩展机制 + 运行时 + 界面 | 已实现（2026-12-13） | [plugin-system.md](../30-extension/plugin-system.md)、[plugin-development.md](../30-extension/plugin-development.md)、[ADR-0020](../adr/0020-plugin-package-and-sidecar-abi.md)、[ADR-0021](../adr/0021-connectors-authorization.md)、`phi-plugins/src/plugin_system/` |
+| 39 | Native GPUI desktop shell | Desktop UI | Static implementation pass; runtime and visual parity pending | [GPUI migration](../60-frontend/gpui-migration.md), `src-gpui/` |
+| 40 | WebSearch / WebFetch 网页访问 | 运行时 + 工具 + 网络 | 后端、headless、Tauri 命令已实现；桌面设置页待接 | [web-access.md](../40-runtime/web-access.md)、`phi-plugins/src/web/` |
 
 ---
 
@@ -509,6 +511,34 @@
   - 删除旧协议别名、字符串模型兼容反序列化、未实现的 keychain 引用、未完成的 reference-image 参数、`ProviderFile.version` 迁移补丁及一批死代码。
 - **测试影响**：保留 headless 端到端、策略/沙箱/redaction、记忆与协议解析测试；删除约 500 行兼容性/重复测试。
 - **文档影响**：`AGENT.md` Layout、`docs/10-architecture/backend-refactor-blueprint.md`。
+
+### 2.39 Native GPUI desktop shell (2026-12-13)
+
+- **Change**: added a native desktop projection in `src-gpui/`, using the same
+  `phi-node` backend and the existing Tauri scenes and Rya tokens as the visual
+  and interaction contract. This is an additional shell while migration is
+  in progress; Tauri remains available.
+- **Behavior**: split/stack navigation, native window controls, grouped settings,
+  provider/model management, session actions, virtualized chat history,
+  approvals, image attachments and bounded artifact previews.
+- **Status**: the current pass was restricted to static source analysis and
+  edits by the user. Runtime, visual parity and end-to-end checks are pending;
+  native rich text still differs from the web HTML/CSS/SVG and plugin surfaces.
+- **Record**: [GPUI migration](../60-frontend/gpui-migration.md) lists the
+  implementation contracts, data-directory behavior and remaining gaps.
+
+### 2.40 WebSearch / WebFetch 网页访问（2026-12-13）
+
+- **原设计**：工具清单只有本地文件、命令、记忆、生图等能力；没有联网搜索或网页抓取。
+- **新增了什么**：
+  - 内置 `web` 能力插件，提供 `WebSearch`（Tavily keyless / Tavily key / SearXNG）与 `WebFetch`（单页 http(s) 抓取 → 可读 Markdown）。
+  - `<data-dir>/web.json` 配置；搜索与抓取各有独立的外发授权、每 turn 限额和大小/超时上限。
+  - 新 `WebAccess` capability；`WebSearch` / `WebFetch` 只在配置就绪时进入模型工具列表，且只对 Lead 暴露。
+  - headless `web status|configure|search|fetch`；Tauri `get_web_status` / `configure_web`。
+- **为什么加**：模型需要获取训练数据之外的最新信息；搜索与抓取是两条不同风险的能力，必须能分别授权。
+- **安全边界**：WebFetch 拒绝私网/环回/链路本地/ULA/CGNAT 等地址，连接时过滤 DNS，禁用代理绕过，限制重定向与响应体；网页内容标记为不可信数据，不执行/不渲染。
+- **当前状态**：后端、headless、Tauri 命令与测试已实现；桌面设置页、Brave/Exa 适配器、搜索缓存与 robots.txt 尚未接入。
+- **文档影响**：新增 [web-access.md](../40-runtime/web-access.md)；更新 `40-runtime/tools-and-skills.md`、`AGENT.md`、`docs/README.md`。
 
 ## 3. 维护约定
 

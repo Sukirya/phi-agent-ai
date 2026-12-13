@@ -11,6 +11,7 @@ mod serve;
 mod sessions;
 mod status;
 mod support;
+mod web;
 
 use crate::cli::{Command, GlobalOptions};
 
@@ -42,6 +43,14 @@ pub(crate) async fn execute(global: GlobalOptions, command: Command) -> Result<i
         Command::DecisionConfigure(input) => decision::configure(&global, input),
         Command::DecisionShow => decision::show(&global),
         Command::DecisionTest { state } => decision::test(&global, &state).await,
+        Command::WebStatus => web::status(&global),
+        Command::WebConfigure(patch) => web::configure(&global, patch),
+        Command::WebSearch { query, max_results } => web::search(&global, query, max_results).await,
+        Command::WebFetch {
+            url,
+            start_index,
+            max_chars,
+        } => web::fetch(&global, url, start_index, max_chars).await,
         Command::RolesList => roles::list(&global),
         Command::RolesSet { role, input } => roles::set(&global, &role, input),
         Command::RolesClear(role) => roles::clear(&global, &role),

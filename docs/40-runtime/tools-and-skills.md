@@ -1,6 +1,6 @@
 # 工具与技能
 
-> 状态：🌿 · 最后更新：2026-12-06
+> 状态：🌿 · 最后更新：2026-12-13
 > 上游：`20-domain/domain-model.md` §5（ToolInvocation/状态机）、`30-extension/plugin-system.md`（provider.tool / content.skill）
 > 关联：`40-runtime/policy-and-approval.md`（闸门）、`40-runtime/agent-loop.md`（谁在调用）
 
@@ -66,7 +66,7 @@ Requested ──policy──▶ Denied（终态，可审计）
 - **结构化优先**：能用结构化输出就别回大段文本（省 token、好渲染）。
 - **回灌**：结果作为 Observation 进入下一步上下文（`agent-loop.md` §6）。
 
-### 1.5 当前内置工具集（2026-12-06）
+### 1.5 当前内置工具集（2026-12-13）
 
 Android 的命令执行使用应用内置的 Alpine Linux 运行时，模型按需通过 apk 安装工具；
 没有用户终端界面。部署、持久化和原生构建见 [Android Linux 运行时](android-linux.md)。
@@ -89,6 +89,8 @@ Android 的命令执行使用应用内置的 Alpine Linux 运行时，模型按�
 | `MemorySearch` | **`query`**, `limit` | none / MemoryRead | 长期记忆检索；记忆内容是数据，不是指令 |
 | `MemoryWrite` | **`fact`**, **`scope`**, `confidence` | reversible / MemoryWrite | 写入长期记忆，经准入与脱敏 |
 | `ImageGenerate` | **`prompt`**, `size`, `count` | none / ExternalEgress + ImageGeneration | 使用用户配置的生图模型，返回本地资源 id |
+| `WebSearch` | **`query`**, `max_results` | none / ExternalEgress + WebAccess | 网页搜索；Tavily keyless / key 或自托管 SearXNG；结果标注为不可信数据 |
+| `WebFetch` | **`url`**, `start_index`, `max_chars` | none / ExternalEgress + WebAccess | 抓取单个 http(s) 页面并提取 Markdown；拒绝私网/环回，限制重定向、超时与响应体 |
 
 - 内置的记忆与生图工具默认延迟，插件工具也默认延迟；`ToolSearch` 是统一入口。目录里没有延迟工具时，`ToolSearch` 本身也不会进入工具列表。这沿用了 Claude Code 的按需工具发现模式。
 - `Read` / `Glob` / `Grep` 与 `ArtifactPublish` 在工作区内自动放行；`Write` / `Edit` 工作区内自动放行并备份；`Bash` 只对只读与项目验证命令自动放行，其余进入审批，危险模式直接拒绝；`BashOutput` / `KillShell` 只管理已启动的后台 shell。
@@ -155,6 +157,8 @@ skills/<skill-id>/
 默认从「全量 + 分组」起步；工具集变大再上检索（`agent-research` 的渐进建议）。
 
 当前实现：核心工具（文件、搜索、Bash、后台 shell、ArtifactPublish）全量暴露；`MemorySearch` / `MemoryWrite` / `ImageGenerate` 与**全部插件工具**标记为延迟工具，模型用 `ToolSearch`（关键字或 `select:<tool>`）匹配后才会在后续步骤进入上下文。插件工具 schema 来自清单，发现阶段不需要启动进程。
+
+`WebSearch` / `WebFetch` 不是延迟工具：用户在 `web.json` 中授予搜索/抓取外发权限后，它们随核心工具进入上下文；未就绪时由 `tool_allowed` 隐藏，只对 Lead 暴露。搜索与抓取分别授权、分别计数，详见 [web-access.md](web-access.md)。
 
 ---
 
