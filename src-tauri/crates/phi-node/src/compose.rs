@@ -34,7 +34,7 @@ use phi_plugins::tools::builtins::BuiltinToolsPlugin;
 use phi_plugins::tools::sandbox::FsSandboxPlugin;
 
 use crate::node::Node;
-use crate::types::{NodeConfig, RunMode};
+use crate::types::NodeConfig;
 
 pub(crate) struct ControlWatcher {
     stop: Arc<AtomicBool>,
@@ -284,18 +284,9 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         None
     };
 
-    let mode = RunMode::Normal;
-    let mode_reason = if config.writable {
-        i18n::t("All required services are available")
-    } else {
-        i18n::t("Read-only shell")
-    };
-
     Ok(Arc::new(Node {
         node_id,
         bus,
-        mode,
-        mode_reason,
         config: app_config,
         providers,
         image_providers,

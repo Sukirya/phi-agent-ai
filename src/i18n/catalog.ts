@@ -84,10 +84,6 @@ export const messages = {
   "chat.conversation": ["Conversation", "对话记录"],
   "chat.emptyTitle": ["What would you like to work on?", "今天想做点什么？"],
   "chat.noDetails": ["No details were recorded.", "没有记录到详情。"],
-  "chat.nodeNotNormal": [
-    "The node is not in normal mode; sending is disabled",
-    "节点未处于正常模式，发送消息已被禁用",
-  ],
   "chat.noProvider": [
     "No provider is configured. Add one in Settings to start a task.",
     "当前没有配置供应商。请先在设置中添加一个。",

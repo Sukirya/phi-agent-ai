@@ -81,7 +81,6 @@ export interface ChatStore {
   attachPhoto: (path: string) => Promise<string | null>;
   currentRun: Accessor<Run | null>;
   isRunning: Accessor<boolean>;
-  modeOk: Accessor<boolean>;
   composerDisabled: Accessor<boolean>;
   composerDisabledHint: Accessor<string>;
   streamText: Accessor<string>;
@@ -201,7 +200,6 @@ export function ChatProvider(props: { children: JSX.Element }) {
   }
 
   const isRunning = () => isActiveState(currentRun()?.state);
-  const modeOk = () => (boot() ? boot()!.mode === "Normal" : true);
   const provider = () => {
     const bootstrap = boot();
     if (!bootstrap) return null;
@@ -214,16 +212,8 @@ export function ChatProvider(props: { children: JSX.Element }) {
   };
 
   const composerDisabled = () =>
-    !detail() ||
-    !modeOk() ||
-    isRunning() ||
-    !!drafts[currentId() ?? ""]?.sending ||
-    !provider() ||
-    !selection();
+    !detail() || isRunning() || !!drafts[currentId() ?? ""]?.sending || !provider() || !selection();
   const composerDisabledHint = () => {
-    if (!modeOk()) {
-      return boot()?.modeReason || t("chat.nodeNotNormal");
-    }
     if (!detail()) return t("common.loading");
     if (!provider()) return t("composer.noProviderConfigured");
     return t("composer.chooseModelFirst");
@@ -579,7 +569,6 @@ export function ChatProvider(props: { children: JSX.Element }) {
     updateSelection,
     currentRun,
     isRunning,
-    modeOk,
     composerDisabled,
     composerDisabledHint,
     streamText: stream.streamText,

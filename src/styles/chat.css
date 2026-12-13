@@ -370,22 +370,6 @@
     container: chat-scene / inline-size;
   }
 
-  .node-banner {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px var(--gutter);
-    background: var(--warning-tint);
-    color: var(--warning-text);
-    font-size: var(--text-sm);
-    border-bottom: 1px solid var(--line);
-    flex-shrink: 0;
-  }
-  .node-banner .lucide {
-    width: 16px;
-    height: 16px;
-  }
-
   .chat-loading {
     flex: 1;
     display: flex;

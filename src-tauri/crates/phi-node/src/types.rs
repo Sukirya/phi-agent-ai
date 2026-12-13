@@ -23,23 +23,6 @@ pub struct NodeConfig {
     pub writable: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RunMode {
-    Normal,
-    Degraded,
-    Maintenance,
-}
-
-impl RunMode {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            RunMode::Normal => "Normal",
-            RunMode::Degraded => "Degraded",
-            RunMode::Maintenance => "Maintenance",
-        }
-    }
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct UiPreferences {
@@ -64,8 +47,6 @@ impl Default for UiPreferences {
 #[serde(rename_all = "camelCase")]
 pub struct Bootstrap {
     pub node_id: String,
-    pub mode: String,
-    pub mode_reason: String,
     pub model: ModelStatus,
     pub workspace: Option<String>,
     pub sessions: Vec<SessionSummary>,

@@ -6,7 +6,7 @@ import { Button, Spinner } from "@rya-ui/solid";
 import { For, Show, createSignal } from "solid-js";
 import { env } from "../../app/env";
 import { nav } from "../../app/nav";
-import { IconAlert, IconPhi } from "../../components/Icons";
+import { IconPhi } from "../../components/Icons";
 import { useChat } from "../../core/chat/ChatProvider";
 import { errorText } from "../../errors";
 import { t, type MessageKey } from "../../i18n";
@@ -62,13 +62,6 @@ export function ChatScene(props: ChatSceneProps) {
         onExpandSidebar={props.onExpandSidebar}
         onOpenDrawer={props.onOpenDrawer}
       />
-
-      <Show when={!chat.modeOk()}>
-        <div class="node-banner" role="status">
-          <IconAlert />
-          <span>{chat.boot()?.modeReason || t("chat.nodeNotNormal")}</span>
-        </div>
-      </Show>
 
       <Show
         when={chat.detail()}

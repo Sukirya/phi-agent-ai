@@ -377,7 +377,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "{flag} requires a value" => "{flag} 缺少值",
 
         "The node is read-only" => "该节点为只读模式",
-        "Read-only shell" => "只读外壳",
         "Another phi-agent process is using this data directory" => {
             "另一个 phi-agent 进程正在使用该数据目录"
         }

@@ -10,6 +10,4 @@ mod types;
 
 pub use compose::compose;
 pub use node::Node;
-pub use types::{
-    Bootstrap, NodeConfig, RunMode, SendOptions, SendResult, SessionDetail, UiPreferences,
-};
+pub use types::{Bootstrap, NodeConfig, SendOptions, SendResult, SessionDetail, UiPreferences};

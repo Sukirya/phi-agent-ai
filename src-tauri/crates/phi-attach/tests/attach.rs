@@ -146,7 +146,6 @@ async fn pair_query_and_stream_over_loopback() {
             other => panic!("expected Bootstrap, got {other:?}"),
         };
         assert_eq!(bootstrap.node_id, fixture.node.node_id());
-        assert_eq!(bootstrap.mode, "Normal");
         assert!(
             bootstrap.sessions.is_empty(),
             "attach bootstrap must not create sessions"

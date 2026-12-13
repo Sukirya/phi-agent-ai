@@ -8,7 +8,7 @@ use phi_i18n as i18n;
 use phi_plugins::adapters::control;
 
 use crate::node::Node;
-use crate::types::{RunMode, SendOptions, SessionDetail};
+use crate::types::{SendOptions, SessionDetail};
 
 impl Node {
     pub fn list_sessions(&self) -> Vec<SessionSummary> {
@@ -98,15 +98,6 @@ impl Node {
             None => None,
         };
         self.require_writable()?;
-        if self.mode != RunMode::Normal {
-            return Err(i18n::t_args(
-                "Node is in {mode} mode: {reason}",
-                &[
-                    ("mode", self.mode.as_str().to_string()),
-                    ("reason", self.mode_reason.clone()),
-                ],
-            ));
-        }
         let text = text.trim();
         let attachment_ids: Vec<&str> = attachment_ids
             .iter()

@@ -8,4 +8,4 @@ import type { SessionSummary } from "./SessionSummary";
 import type { SkillSummary } from "./SkillSummary";
 import type { UiPreferences } from "./UiPreferences";
 
-export type Bootstrap = { nodeId: string, mode: string, modeReason: string, model: ModelStatus, workspace: string | null, sessions: Array<SessionSummary>, lastSessionId: string | null, providers: Array<ProviderView>, activeProviderId: string | null, language: string, plugins: Array<PluginSummaryView>, connectors: Array<ConnectorView>, pluginUi: Array<PluginUiContribution>, skills: Array<SkillSummary>, preferences: UiPreferences, dataDir: string, version: string, platform: string, };
+export type Bootstrap = { nodeId: string, model: ModelStatus, workspace: string | null, sessions: Array<SessionSummary>, lastSessionId: string | null, providers: Array<ProviderView>, activeProviderId: string | null, language: string, plugins: Array<PluginSummaryView>, connectors: Array<ConnectorView>, pluginUi: Array<PluginUiContribution>, skills: Array<SkillSummary>, preferences: UiPreferences, dataDir: string, version: string, platform: string, };

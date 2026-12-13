@@ -498,8 +498,6 @@ export function createFixtures(params: URLSearchParams): Fixtures {
 
   const bootstrap: Bootstrap = {
     nodeId: "node-local-01",
-    mode: "Normal",
-    modeReason: "",
     model: {
       provider: anthropic.name,
       model: "claude-fable-5-2",

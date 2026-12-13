@@ -254,7 +254,7 @@ export function Composer() {
               icon={attachmentsOpen() ? <IconX /> : <IconPlus />}
               size="sm"
               loading={chat.attaching()}
-              disabled={chat.isRunning() || !chat.modeOk() || chat.attaching()}
+              disabled={chat.isRunning() || chat.attaching()}
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => {
                 textarea.blur();

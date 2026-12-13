@@ -20,13 +20,11 @@ use phi_plugins::session::SessionPlugin;
 use phi_plugins::tools::sandbox::FsSandboxPlugin;
 
 use crate::compose::ControlWatcher;
-use crate::types::{Bootstrap, RunMode, UiPreferences};
+use crate::types::{Bootstrap, UiPreferences};
 
 pub struct Node {
     pub(crate) node_id: String,
     pub(crate) bus: Arc<EventBus>,
-    pub(crate) mode: RunMode,
-    pub(crate) mode_reason: String,
     pub(crate) config: Arc<ConfigStore>,
     pub(crate) providers: Arc<ProviderStore>,
     pub(crate) image_providers: Arc<ProviderStore>,
@@ -91,14 +89,6 @@ impl Node {
         Ok(path)
     }
 
-    pub fn mode(&self) -> RunMode {
-        self.mode
-    }
-
-    pub fn mode_reason(&self) -> String {
-        self.mode_reason.clone()
-    }
-
     pub fn bootstrap(&self) -> Result<Bootstrap, String> {
         let mut sessions = self.list_sessions();
         if sessions.is_empty() && self.writable {
@@ -115,8 +105,6 @@ impl Node {
     fn bootstrap_from(&self, sessions: Vec<SessionSummary>) -> Bootstrap {
         Bootstrap {
             node_id: self.node_id.clone(),
-            mode: self.mode.as_str().to_string(),
-            mode_reason: self.mode_reason.clone(),
             model: self.model_status(),
             workspace: self.config.snapshot().workspace,
             last_session_id: sessions.first().map(|session| session.id.clone()),
