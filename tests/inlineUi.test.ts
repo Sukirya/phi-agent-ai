@@ -12,16 +12,18 @@ describe("splitInlineUi", () => {
     const input = "Before\n```html\n<button>Hi</button>\n```\nAfter";
     expect(splitInlineUi(input)).toEqual([
       { kind: "text", text: "Before" },
-      { kind: "html", html: "<button>Hi</button>" },
+      { kind: "html", html: "<button>Hi</button>", fence: "html" },
       { kind: "text", text: "After" },
     ]);
-    expect(splitInlineUi("~~~html\n<i>x</i>\n~~~")).toEqual([{ kind: "html", html: "<i>x</i>" }]);
+    expect(splitInlineUi("~~~html\n<i>x</i>\n~~~")).toEqual([
+      { kind: "html", html: "<i>x</i>", fence: "html" },
+    ]);
   });
 
   test("keeps the remaining lines of an unterminated fence as html", () => {
     expect(splitInlineUi("Intro\n```html\n<b>open</b>")).toEqual([
       { kind: "text", text: "Intro" },
-      { kind: "html", html: "<b>open</b>" },
+      { kind: "html", html: "<b>open</b>", fence: "html" },
     ]);
   });
 
@@ -34,7 +36,7 @@ describe("splitInlineUi", () => {
     const input = 'Intro\n<span class="ui-badge">ok</span>\n\nAfter';
     expect(splitInlineUi(input)).toEqual([
       { kind: "text", text: "Intro" },
-      { kind: "html", html: '<span class="ui-badge">ok</span>' },
+      { kind: "html", html: '<span class="ui-badge">ok</span>', fence: "" },
       { kind: "text", text: "After" },
     ]);
   });
@@ -44,18 +46,28 @@ describe("splitInlineUi", () => {
     expect(splitInlineUi(input)).toEqual([{ kind: "text", text: input }]);
   });
 
+  test("claims a plugin fence tag and can disable raw HTML", () => {
+    const options = { fences: new Set(["mermaid"]), rawHtml: false };
+    expect(splitInlineUi("```mermaid\ngraph TD; A-->B\n```", options)).toEqual([
+      { kind: "html", html: "graph TD; A-->B", fence: "mermaid" },
+    ]);
+    expect(splitInlineUi("<div>raw</div>", options)).toEqual([
+      { kind: "text", text: "<div>raw</div>" },
+    ]);
+  });
+
   test("keeps an unterminated raw HTML block as html", () => {
     expect(splitInlineUi("Intro\n<div>open")).toEqual([
       { kind: "text", text: "Intro" },
-      { kind: "html", html: "<div>open" },
+      { kind: "html", html: "<div>open", fence: "" },
     ]);
   });
 
   test("renders an html fence after a raw HTML block", () => {
     const input = "<div>raw</div>\n\n```html\n<b>fence</b>\n```";
     expect(splitInlineUi(input)).toEqual([
-      { kind: "html", html: "<div>raw</div>" },
-      { kind: "html", html: "<b>fence</b>" },
+      { kind: "html", html: "<div>raw</div>", fence: "" },
+      { kind: "html", html: "<b>fence</b>", fence: "html" },
     ]);
   });
 
@@ -64,11 +76,11 @@ describe("splitInlineUi", () => {
     expect(splitter.update("Intro\n<sp")).toEqual([{ kind: "text", text: "Intro\n<sp" }]);
     expect(splitter.update("Intro\n<span>a</span>")).toEqual([
       { kind: "text", text: "Intro" },
-      { kind: "html", html: "<span>a</span>" },
+      { kind: "html", html: "<span>a</span>", fence: "" },
     ]);
     expect(splitter.update("Intro\n<span>a</span>\n\nAfter")).toEqual([
       { kind: "text", text: "Intro" },
-      { kind: "html", html: "<span>a</span>" },
+      { kind: "html", html: "<span>a</span>", fence: "" },
       { kind: "text", text: "After" },
     ]);
   });

@@ -32,6 +32,10 @@ use phi_contracts::memory::{
     ForgetReport, ForgetSelector, MemoryAddOutcome, MemoryAddRequest, MemoryHit, MemoryListFilter,
     MemoryPort, MemoryQuery, MemoryStats, MemoryStore, Principal,
 };
+use phi_contracts::plugin::{
+    ConnectorCompleteInput, ConnectorConnectView, ConnectorView, PluginDetailView, PluginPort,
+    PluginSummaryView, SkillSummary,
+};
 use phi_contracts::ports::{
     ModelStatus, RunStatus, SandboxPort, SessionPort, StartRunRequest, ThinkingEffort,
 };
@@ -56,6 +60,7 @@ use phi_plugins::image::ImagePlugin;
 use phi_plugins::loop_plugin::LoopPlugin;
 use phi_plugins::memory::MemoryPlugin;
 use phi_plugins::model_gateway::ModelGateway;
+use phi_plugins::plugin_system::{PluginManager, PluginUiContribution};
 use phi_plugins::policy::DefaultPolicyPlugin;
 use phi_plugins::provider_store::ProviderStore;
 use phi_plugins::sandbox::FsSandboxPlugin;
@@ -100,6 +105,7 @@ pub struct Node {
     /// Decision gateway (`decision-providers.json`); isolated from the rest.
     decision_providers: Arc<ProviderStore>,
     model_gateway: Arc<ModelGateway>,
+    plugins: Arc<PluginManager>,
     data_dir: PathBuf,
     /// Workspace resolved for this process. An explicit `--workspace` wins over
     /// the persisted setting, so memory attribution must use this value rather
@@ -154,6 +160,16 @@ pub struct Bootstrap {
     pub providers: Vec<ProviderView>,
     pub active_provider_id: Option<String>,
     pub language: String,
+    /// Installed plugins and their live state.
+    pub plugins: Vec<PluginSummaryView>,
+    /// Connector definitions and their connection instances.
+    pub connectors: Vec<ConnectorView>,
+    /// UI contributions of enabled plugins, grouped by plugin. History can
+    /// render before any extra request.
+    pub plugin_ui: Vec<PluginUiContribution>,
+    /// Skills contributed by enabled plugins (frontmatter only). The composer
+    /// uses this for explicit `/skill` invocation.
+    pub skills: Vec<SkillSummary>,
     pub preferences: UiPreferences,
     /// Absolute path of the node's data directory.
     pub data_dir: String,
@@ -175,6 +191,17 @@ pub struct SessionDetail {
 #[serde(rename_all = "camelCase")]
 pub struct SendResult {
     pub run_id: String,
+}
+
+/// Optional per-message inputs for a user turn.
+pub struct SendOptions<'a> {
+    pub provider_id: Option<&'a str>,
+    pub model: Option<&'a str>,
+    pub thinking: Option<&'a str>,
+    pub attachment_ids: &'a [String],
+    pub fusion: bool,
+    /// A skill the composer invoked explicitly; injected once for this run.
+    pub skill: Option<&'a str>,
 }
 
 /// Applies approval/cancel command files written by another shell process.
@@ -334,6 +361,19 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         ))
     });
 
+    // Plugins are discovered before the kernel activates: manifests and skill
+    // frontmatter only, no process starts. The manager joins the event stream
+    // after journal replay, so historical runs do not fire lifecycle hooks.
+    let plugins = PluginManager::load(
+        &config.data_dir,
+        config.writable,
+        bus.clone(),
+        ids.clone(),
+        clock.clone(),
+        log.clone(),
+    )?;
+    bus.subscribe(plugins.clone());
+
     let services = Arc::new(Services::new());
     services.set_full_access(app_config.snapshot().approval_mode.as_deref() == Some("full_access"));
     services.set_session(session.clone());
@@ -343,6 +383,8 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
     services.set_approver(approver.clone());
     services.set_context(context.clone());
     services.add_tool_provider(tools.clone());
+    services.set_plugins(plugins.clone());
+    services.add_tool_provider(plugins.clone());
     if let Some(memory) = &memory {
         services.set_memory(memory.clone());
         services.add_tool_provider(memory.clone());
@@ -471,6 +513,7 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         image_providers,
         decision_providers,
         model_gateway,
+        plugins,
         data_dir: config.data_dir,
         workspace,
         explicit_workspace: config.workspace.clone(),
@@ -629,6 +672,10 @@ impl Node {
             providers: self.provider_views(Gateway::Main),
             active_provider_id: self.active_provider_id(Gateway::Main),
             language: i18n::current().code().to_string(),
+            plugins: self.plugins.summaries(),
+            connectors: self.plugins.connector_views(),
+            plugin_ui: self.plugins.ui_contributions(),
+            skills: self.plugins.skill_summaries(),
             preferences: self.preferences(),
             data_dir: self.data_dir.to_string_lossy().to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
@@ -795,6 +842,96 @@ impl Node {
         Ok(self.preferences())
     }
 
+    // ─────────────────────────── plugins ───────────────────────────
+
+    pub fn plugin_summaries(&self) -> Vec<PluginSummaryView> {
+        self.plugins.summaries()
+    }
+
+    pub fn plugin_detail(&self, id: &str) -> Option<PluginDetailView> {
+        self.plugins.detail(id)
+    }
+
+    pub async fn plugin_install(&self, path: &str) -> Result<PluginSummaryView, String> {
+        self.require_writable()?;
+        self.plugins.install(Path::new(path)).await
+    }
+
+    pub async fn plugin_uninstall(&self, id: &str) -> Result<bool, String> {
+        self.require_writable()?;
+        self.plugins.uninstall(id).await
+    }
+
+    pub fn plugin_set_enabled(&self, id: &str, enabled: bool) -> Result<PluginSummaryView, String> {
+        self.require_writable()?;
+        self.plugins.set_enabled(id, enabled)
+    }
+
+    pub fn plugin_set_trusted(&self, id: &str, trusted: bool) -> Result<PluginSummaryView, String> {
+        self.require_writable()?;
+        self.plugins.set_trusted(id, trusted)
+    }
+
+    pub fn plugin_set_config(
+        &self,
+        id: &str,
+        values: BTreeMap<String, serde_json::Value>,
+    ) -> Result<PluginSummaryView, String> {
+        self.require_writable()?;
+        self.plugins.set_config(id, values)
+    }
+
+    pub fn plugin_asset_text(&self, id: &str, path: &str) -> Result<String, String> {
+        self.plugins.asset_text(id, path)
+    }
+
+    pub fn connector_views(&self) -> Vec<ConnectorView> {
+        self.plugins.connector_views()
+    }
+
+    pub async fn connector_begin(
+        &self,
+        plugin_id: &str,
+        connector_id: &str,
+        label: Option<&str>,
+    ) -> Result<ConnectorConnectView, String> {
+        self.require_writable()?;
+        self.plugins
+            .connector_begin(plugin_id, connector_id, label)
+            .await
+    }
+
+    pub async fn connector_complete(&self, input: ConnectorCompleteInput) -> Result<(), String> {
+        self.require_writable()?;
+        self.plugins.connector_complete(input).await
+    }
+
+    pub fn connector_status(&self, attempt_id: &str) -> String {
+        self.plugins.connector_status(attempt_id)
+    }
+
+    pub async fn connector_disconnect(
+        &self,
+        plugin_id: &str,
+        connection_id: &str,
+    ) -> Result<bool, String> {
+        self.require_writable()?;
+        self.plugins
+            .connector_disconnect(plugin_id, connection_id)
+            .await
+    }
+
+    pub async fn connector_test(
+        &self,
+        plugin_id: &str,
+        connector_id: &str,
+        connection_id: &str,
+    ) -> Result<Option<String>, String> {
+        self.plugins
+            .connector_test(plugin_id, connector_id, connection_id)
+            .await
+    }
+
     pub fn set_workspace(&self, path: &str) -> Result<String, String> {
         self.require_writable()?;
         let canonical = PathBuf::from(path.trim()).canonicalize().map_err(|error| {
@@ -885,6 +1022,51 @@ impl Node {
         attachment_ids: &[String],
         fusion: bool,
     ) -> Result<String, String> {
+        self.send_message_with_options(
+            session_id,
+            text,
+            SendOptions {
+                provider_id,
+                model,
+                thinking,
+                attachment_ids,
+                fusion,
+                skill: None,
+            },
+        )
+    }
+
+    pub fn send_message_with_options(
+        &self,
+        session_id: &str,
+        text: &str,
+        options: SendOptions<'_>,
+    ) -> Result<String, String> {
+        let SendOptions {
+            provider_id,
+            model,
+            thinking,
+            attachment_ids,
+            fusion,
+            skill,
+        } = options;
+        let invoked_skill = match skill.map(str::trim).filter(|value| !value.is_empty()) {
+            Some(name) => {
+                if !self
+                    .plugins
+                    .skill_summaries()
+                    .iter()
+                    .any(|summary| summary.name == name)
+                {
+                    return Err(i18n::t_args(
+                        "Unknown skill: {name}",
+                        &[("name", name.to_string())],
+                    ));
+                }
+                Some(name.to_string())
+            }
+            None => None,
+        };
         self.require_writable()?;
         if self.kernel.mode() != RunMode::Normal {
             return Err(i18n::t_args(
@@ -974,6 +1156,7 @@ impl Node {
             report_to: None,
             work_mode: WorkMode::Shared,
             lead_scale: None,
+            invoked_skill,
         })
     }
 

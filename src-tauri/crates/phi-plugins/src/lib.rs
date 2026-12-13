@@ -15,6 +15,7 @@ pub mod memory;
 pub mod model_catalog;
 pub mod model_gateway;
 pub mod model_protocol;
+pub mod plugin_system;
 pub mod policy;
 pub mod provider_store;
 pub mod sandbox;

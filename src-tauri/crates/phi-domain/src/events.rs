@@ -407,4 +407,44 @@ pub enum DomainEvent {
         episodes: u64,
         reason: String,
     },
+
+    // ── kernel / node ────────────────────────────────────────────────
+    /// Composition-time activation metadata. The aggregate id is `node`.
+    PluginActivated {
+        plugin_id: String,
+        contributions: Vec<String>,
+    },
+    PluginFailed {
+        plugin_id: String,
+        error: String,
+    },
+    NodeModeChanged {
+        mode: String,
+        reason: String,
+    },
+
+    // ── plugins ───────────────────────────────────────────────────────
+    /// A plugin was enabled, disabled or its trust changed. The aggregate is
+    /// the node id (`plugin:<id>`), not a session.
+    PluginStateChanged {
+        plugin_id: String,
+        enabled: bool,
+        trusted: bool,
+        reason: String,
+    },
+    /// A connector instance was connected or removed.
+    ConnectorStateChanged {
+        plugin_id: String,
+        connector_id: String,
+        connection_id: String,
+        status: String,
+    },
+    /// Throttled tool progress from a long-running plugin call.
+    PluginToolProgress {
+        plugin_id: String,
+        tool_id: String,
+        invocation_id: String,
+        message: Option<String>,
+        fraction: Option<f64>,
+    },
 }

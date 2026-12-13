@@ -10,7 +10,19 @@
 import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
 import { startsHtmlBlock } from "./markdown/parse";
 
-export type InlineUiSegment = { kind: "text"; text: string } | { kind: "html"; html: string };
+export type InlineUiSegment =
+  { kind: "text"; text: string } | { kind: "html"; html: string; fence: string };
+
+/** Fenced-code tags and raw HTML blocks a plugin renderer claims. */
+export interface MessageSplitterOptions {
+  fences: ReadonlySet<string>;
+  rawHtml: boolean;
+}
+
+const DEFAULT_OPTIONS: MessageSplitterOptions = {
+  fences: new Set(["html"]),
+  rawHtml: true,
+};
 
 const OPEN_FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)/;
 
@@ -35,7 +47,11 @@ function hasMarkup(value: string, from: number): boolean {
  * it reparses from the start only when the stream is replaced or markup first
  * appears (the no-markup fast path is plain text).
  */
-export function createInlineUiSplitter() {
+export function createInlineUiSplitter(initial: Partial<MessageSplitterOptions> = {}) {
+  let options: MessageSplitterOptions = {
+    fences: initial.fences ?? DEFAULT_OPTIONS.fences,
+    rawHtml: initial.rawHtml ?? DEFAULT_OPTIONS.rawHtml,
+  };
   let source = "";
   let consumed = 0;
   let parsing = false;
@@ -45,6 +61,7 @@ export function createInlineUiSplitter() {
   let markerLength = 0;
   let prose: string[] = [];
   let html: string[] = [];
+  let fenceTag = "html";
   let segments: InlineUiSegment[] = [];
 
   function reset() {
@@ -55,6 +72,7 @@ export function createInlineUiSplitter() {
     markerLength = 0;
     prose = [];
     html = [];
+    fenceTag = "html";
     segments = [];
   }
 
@@ -65,8 +83,9 @@ export function createInlineUiSplitter() {
   }
 
   function flushHtml() {
-    segments.push({ kind: "html", html: html.join("\n") });
+    segments.push({ kind: "html", html: html.join("\n"), fence: fenceTag });
     html = [];
+    fenceTag = "html";
   }
 
   function pushLine(raw: string) {
@@ -98,8 +117,10 @@ export function createInlineUiSplitter() {
     const open = value.match(OPEN_FENCE);
     if (open) {
       const fenceMarker = open[1];
-      if ((open[2] ?? "").toLowerCase() === "html") {
+      const tag = (open[2] ?? "").toLowerCase();
+      if (options.fences.has(tag)) {
         flushProse();
+        fenceTag = tag;
         mode = "fence";
       } else {
         // A non-HTML fence stays prose; its contents must never be mistaken
@@ -111,8 +132,9 @@ export function createInlineUiSplitter() {
       markerLength = fenceMarker.length;
       return;
     }
-    if (startsHtmlBlock(value)) {
+    if (options.rawHtml && startsHtmlBlock(value)) {
       flushProse();
+      fenceTag = "";
       mode = "raw";
       html.push(value);
       return;
@@ -126,33 +148,42 @@ export function createInlineUiSplitter() {
     const partial = line.replace(/\r$/, "");
     if (mode === "fence") {
       if (isClosingFence(partial, marker, markerLength)) {
-        out.push({ kind: "html", html: html.join("\n") });
+        out.push({ kind: "html", html: html.join("\n"), fence: fenceTag });
       } else {
-        out.push({ kind: "html", html: [...html, partial].join("\n") });
+        out.push({
+          kind: "html",
+          html: [...html, partial].join("\n"),
+          fence: fenceTag,
+        });
       }
       return out;
     }
     if (mode === "raw") {
       if (!partial.trim()) {
-        out.push({ kind: "html", html: html.join("\n") });
+        out.push({ kind: "html", html: html.join("\n"), fence: "" });
       } else {
-        out.push({ kind: "html", html: [...html, partial].join("\n") });
+        out.push({
+          kind: "html",
+          html: [...html, partial].join("\n"),
+          fence: "",
+        });
       }
       return out;
     }
-    if (mode === "prose" && startsHtmlBlock(partial)) {
+    if (mode === "prose" && options.rawHtml && startsHtmlBlock(partial)) {
       if (prose.length > 0) {
         out.push({ kind: "text", text: prose.join("\n") });
       }
-      out.push({ kind: "html", html: partial });
+      out.push({ kind: "html", html: partial, fence: "" });
       return out;
     }
     const open = mode === "prose" ? partial.match(OPEN_FENCE) : null;
-    if (open && (open[2] ?? "").toLowerCase() === "html") {
+    const openTag = open ? (open[2] ?? "").toLowerCase() : "";
+    if (open && options.fences.has(openTag)) {
       if (prose.length > 0) {
         out.push({ kind: "text", text: prose.join("\n") });
       }
-      out.push({ kind: "html", html: "" });
+      out.push({ kind: "html", html: "", fence: openTag });
       return out;
     }
     out.push({ kind: "text", text: [...prose, partial].join("\n") });
@@ -160,6 +191,14 @@ export function createInlineUiSplitter() {
   }
 
   return {
+    /** Replace the claimed fence tags after plugins are enabled or disabled. */
+    configure(next: Partial<MessageSplitterOptions>) {
+      options = {
+        fences: next.fences ?? options.fences,
+        rawHtml: next.rawHtml ?? options.rawHtml,
+      };
+    },
+
     update(next: string): InlineUiSegment[] {
       if (!next.startsWith(source)) {
         reset();
@@ -196,8 +235,11 @@ export function createInlineUiSplitter() {
   };
 }
 
-export function splitInlineUi(text: string): InlineUiSegment[] {
-  return createInlineUiSplitter().update(text);
+export function splitInlineUi(
+  text: string,
+  options: Partial<MessageSplitterOptions> = {},
+): InlineUiSegment[] {
+  return createInlineUiSplitter(options).update(text);
 }
 
 /**

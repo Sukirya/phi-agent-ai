@@ -1,0 +1,30 @@
+{
+  "id": "phi.inline-ui",
+  "name": "Inline UI",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Rich, interactive blocks rendered inside assistant replies: cards, tables, charts, diagrams, forms and small stateful widgets. Ships with the app and can be disabled independently.",
+  "author": "Phi Agent",
+  "homepage": "https://github.com/Sukirya/phi-agent",
+  "platforms": [],
+  "prompt": "prompt.md",
+  "promptScope": "lead",
+  "skills": ["skills/inline-ui/SKILL.md"],
+  "permissions": ["prompt.inject", "ui.message", "skills"],
+  "defaultEnabled": true,
+  "ui": {
+    "messageRenderers": [
+      {
+        "id": "inline-html",
+        "label": "Inline UI",
+        "kind": "declarative",
+        "fence": "html",
+        "rawHtml": true,
+        "style": "ui.css",
+        "rootClass": "inline-ui",
+        "chartClass": "ui-chart",
+        "richAttribute": "data-ui-rich"
+      }
+    ]
+  }
+}

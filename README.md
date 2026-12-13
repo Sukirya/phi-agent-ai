@@ -26,7 +26,8 @@ Everything — sessions, settings, memory, and API keys — stays on your device
 - 🛡️ **Practical approvals** — Read-only commands and common project checks (tests, builds, linters, typecheckers) run without interrupting you. Anything else pauses and asks first, bound to that exact command and its arguments.
 - 🔌 **Bring your own models** — Works with Anthropic and OpenAI-compatible APIs, plus local servers like Ollama, LM Studio, or vLLM if you want to run completely offline. Switch providers, models, and thinking effort right from the input bar.
 - 🖼️ **Image attachments** — Drop or pick images directly in the composer when you want to show the agent a screenshot, mockup, or error.
-- 🧩 **Interactive replies** — Alongside normal Markdown, code blocks, and tables, replies can include small interactive blocks (checklists, filters, charts, or short forms) right in the message flow. Everything is sanitized and rebuilt by the app — model-written JavaScript is never executed.
+- 🧩 **Interactive replies** — Alongside normal Markdown, code blocks, and tables, replies can include small interactive blocks (checklists, filters, charts, or short forms) right in the message flow. Everything is sanitized and rebuilt by the app — model-written JavaScript is never executed. This ships as the built-in **Inline UI** plugin, so you can disable it like any other extension.
+- 🧱 **Installable plugins** — Add skills, tools, lifecycle hooks, connectors, and interface pieces from local plugin packages. Tools are discovered on demand, third-party code runs in an isolated sidecar process, and every tool call still goes through the same approvals and audit trail. Installing a plugin never authorizes an external account by itself.
 - 📄 **File artifacts** — When the agent produces a report, document, HTML page, or data file, it can surface the file as a card in the conversation. Preview text, Markdown, and HTML in a side panel, or reveal other file types in your file manager.
 - 🧠 **Inspectable local memory** — The agent can remember preferences, project conventions, and past decisions across sessions. Browse, search, add, or permanently delete facts anytime in Settings, with optional background consolidation.
 - 📊 **Visible usage & context** — Check token usage, estimated context composition, speed, and cache hits from the context meter next to the composer. Long runs automatically compact older tool output when context gets tight.
@@ -48,6 +49,7 @@ Everything optional stays off until you configure it:
 - 🖌️ **Image generation** *(optional)* — Connect a dedicated image provider and pick the model, default size, and format. The agent decides when to generate and writes the prompt; you control the model and whether prompts can leave your machine.
 - ⚖️ **Decision model** *(optional)* — Connect a typed-judgment endpoint for approval triage and handling oversized tool output. It never writes chat prose, and anything uncertain falls back to you.
 - 🧰 **Auxiliary models** *(optional)* — Bind a model to automatic session titles, summaries, or background memory consolidation. Unbound roles simply stay off.
+- 🧱 **Extensions** — Browse installed plugins, see the skills, tools, hooks, connectors, and interface pieces each one adds, install from a folder, and enable, trust, disable, or remove them. The **Connectors** page holds external accounts (API keys or OAuth) separately, with scopes, status, testing, and disconnect.
 - 🧠 **Memory** — Search what the agent has saved, check where each fact came from and its trust level, add facts manually, or delete them permanently. Deleting a fact wipes both its stored excerpt and search index (past chat transcripts stay untouched). Strings that look like credentials are redacted or refused.
 
 ## 🔒 Safety & Current Limits
@@ -57,6 +59,7 @@ Giving an agent access to files and a terminal is serious, so here is what phi-a
 - **Workspace jail for file tools.** File reads and writes are confined to the folder you selected. Unknown tools are refused by default.
 - **Narrow auto-allow list.** Workspace edits, read-only commands, and common verification commands run automatically. Everything else asks by default, and an approval only applies to that exact tool, workspace, and arguments. Settings offers an opt-in **Full access** mode that skips those prompts; actions the policy always denies, such as destructive commands and file tools outside the workspace, stay blocked.
 - **Not a VM or container sandbox yet.** Shell commands run under your own OS user permissions. Treat the approval prompt as the real boundary for commands outside the safe list, and avoid choosing a folder full of secrets as your workspace.
+- **Plugins are code you choose to trust.** A plugin's helper process runs with your permissions; installing it does not authorize anything. Prompts, hooks, connectors, and shared-layout UI stay off until you explicitly trust the plugin, and untrusted plugin tools ask before every call.
 - **Honest cancellation and crash handling.** Stopping a command that may already have changed something marks its outcome as unknown rather than guessing. Crashed runs are never auto-retried.
 - **Local key storage.** API keys stay on your machine and are only sent to the endpoints you configure. OS keychain integration is not implemented yet, so keys entered in Settings are saved in the app's local config folder.
 
@@ -93,7 +96,7 @@ On first launch, phi-agent creates a default `phi-workspace` folder in your Docu
 - [x] **Interactive replies & artifacts** — sanitized inline HTML/charts/forms, file artifact cards and side-panel preview
 - [x] **Local memory & consolidation** — inspectable SQLite memory, credential redaction, background consolidation, automatic context compaction
 - [ ] **Multi-device sessions** — attach to and continue a task from another device
-- [ ] **Installable extensions** — third-party plugins and tools
+- [x] **Installable extensions** — plugin packages with skills, tools, hooks, connectors, and UI
 - [ ] **Stronger sandboxing** — OS-level command isolation and keychain credential storage
 - [ ] **Packaged releases** — prebuilt installers for desktop and Android
 

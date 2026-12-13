@@ -16,6 +16,9 @@ import {
 import { useChat } from "../../core/chat/ChatProvider";
 import { CaptionButtons, TrafficLightInset } from "../../frames/WindowChrome";
 import { t } from "../../i18n";
+import { createMemo } from "solid-js";
+import { StatusItems } from "../../plugins/PluginActions";
+import { buildPluginRegistry } from "../../plugins/registry";
 
 export interface ChatTopBarProps {
   scrolled: boolean;
@@ -27,6 +30,7 @@ export interface ChatTopBarProps {
 export function ChatTopBar(props: ChatTopBarProps) {
   const chat = useChat();
   const actionsMenu = createOverlay();
+  const pluginRegistry = createMemo(() => buildPluginRegistry(chat.boot()?.pluginUi));
 
   const currentSummary = () =>
     chat.boot()?.sessions.find((session) => session.id === chat.currentId()) ?? null;
@@ -88,6 +92,7 @@ export function ChatTopBar(props: ChatTopBarProps) {
             </div>
 
             <div class="topbar-trailing">
+              <StatusItems registry={pluginRegistry()} />
               <IconButton
                 label={t("sessions.options")}
                 icon={<IconEllipsis />}

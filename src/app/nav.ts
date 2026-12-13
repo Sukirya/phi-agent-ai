@@ -19,7 +19,7 @@ import { isNativeDesktop, platform as nativePlatform } from "../platform";
 import type { ArtifactSummary } from "../types";
 import { env } from "./env";
 
-export type SectionId = "general" | "providers" | "roles" | "memory";
+export type SectionId = "general" | "providers" | "roles" | "memory" | "plugins" | "connectors";
 export type Pool = "chat" | "image" | "decision";
 export type RoleId = "image" | "decision" | "session_title" | "memory_maintenance" | "summarizer";
 
@@ -28,6 +28,8 @@ export type Page =
   | { kind: "section"; section: SectionId }
   | { kind: "provider"; pool: Pool; providerId: string | null }
   | { kind: "role"; role: RoleId }
+  | { kind: "plugin"; pluginId: string }
+  | { kind: "panel"; pluginId: string; panelId: string }
   | { kind: "artifact"; artifact: ArtifactSummary };
 
 export type Presenter = (update: () => void, from: readonly Page[], to: readonly Page[]) => void;
@@ -45,6 +47,7 @@ const SETTINGS_KINDS: ReadonlySet<Page["kind"]> = new Set([
   "section",
   "provider",
   "role",
+  "plugin",
 ]);
 
 export function isSettingsPage(page: Page): boolean {

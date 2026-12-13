@@ -26,9 +26,16 @@ import {
 import { CopyButton, Markdown } from "../../components/Markdown";
 import { GeneratedImages } from "../../components/GeneratedImages";
 import { MessageImage } from "../../components/MessageImage";
-import { RippleDots } from "../../components/RippleDots";
-import { RichHtml } from "../../components/RichHtml";
+import { RippleDots } from "@rya-ui/solid";
 import { VirtualTranscript } from "../../components/VirtualTranscript";
+import { PluginMessageBlock } from "../../plugins/PluginBlock";
+import { MessageActions } from "../../plugins/PluginActions";
+import {
+  buildPluginRegistry,
+  rendererForSegment,
+  splitterOptions,
+  type PluginRegistry,
+} from "../../plugins/registry";
 import { useChat } from "../../core/chat/ChatProvider";
 import { formatClock, formatFullTime } from "../../format";
 import { t } from "../../i18n";
@@ -126,9 +133,14 @@ function segmentHtml(segment: InlineUiSegment): string {
   return segment.kind === "html" ? segment.html : "";
 }
 
+function segmentFence(segment: InlineUiSegment): string {
+  return segment.kind === "html" ? segment.fence : "";
+}
+
 function StreamingRow(props: {
   segments: Accessor<InlineUiSegment[]>;
   ended: boolean;
+  registry: PluginRegistry;
   onOpenUrl: (url: string) => void;
   onSend: (text: string) => void;
 }) {
@@ -147,15 +159,30 @@ function StreamingRow(props: {
                     streaming={!props.ended && isLast()}
                     onOpenUrl={props.onOpenUrl}
                     onSend={props.onSend}
+                    renderers={props.registry}
                   />
                 </Show>
               }
             >
-              <RichHtml
-                html={segmentHtml(segment())}
-                onOpenUrl={props.onOpenUrl}
-                onSend={props.onSend}
-              />
+              <Show
+                when={rendererForSegment(props.registry, segmentFence(segment()))}
+                fallback={
+                  <pre class="code-pre plugin-raw-block">
+                    <code>{segmentHtml(segment())}</code>
+                  </pre>
+                }
+              >
+                {(renderer) => (
+                  <PluginMessageBlock
+                    renderer={renderer()}
+                    content={segmentHtml(segment())}
+                    fence={segmentFence(segment())}
+                    stateKey={`stream:${idx}`}
+                    onOpenUrl={props.onOpenUrl}
+                    onSend={props.onSend}
+                  />
+                )}
+              </Show>
             </Show>
           );
         }}
@@ -187,7 +214,13 @@ export function Transcript(props: TranscriptProps) {
   const [awayFromBottom, setAwayFromBottom] = createSignal(false);
 
   const coalescedText = createCoalesced(() => chat.streamText(), 64);
-  const splitter = createInlineUiSplitter();
+  const registry = createMemo(() => buildPluginRegistry(chat.boot()?.pluginUi));
+  const splitter = createInlineUiSplitter(splitterOptions(registry()));
+  createEffect(
+    on(registry, (value) => {
+      splitter.configure(splitterOptions(value));
+    }),
+  );
   const streamSegments = createMemo(() => splitter.update(coalescedText()));
 
   const run = () => chat.currentRun();
@@ -296,9 +329,11 @@ export function Transcript(props: TranscriptProps) {
             <Markdown
               stateKey={row.key}
               text={row.text}
+              renderers={registry()}
               onOpenUrl={chat.openUrl}
               onSend={(text) => void chat.handleInlineSend(text)}
             />
+            <MessageActions text={row.text} registry={registry()} />
           </div>
         );
       case "redacted":
@@ -351,6 +386,7 @@ export function Transcript(props: TranscriptProps) {
           <StreamingRow
             segments={streamSegments}
             ended={chat.streamEnded()}
+            registry={registry()}
             onOpenUrl={chat.openUrl}
             onSend={(text) => void chat.handleInlineSend(text)}
           />

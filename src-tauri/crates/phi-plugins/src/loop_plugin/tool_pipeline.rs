@@ -4,9 +4,10 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use phi_contracts::auxiliary::{DecisionAnswer, DecisionQuestion, DecisionRequest};
+use phi_contracts::plugin::{ToolAfterHookInput, ToolHookDecision, ToolHookInput};
 use phi_contracts::ports::{
     ApprovalStatus, InvalidToolCall, PolicyEffect, PolicyInput, SideEffect, ToolCall,
-    ToolCapability, ToolContext, ToolOutput,
+    ToolCapability, ToolContext, ToolOutput, ToolProgress,
 };
 use phi_contracts::util::{
     ResourceIdentity, action_digest, args_preview, resource_identity, truncate_chars,
@@ -118,9 +119,9 @@ pub(super) async fn maybe_auto_approve(
 pub(super) async fn execute_tool(
     ctx: &RunContext,
     step_id: &str,
-    call: ToolCall,
+    mut call: ToolCall,
 ) -> ToolExecOutcome {
-    let digest = action_digest_for(ctx, &call);
+    let mut digest = action_digest_for(ctx, &call);
     let definition = ctx.services.tool_definition(&call.tool_id);
     let capabilities = definition
         .as_ref()
@@ -185,6 +186,37 @@ pub(super) async fn execute_tool(
                     "Another agent holds the workspace write lease ({agent}); the action was denied.",
                     &[("agent", holder)],
                 );
+                let _ = decide(ctx, &call, "deny", &rationale);
+                return deny_result(&call, &rationale);
+            }
+        }
+    }
+
+    // Plugin hooks may deny or rewrite the call before policy evaluates it.
+    // Hooks are trusted code (built-in or explicitly trusted) and run in a
+    // deterministic plugin-id order; a failure never silently allows a hook's
+    // intended veto to be replaced by the host policy.
+    if let Some(plugins) = ctx.services.plugins() {
+        let decision = plugins
+            .before_tool(
+                ToolHookInput {
+                    session_id: ctx.session_id.clone(),
+                    run_id: ctx.run_id.clone(),
+                    tool_id: call.tool_id.clone(),
+                    input: call.input.clone(),
+                },
+                ctx.cancel.clone(),
+            )
+            .await;
+        match decision {
+            ToolHookDecision::Allow => {}
+            ToolHookDecision::Modify(input) => {
+                call.input = input;
+                digest = action_digest_for(ctx, &call);
+            }
+            ToolHookDecision::Deny(reason) => {
+                let rationale =
+                    i18n::t_args("Denied by a plugin hook: {reason}", &[("reason", reason)]);
                 let _ = decide(ctx, &call, "deny", &rationale);
                 return deny_result(&call, &rationale);
             }
@@ -400,6 +432,34 @@ pub(super) async fn execute_tool(
         );
     }
 
+    // Progress is throttled to one event per second per call so a chatty
+    // plugin cannot flood the journal or the UI refresh loop.
+    let progress_bus = ctx.bus.clone();
+    let progress_session = ctx.session_id.clone();
+    let progress_tool = call.tool_id.clone();
+    let progress_invocation = call.id.clone();
+    let progress_last = std::sync::Arc::new(std::sync::Mutex::new(Instant::now()));
+    let progress = std::sync::Arc::new(move |progress: ToolProgress| {
+        let now = Instant::now();
+        {
+            let mut last = progress_last.lock().unwrap();
+            if now.duration_since(*last) < Duration::from_secs(1) {
+                return;
+            }
+            *last = now;
+        }
+        let _ = progress_bus.publish(
+            &progress_session,
+            "plugin-loop",
+            &DomainEvent::PluginToolProgress {
+                plugin_id: String::new(),
+                tool_id: progress_tool.clone(),
+                invocation_id: progress_invocation.clone(),
+                message: progress.message,
+                fraction: progress.fraction,
+            },
+        );
+    });
     let tool_ctx = ToolContext {
         workspace: ctx.workspace.clone(),
         session_id: ctx.session_id.clone(),
@@ -413,6 +473,7 @@ pub(super) async fn execute_tool(
         work_mode: ctx.work_mode,
         lead_scale: ctx.lead_scale,
         image: ctx.services.image(),
+        progress: Some(progress),
     };
     let started = Instant::now();
     // ToolSearch is answered from the live tool catalog: the loop owns the
@@ -433,7 +494,30 @@ pub(super) async fn execute_tool(
     };
 
     match result {
-        Ok(output) => {
+        Ok(mut output) => {
+            if let Some(plugins) = ctx.services.plugins() {
+                if let Some(update) = plugins
+                    .after_tool(
+                        ToolAfterHookInput {
+                            session_id: ctx.session_id.clone(),
+                            run_id: ctx.run_id.clone(),
+                            tool_id: call.tool_id.clone(),
+                            input: call.input.clone(),
+                            content: output.content.clone(),
+                            is_error: output.is_error,
+                        },
+                        ctx.cancel.clone(),
+                    )
+                    .await
+                {
+                    if let Some(content) = update.content {
+                        output.content = content;
+                    }
+                    if let Some(is_error) = update.is_error {
+                        output.is_error = is_error;
+                    }
+                }
+            }
             let duration_ms = started.elapsed().as_millis() as u64;
             let result_ref = ctx
                 .blob

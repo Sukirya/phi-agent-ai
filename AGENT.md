@@ -81,6 +81,11 @@ dependency direction at compile time:
   client.
 - `src-tauri/src/` — desktop shell only (Tauri commands, sinks, entry point).
   No Tauri type may appear outside this crate.
+- `src-tauri/resources/plugins/` — built-in plugin packages compiled into the
+  binary. They use the same manifest and sidecar ABI as third-party packages.
+- `plugins/sdk/` — TypeScript SDK for sidecar plugins.
+- `examples/plugins/` — the six reference packages (skill, hook, tool,
+  connector, UI, full combination).
 - `src/` — SolidJS desktop UI.
 
 ### UI foundation (UI v2 & rya-ui)
@@ -445,10 +450,14 @@ text around the fence is normal Markdown. A top-level raw HTML block is also
 recognized (any complete tag, ending at the first blank line), so a model that
 writes `<div>` or `<span>` directly does not leak markup into the prose. The
 live stream and the durable message use the same rules, including non-HTML
-fences, whose contents stay prose. Every run receives the guidance in
-`src-tauri/assets/inline-ui-system-prompt.txt`; there is no per-message or
-per-run switch, and the node stores the reply verbatim, so headless mode sees
-the fence like any other text.
+fences, whose contents stay prose. This capability is the built-in
+`phi.inline-ui` plugin (`src-tauri/resources/plugins/phi.inline-ui/`): its
+`prompt.md` is injected only while the plugin is enabled, and its declarative
+renderer claims the `html` fence. Disabling the plugin removes the guidance
+and the renderer; history falls back to fenced source and re-renders when the
+plugin is enabled again. The node stores the reply verbatim, so headless mode
+sees the fence like any other text. The host contains no Inline UI specific
+prompt or business logic.
 
 The block is HTML plus a deliberately small layer:
 

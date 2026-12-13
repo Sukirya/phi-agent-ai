@@ -11,6 +11,7 @@ phi-contracts = { path = "../phi-contracts" }
 phi-i18n = { path = "../phi-i18n" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+ts-rs = { workspace = true }
 uuid = { workspace = true }
 chrono = { workspace = true }
 async-trait = { workspace = true }
@@ -42,3 +43,7 @@ libc = "0.2"
 phi-adapters = { path = "../phi-adapters" }
 flate2 = "1"
 tar = "0.4"
+
+[[bin]]
+name = "phi-plugin-test-host"
+path = "src/bin/phi-plugin-test-host.rs"

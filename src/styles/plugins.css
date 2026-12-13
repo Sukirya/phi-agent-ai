@@ -1,0 +1,224 @@
+/* Plugin contributions: settings pages, message renderers, actions, status
+ * items and the connector authorization flow. Renderer internals live in the
+ * plugin package; this file styles only the host chrome around them. */
+
+@layer scene {
+  /* ── message renderers ─────────────────────────────────────────── */
+  .plugin-declarative {
+    margin: var(--s-2) 0;
+    min-width: 0;
+  }
+  .plugin-frame {
+    display: block;
+    width: 100%;
+    min-height: 80px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    border-radius: var(--radius-md);
+  }
+  .plugin-panel {
+    width: 100%;
+    height: min(78vh, 900px);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .plugin-panel-frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+  }
+  .plugin-renderer-error,
+  .plugin-error {
+    margin: var(--s-2) 0;
+    color: var(--danger);
+    font-size: var(--text-sm);
+  }
+  .plugin-raw-block {
+    max-height: 320px;
+    overflow: auto;
+  }
+
+  /* ── plugin actions / status ───────────────────────────────────── */
+  .plugin-message-actions,
+  .plugin-composer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: var(--s-2);
+  }
+  .plugin-action,
+  .plugin-status-item {
+    appearance: none;
+    border: 1px solid var(--border-soft);
+    background: var(--bg-subtle);
+    color: var(--text-muted);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font: inherit;
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+  .plugin-action:hover,
+  .plugin-status-item:hover:not(:disabled) {
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .plugin-status-item:disabled {
+    cursor: default;
+    opacity: 0.75;
+  }
+  .plugin-status-items {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: var(--s-2);
+  }
+
+  /* ── settings: plugin list ─────────────────────────────────────── */
+  .plugin-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+    padding: var(--s-2) 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .plugin-row:last-child {
+    border-bottom: 0;
+  }
+  .plugin-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .plugin-version {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--text-faint);
+  }
+  .plugin-badge {
+    border: 1px solid var(--border-soft);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+  .plugin-capabilities {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: var(--s-1) var(--s-2);
+  }
+  .plugin-chip {
+    border: 1px solid var(--border-soft);
+    background: var(--bg-subtle);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+  .plugin-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    padding: var(--s-1) 0;
+  }
+  .plugin-muted {
+    color: var(--text-faint);
+    font-size: var(--text-sm);
+    align-self: center;
+  }
+
+  /* ── connectors ────────────────────────────────────────────────── */
+  .connector-connection {
+    padding: var(--s-2) 0;
+    border-top: 1px solid var(--border-soft);
+  }
+  .connector-instructions {
+    margin: 0;
+    padding: var(--s-2);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    white-space: pre-wrap;
+  }
+
+  /* ── composer skill picker ─────────────────────────────────────── */
+  .composer-slash-menu {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+  }
+  .composer-slash-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+  .composer-slash-item:hover {
+    background: var(--bg-subtle);
+  }
+  .composer-slash-name {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  .composer-slash-desc {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .composer-skill-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin-bottom: 6px;
+    padding: 3px 4px 3px 10px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    font-size: var(--text-sm);
+  }
+  .composer-skill-chip button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  .composer-skill-chip button:hover {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+}
+
+@layer scene {
+  .composer-wrap {
+    position: relative;
+  }
+}

@@ -295,6 +295,7 @@ impl RuntimePort for LoopPlugin {
             work_mode,
             report_to,
             lead_scale,
+            invoked_skill: req.invoked_skill,
             cancel,
             status,
             image_bytes: Mutex::new(None),
@@ -362,6 +363,9 @@ struct RunContext {
     work_mode: WorkMode,
     report_to: Option<String>,
     lead_scale: u8,
+    /// Skill the user explicitly invoked for this run, injected once before
+    /// the first model call.
+    invoked_skill: Option<String>,
     cancel: CancellationToken,
     status: Arc<Mutex<RunStatus>>,
     /// Image bytes resolved from the asset store on first use. Shared with

@@ -45,6 +45,17 @@ pub enum ToolCapability {
     AgentMessaging,
     ExternalEgress,
     ImageGeneration,
+    /// Third-party plugin code runs outside the host's sandbox and inherits
+    /// the user's OS permissions. Untrusted plugin tools always carry this
+    /// capability so policy asks before the first invocation.
+    PluginExecution,
+    /// Load and read a skill's instructions. Read-only and lives outside the
+    /// workspace, so it has its own capability instead of borrowing file read.
+    SkillRead,
+    /// A trusted plugin tool with no declared dangerous capabilities. It is
+    /// allowed only when it declares `side_effect: none`; unknown tool ids are
+    /// still denied, so this is not a default-allow path.
+    PluginTool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -71,6 +82,18 @@ pub struct ToolCall {
     pub input: Value,
 }
 
+/// Incremental progress reported by a tool implementation (plugins, long
+/// running local tools). The run loop throttles it before it reaches the UI.
+#[derive(Clone, Debug)]
+pub struct ToolProgress {
+    pub message: Option<String>,
+    /// Completion in `0.0..=1.0`, when the tool knows it.
+    pub fraction: Option<f64>,
+    pub data: Option<Value>,
+}
+
+pub type ProgressSink = Arc<dyn Fn(ToolProgress) + Send + Sync>;
+
 #[derive(Clone)]
 pub struct ToolContext {
     pub workspace: PathBuf,
@@ -88,6 +111,8 @@ pub struct ToolContext {
     /// example `Read`) store the bytes here and attach an asset reference so
     /// the model request can resolve it later.
     pub image: Option<Arc<dyn ImagePort>>,
+    /// Optional progress channel for long-running work.
+    pub progress: Option<ProgressSink>,
 }
 
 impl std::fmt::Debug for ToolContext {
@@ -105,6 +130,14 @@ impl std::fmt::Debug for ToolContext {
             .field("work_mode", &self.work_mode)
             .field("lead_scale", &self.lead_scale)
             .field("image", &if self.image.is_some() { "Some" } else { "None" })
+            .field(
+                "progress",
+                &if self.progress.is_some() {
+                    "Some"
+                } else {
+                    "None"
+                },
+            )
             .finish()
     }
 }
@@ -578,6 +611,9 @@ pub struct StartRunRequest {
     pub work_mode: WorkMode,
     /// The lead model's capability scale, used to enforce the delegation cap.
     pub lead_scale: Option<u8>,
+    /// A skill the user explicitly invoked for this run. Its body is injected
+    /// once, before the first model call, without entering the transcript.
+    pub invoked_skill: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

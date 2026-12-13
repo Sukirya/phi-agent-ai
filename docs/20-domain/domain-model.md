@@ -324,7 +324,7 @@ Requested ──policy──▶ Denied（终态）
 **不变量**：
 - `I-5-1` **没有 PolicyDecision 就不得 Executing**（默认安全）。
 - `I-5-2` `sideEffect = irreversible` 的动作默认走 `ask`（可被策略配置覆盖，但需显式）。
-- `I-5-3` 外部 schema（如 MCP）经**防腐层**翻译为内部 `ToolDefinition` 后才入册。
+- `I-5-3` 插件工具 schema 在加载期校验后入册；未声明的能力调用直接失败。
 - `I-5-4` 恢复时按工具能力选择策略：支持幂等键 → 同键重试同一逻辑操作；支持查结果 → 先查后定；可证明未执行 → 重新校验授权后重试；**可能已执行、无法查证且非幂等 → `OutcomeUnknown`，不自动重试**。
 - `I-5-5` `Executing` 前必须复核：权限未撤销、审批未过期、实际资源与 `actionDigest` 一致。
 

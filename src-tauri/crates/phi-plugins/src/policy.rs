@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use phi_contracts::SLOT_POLICY_EVALUATE;
 use phi_contracts::ports::{
-    PolicyDecision, PolicyEffect, PolicyInput, PolicyPort, SandboxPort, ToolCapability,
+    PolicyDecision, PolicyEffect, PolicyInput, PolicyPort, SandboxPort, SideEffect, ToolCapability,
 };
 use phi_i18n as i18n;
 use phi_kernel::lifecycle::{Plugin, PluginContext};
@@ -685,6 +685,31 @@ impl PolicyPort for DefaultPolicyPlugin {
 
         // Order matters: the most dangerous capability wins when a tool
         // declares more than one.
+        if has(ToolCapability::PluginExecution) {
+            return PolicyDecision {
+                effect: PolicyEffect::Ask,
+                rationale: i18n::t(
+                    "Plugin code runs with the user's permissions; approve this call or trust the plugin in Settings",
+                ),
+            };
+        }
+        if has(ToolCapability::PluginTool) {
+            return if input.side_effect == SideEffect::None {
+                allow(i18n::t("Trusted plugin tool declares no side effects"))
+            } else {
+                PolicyDecision {
+                    effect: PolicyEffect::Ask,
+                    rationale: i18n::t(
+                        "This plugin tool declares a side effect; approval is required",
+                    ),
+                }
+            };
+        }
+        if has(ToolCapability::SkillRead) {
+            return allow(i18n::t(
+                "Loading a skill only adds instructions to the model context",
+            ));
+        }
         if has(ToolCapability::Shell) {
             return self.evaluate_shell(input);
         }

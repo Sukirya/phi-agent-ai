@@ -8,8 +8,8 @@
         "@fontsource-variable/figtree": "^5.3.0",
         "@fontsource/maple-mono": "^5.3.0",
         "@lobehub/icons-static-svg": "^1.107.0",
-        "@rya-ui/solid": "0.1.0",
-        "@rya-ui/styles": "0.1.0",
+        "@rya-ui/solid": "0.2.0",
+        "@rya-ui/styles": "0.2.0",
         "@tauri-apps/api": "^2",
         "@tauri-apps/plugin-dialog": "^2.8.4",
         "@tauri-apps/plugin-opener": "^2",
@@ -206,9 +206,9 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.0.1", "", {}, "sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw=="],
 
-    "@rya-ui/solid": ["@rya-ui/solid@0.1.0", "", { "dependencies": { "@rya-ui/styles": "0.1.0" }, "peerDependencies": { "lucide-solid": "^1.73.0", "solid-js": "^1.9.20" } }, "sha512-6Qcj9kq40H2H/qrwP/Y+6Ht3PtCmw9RCRqI6YpzZzrs2KwxPlCHceKWRzIE46orjIiAAbBefaJj43AghDd3Sgg=="],
+    "@rya-ui/solid": ["@rya-ui/solid@0.2.0", "", { "dependencies": { "@rya-ui/styles": "0.2.0" }, "peerDependencies": { "lucide-solid": "^1.73.0", "solid-js": "^1.9.20" } }, "sha512-+oAzZbvZ/zfP5HN7tHGjtJP1pKoF5czUnee8iw6GDMMA1qtmIGmwXaVigEbREIz5xqrbegxi3zTF9asIVb+eYA=="],
 
-    "@rya-ui/styles": ["@rya-ui/styles@0.1.0", "", {}, "sha512-sEAjr/IFWj2v4Oth1L77yIk+YYHS+XVwJ3jEg3RDbm4KzNZoU3I8daeqoHPWxcc4jBhlLuayuAv++/bPx8Kv3A=="],
+    "@rya-ui/styles": ["@rya-ui/styles@0.2.0", "", {}, "sha512-0bCs5/+rAm+tuvee6vpgub5ol+E3DEXSvbNepO7ebLLisqmIYuzVOcUjWOJZpfu0Qw0Wna0Sx5fQaOD1cX391g=="],
 
     "@tauri-apps/api": ["@tauri-apps/api@2.12.4", "", {}, "sha512-pVmfis+4zT8H0Qhp3xPZx9Ju7kpzvA6rr/PSJPyuwfvucTQ8sVt61NYU9KMkK703UFlYadFmjKA4HhybOtN0gg=="],
 

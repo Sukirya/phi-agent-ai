@@ -1,9 +1,11 @@
 //! Command dispatch for the headless shell.
 
 mod attach;
+mod connectors;
 mod decision;
 mod image;
 mod memory;
+mod plugins;
 mod providers;
 mod roles;
 mod run;
@@ -91,5 +93,28 @@ pub(crate) async fn execute(global: GlobalOptions, command: Command) -> Result<i
         } => memory::supersede(&global, &id, request, &reason),
         Command::MemoryForget { selector, reason } => memory::forget(&global, selector, reason),
         Command::MemoryStats => memory::stats(&global),
+        Command::PluginsList => plugins::list(&global),
+        Command::PluginsShow(id) => plugins::show(&global, &id),
+        Command::PluginsSetEnabled { id, enabled } => plugins::set_enabled(&global, id, enabled),
+        Command::PluginsSetTrusted { id, trusted } => plugins::set_trusted(&global, id, trusted),
+        Command::PluginsInstall(path) => plugins::install(&global, path).await,
+        Command::PluginsUninstall(id) => plugins::uninstall(&global, &id).await,
+        Command::ConnectorsList => connectors::list(&global),
+        Command::ConnectorsBegin {
+            plugin_id,
+            connector_id,
+            label,
+        } => connectors::begin(&global, plugin_id, connector_id, label).await,
+        Command::ConnectorsComplete(input) => connectors::complete(&global, input).await,
+        Command::ConnectorsStatus(attempt_id) => connectors::status(&global, &attempt_id),
+        Command::ConnectorsDisconnect {
+            plugin_id,
+            connection_id,
+        } => connectors::disconnect(&global, &plugin_id, &connection_id).await,
+        Command::ConnectorsTest {
+            plugin_id,
+            connector_id,
+            connection_id,
+        } => connectors::test(&global, &plugin_id, &connector_id, &connection_id).await,
     }
 }

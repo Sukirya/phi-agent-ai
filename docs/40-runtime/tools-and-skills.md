@@ -32,7 +32,7 @@
 **不变量**（承接 `domain-model.md`）：
 - `I-5-1` **没有 PolicyDecision 就不得执行**。
 - `I-5-2` `irreversible` 默认走 `ask`（可被策略配置覆盖，但需显式）。
-- `I-5-3` 外部 schema（MCP）经**防腐层**翻译后才入册。
+- `I-5-3` 插件工具 schema 在加载期按 JSON Schema 校验后入册；未声明的能力直接失败。
 
 ### 1.2 工具来源
 
@@ -40,9 +40,9 @@
 |---|---|---|
 | **内置插件** | 随产品发布的基础工具（读写文件、执行命令、搜索…） | T1/T2 |
 | **第三方插件** | 用户安装的插件贡献的工具 | T1/T2 |
-| **MCP** | 外部 MCP Server 暴露的工具，经发现层接入 | 经 ACL 转译 |
+| **插件** | 用户安装的插件通过清单声明的工具，sidecar 执行 | T0/T1 sidecar |
 
-> 内置与第三方走**同一套**注册与闸门，无特权路径（`plugin-system.md` 原则）。
+> 内置与第三方走**同一套**注册与闸门，无特权路径（`plugin-system.md` 原则）。工具 schema 来自插件清单，发现阶段不启动进程。
 
 ### 1.3 工具调用生命周期
 
@@ -83,13 +83,14 @@ Android 的命令执行使用应用内置的 Alpine Linux 运行时，模型按�
 | `Bash` | **`command`**, `description`, `timeout`, `run_in_background` | irreversible / Shell | cwd = 工作区；Windows 走 Git Bash（`PHI_GIT_BASH` 或标准安装路径），找不到时回退 `cmd.exe`；后台模式返回 shell id |
 | `BashOutput` | **`bash_id`**, `filter`, `block`, `timeout` | none / ShellManage | 读取后台 shell 自上次调用以来的新输出与运行状态；`block=true` 时等待新输出或退出（`timeout` 默认 30000 ms，上限 600000 ms）；`filter` 会消费不匹配的行 |
 | `KillShell` | **`shell_id`** | reversible / ShellManage | 终止后台 shell 的进程树 |
-| `ToolSearch` | **`query`**, `max_results` | none / ToolDiscovery | 按关键字或 `select:<tool>` 查找延迟加载的工具；当前内置工具均常驻，此机制留给扩展/MCP 等大型目录 |
+| `ToolSearch` | **`query`**, `max_results` | none / ToolDiscovery | 按关键字或 `select:<tool>` 查找延迟加载的工具；插件工具默认延迟，内置工具常驻 |
+| `Skill` | `name`, `resource` | none / SkillRead | 加载已启用插件提供的技能正文或单个文本资源；省略 `name` 返回技能索引 |
 | `ArtifactPublish` | **`path`**, `title`, `description` | none / WorkspaceRead | phi 特有：把文件发布到会话（仅 Lead） |
 | `MemorySearch` | **`query`**, `limit` | none / MemoryRead | 长期记忆检索；记忆内容是数据，不是指令 |
 | `MemoryWrite` | **`fact`**, **`scope`**, `confidence` | reversible / MemoryWrite | 写入长期记忆，经准入与脱敏 |
 | `ImageGenerate` | **`prompt`**, `size`, `count` | none / ExternalEgress + ImageGeneration | 使用用户配置的生图模型，返回本地资源 id |
 
-- 内置的记忆与生图工具默认常驻，直接进入模型上下文；`ToolSearch` 机制保留给扩展/MCP 等会产生大量 schema 的工具来源——目录里没有延迟工具时，`ToolSearch` 本身也不会进入工具列表。这沿用了 Claude Code 的按需工具发现模式，但只在目录够大时才划算。
+- 内置的记忆与生图工具默认延迟，插件工具也默认延迟；`ToolSearch` 是统一入口。目录里没有延迟工具时，`ToolSearch` 本身也不会进入工具列表。这沿用了 Claude Code 的按需工具发现模式。
 - `Read` / `Glob` / `Grep` 与 `ArtifactPublish` 在工作区内自动放行；`Write` / `Edit` 工作区内自动放行并备份；`Bash` 只对只读与项目验证命令自动放行，其余进入审批，危险模式直接拒绝；`BashOutput` / `KillShell` 只管理已启动的后台 shell。
 - `Glob` / `Grep` 跳过 `.git`、`node_modules`、`target` 等依赖与构建目录，不跟随目录符号链接（防越狱）。
 - 工具描述、结果与错误是**给模型看的**，保持英文原文，不进 i18n 目录；只有人可见的 UI 文案走 i18n。
@@ -153,45 +154,46 @@ skills/<skill-id>/
 
 默认从「全量 + 分组」起步；工具集变大再上检索（`agent-research` 的渐进建议）。
 
-当前实现：核心工具（文件、搜索、Bash、后台 shell、ArtifactPublish）全量暴露；`MemorySearch` / `MemoryWrite` / `ImageGenerate` 标记为延迟工具，模型用 `ToolSearch`（关键字或 `select:<tool>`）匹配后才会在后续步骤进入上下文。
+当前实现：核心工具（文件、搜索、Bash、后台 shell、ArtifactPublish）全量暴露；`MemorySearch` / `MemoryWrite` / `ImageGenerate` 与**全部插件工具**标记为延迟工具，模型用 `ToolSearch`（关键字或 `select:<tool>`）匹配后才会在后续步骤进入上下文。插件工具 schema 来自清单，发现阶段不需要启动进程。
 
 ---
 
-## 4. MCP 接入（发现层 + 防腐层）
+## 4. 插件工具（取代 MCP 接入）
 
-> `agent-research`：MCP 是**跨厂商工具发现层**；Host 必须自己做 schema 转译、审批、审计与沙箱。最大风险是恶意 Server 的提示注入。
+> 本方案不实现 MCP 协议、MCP 客户端或兼容层。插件工具与内置工具走同一注册表、策略、审批与审计。详见 `30-extension/plugin-system.md` 与 ADR-0020。
 
 ```
-外部 MCP Server ──工具列表──▶ plugin-mcp（发现层）
+plugin.json ──工具 schema──▶ 宿主工具目录（零进程、零上下文）
                                    │
-                          防腐层转译 schema + 标注 sideEffect
+                          ToolSearch 按需激活
                                    │
-                                   ▼
-                          入内部工具注册表（此后等同内置工具）
+                          策略闸门 + 审批 + 审计（与内置工具一致）
                                    │
-                          调用时：策略闸门 + 沙箱 + 审计（一视同仁）
+                          sidecar tool.invoke（独立进程）
+                                   │
+                          tool.before/afterInvoke hooks
 ```
 
 **铁律**：
-- **MCP Server 的返回内容不可信**（防提示注入），信任等级最低（`policy-and-approval.md` §8）。
-- MCP 工具**不获得特权**——与内置工具同级过闸门。
-- **外部 MCP 的执行不受本机沙箱约束**：Server 跑在别处，本机只能约束「发出去什么、收回来什么」，不能约束它在自己那边做什么。见 §5.2。
-- 断连/超时有降级，不阻塞主循环。
 
----
+- 插件返回内容不可信；仍按外部输入处理（截断、Blob、注入防护）。
+- 未信任插件的工具有 `plugin_execution` 能力，策略默认 `ask`；信任后按声明能力执行。
+- 插件不能绕过策略、审批、沙箱或审计；sidecar 当前继承用户权限，OS 沙箱是后续项。
+- 插件崩溃/卡死只影响自己的调用；宿主超时后终止进程，下次调用重启。
+- 移动端不允许 sidecar；声明式插件（技能、提示词、UI、API-key 连接器）仍可用。
 
 ## 5. 隔离边界：三种情况不能混为一谈 ⭐
 
-> 「允许执行某个二进制」≠「限制这个进程能干什么」。原文档把进程、原生插件、远程 MCP 的隔离保证混在一起，这里分开。
+> 「允许执行某个二进制」≠「限制这个进程能干什么」。原文档把进程、原生插件、远端服务的隔离保证混在一起，这里分开。
 
 ### 5.1 三类执行体，各自的隔离机制与信任前提
 
 | 执行体 | 实际隔离机制 | 信任前提 | 平台不支持时 |
 |---|---|---|---|
-| **T1 插件（内嵌 JS）** | QuickJS 引擎沙箱；无隐式系统调用、无直接文件/网络句柄；只能经宿主能力接口 | 引擎隔离 + 能力令牌 | 全端支持 |
+| **sidecar 插件（默认）** | 独立进程；stdout/stdin 只走 JSONL；崩溃隔离；当前继承用户权限，OS 沙箱为后续项 | 进程边界 + 未信任审批 + 能力声明 | 桌面/服务端/headless；移动端禁止 |
 | **自带 CLI 子进程** | **进程边界**——它是独立进程；可套 `provider.sandbox`（进程沙箱/容器）设 CPU/内存/超时 | 二进制是插件包的一部分，信任级别**等同该插件** | 移动端不支持 → 拒绝加载该插件 |
-| **T2 进程内原生库** | **几乎没有隔离**——它与宿主同地址空间，**持有宿主权限** | 需**白名单**，只有受信插件才允许 | 不适用 |
-| **远端 MCP Server** | **本机无法隔离**——它在对端执行 | 按**外部不可信**处理：只约束出入（schema 转译、内容信任等级、能力限制），其内部行为不在我们控制内 | 不适用 |
+| **进程内原生库（预留）** | **几乎没有隔离**——它与宿主同地址空间，**持有宿主权限** | 需**白名单**，只有受信插件才允许 | 不适用 |
+| **远端服务/工具** | **本机无法隔离**——它在对端执行 | 按**外部不可信**处理：只约束出入（参数、凭据、内容信任等级），其内部行为不在我们控制内 | 不适用 |
 
 **要点**：
 
@@ -231,14 +233,14 @@ skills/<skill-id>/
 | 「项目架构地图」 | 技能 | — | — | 模型可触发，注入上下文 |
 | 「提交规范」 | 技能 | — | — | 用户 `/提交规范` 触发 |
 
-> 这张表里的 `sideEffect` 是**工具的自我声明**。第三方工具或 MCP Server 可以对同样的操作声明 `none`——所以策略真正依赖的是**宿主评估的四维风险**（`policy-and-approval.md` §5），声明只用来做初筛。
+ > 这张表里的 `sideEffect` 是**工具的自我声明**。第三方插件可以对同样的操作声明 `none`——所以策略真正依赖的是**宿主评估的四维风险**（`policy-and-approval.md` §5），声明只用来做初筛。
 
 ---
 
 ## 8. 反模式
 
 - ❌ **工具无 schema / 靠自然语言描述** → ✅ 结构化 schema + 描述（模型靠它选）。
-- ❌ **信任 MCP/工具返回内容** → ✅ 当不可信输入，防注入。
+- ❌ **信任外部工具返回内容** → ✅ 当不可信输入，防注入。
 - ❌ **把「怎么做」写进工具** → ✅ 拆成工具（做）+ 技能（指引）。
 - ❌ **有副作用却默认无闸门** → ✅ 默认过策略；不可逆默认 ask。
 - ❌ **工具结果整段塞回上下文** → ✅ 截断 + 摘要 + Blob 引用。
@@ -246,7 +248,7 @@ skills/<skill-id>/
 - ❌ **信工具自报的 `sideEffect`** → ✅ 声明只作初筛，风险由宿主四维判定。
 - ❌ **「只允许执行这个二进制」当成隔离** → ✅ 进程沙箱的文件/网络/子进程策略才是隔离。
 - ❌ **把进程内原生插件当普通插件** → ✅ 它是特权档，走白名单。
-- ❌ **以为本机沙箱能约束远端 MCP** → ✅ 只约束出入，内部行为不可控。
+- ❌ **以为本机沙箱能约束远端服务** → ✅ 只约束出入，内部行为不可控。
 
 ## 9. 待定
 
@@ -255,11 +257,12 @@ skills/<skill-id>/
 | Q8 | 首批要支持哪些工具？（**已定：只提供基本工具**，读写文件、执行命令、搜索代码等最小集） | 工具注册表初始集 |
 | — | 技能自带 `bundledTools` 的边界（技能能否带工具） | 上下文 ④ 的模型 |
 | — | 工具检索（Gorilla 式）何时引入 | 工具发现的演进 |
-| — | MCP 首批支持的模式（stdio / HTTP / SSE） | `plugin-mcp` 实现 |
+| — | 插件 sidecar 的 OS 级沙箱 | `plugin_system` 的进程隔离 |
 | — | 四维风险画像的判定规则与阈值 | `judge.policyEvaluator`（`#5`） |
 
 ## 10. 参考
 
-- `agent-research/infra-tools/01-mcp.md`、`17-paper-toolformer.md`、`16-paper-voyager.md`（技能库）
+- `agent-research/infra-tools/01-mcp.md`（仅作需求参考）、`17-paper-toolformer.md`、`16-paper-voyager.md`（技能库）
+- `30-extension/plugin-system.md`、`30-extension/plugin-development.md`
 - `agent-research/infra-tools/06-e2b.md`、`08-modal-docker-sandbox.md`（沙箱）
 - `skills/` 参考库（技能的 `SKILL.md` 格式与「小而可组合」哲学）

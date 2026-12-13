@@ -76,6 +76,20 @@ pub fn run() {
             api::get_memory_stats,
             api::add_memory,
             api::forget_memories,
+            api::plugin_catalog,
+            api::plugin_detail,
+            api::plugin_install,
+            api::plugin_uninstall,
+            api::plugin_set_enabled,
+            api::plugin_set_trusted,
+            api::plugin_set_config,
+            api::plugin_asset_text,
+            api::connector_list,
+            api::connector_begin,
+            api::connector_complete,
+            api::connector_status,
+            api::connector_disconnect,
+            api::connector_test,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

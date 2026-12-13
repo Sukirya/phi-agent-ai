@@ -378,25 +378,26 @@ describe("Markdown renderer", () => {
     expect(host.textContent).toContain("safe block");
   });
 
-  test("renders a top-level inline HTML block instead of leaking source", () => {
+  test("an unclaimed raw HTML block stays readable source, not DOM", () => {
     const host = mount(() =>
       Markdown({
         text: '<span style="color:red">标签</span> <span>渲染</span>\n\nAfter',
       }),
     );
 
-    const spans = Array.from(host.querySelectorAll("span"));
-    expect(spans.map((span) => span.textContent)).toEqual(["标签", "渲染"]);
-    expect(spans[0]?.hasAttribute("style")).toBe(false);
-    expect(host.textContent).not.toContain("<span");
+    // No plugin claims raw HTML here, so the host shows the source instead of
+    // injecting it.
+    expect(host.querySelector("span[style]")).toBeNull();
+    expect(host.querySelector("code")?.textContent).toContain("标签");
+    expect(host.textContent).toContain("<span");
     expect(host.textContent).toContain("After");
   });
 
-  test("renders an html fence through RichHtml", () => {
+  test("the declarative renderer handles an html fence when a plugin claims it", () => {
     const sent: string[] = [];
     const host = mount(() =>
-      Markdown({
-        text: '```html\n<button data-ui-send="go">Go</button>\n```',
+      RichHtml({
+        html: '<button data-ui-send="go">Go</button>',
         onSend: (text) => sent.push(text),
       }),
     );

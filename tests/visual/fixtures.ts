@@ -516,6 +516,10 @@ export function createFixtures(params: URLSearchParams): Fixtures {
     providers: [anthropic, openai],
     activeProviderId: anthropic.id,
     language,
+    plugins: [],
+    connectors: [],
+    pluginUi: [],
+    skills: [],
     preferences: {
       theme,
       sendKey: "enter",

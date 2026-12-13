@@ -1,6 +1,6 @@
 # 架构决策记录（ADR）
 
-> 状态：🌿 · 最后更新：2026-12-04
+> 状态：🌿 · 最后更新：2026-12-13
 
 本目录存放 phi-agent 的架构决策记录。ADR 记录**难以逆转、且当时有真实取舍**的决定，让后来者知道「为什么是这样」。
 
@@ -63,7 +63,7 @@ adr/
 |---|---|---|---|
 | [0001](0001-microkernel-and-plugins.md) | 采用「微内核 + 插件」架构 | 已接受 | 2026-11-08 |
 | [0002](0002-event-sourcing-on-core-lines.md) | 会话/运行主线采用事件溯源 | 已接受 | 2026-11-08 |
-| [0003](0003-rust-core-typescript-shell.md) | 共享内核采用 Rust，外壳采用 TypeScript | 已接受 | 2026-11-08 |
+| [0003](0003-rust-core-typescript-shell.md) | 共享内核采用 Rust，外壳采用 TypeScript | 部分被取代（0018） | 2026-11-08 |
 | [0004](0004-peer-node-topology.md) | 协同拓扑采用「对等节点」 | 已接受 | 2026-11-08 |
 | [0005](0005-plugin-abi-tiers.md) | 插件以 TypeScript 为主，性能敏感处自带原生 CLI | 已接受（修订） | 2026-11-08 |
 | [0006](0006-plugin-ui-embedded.md) | 插件 UI 一律内嵌于外壳布局，不建独立窗口 | 已接受 | 2026-11-08 |
@@ -78,6 +78,7 @@ adr/
 | [0015](0015-decision-model-jev.md) | 决策模型作为有界判断层（Jev），而不是文本生成器 | 已接受 | 2026-11-22 |
 | [0016](0016-image-generation-config.md) | 生图使用独立配置与端口，模型由用户选择 | 部分被取代（0017） | 2026-11-22 |
 | [0017](0017-image-generation-gateway-binding.md) | 隔离的模型网关：main / image / decision | 已接受 | 2026-11-29 |
+| [0018](0018-native-shell-ui.md) | 桌面与 Android 主界面采用 Native Shell（NSH） | 已接受 | 2026-12-13 |
 
 ## 候选（尚未落定）
 
@@ -85,3 +86,5 @@ adr/
 |---|---|---|
 | 辅助模型审批的判定接口与默认规则 | Q9 | `judge.approver` 的接口与默认策略 |
 | 插件分发与市场信任模型 | Q11 | `provider.pluginRegistry`、签名与来源验证 |
+| [0020](0020-plugin-package-and-sidecar-abi.md) | 插件包 + sidecar JSONL ABI；取代 QuickJS 默认档与 MCP 接入 | 已接受 | 2026-12-13 |
+| [0021](0021-connectors-authorization.md) | 连接器：安装与授权分离，多实例，API key/OAuth2/custom | 已接受 | 2026-12-13 |

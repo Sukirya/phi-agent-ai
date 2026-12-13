@@ -44,3 +44,10 @@
 # committed, even though the shell directories are whitelisted above.
 /.phi/
 /src-tauri/.phi/
+
+# Native Shell (independent of the Tauri workspace)
+!/src-nsh/
+!/src-nsh/**
+/src-nsh/target/
+/src-nsh/.nsh/
+/src-nsh/.phi/

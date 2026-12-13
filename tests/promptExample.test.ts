@@ -23,7 +23,10 @@ function mount(build: () => unknown): HTMLDivElement {
 
 /** The worked examples are part of the model contract; keep them renderable. */
 function exampleAfter(heading: string): string {
-  const prompt = readFileSync("src-tauri/assets/inline-ui-system-prompt.txt", "utf8");
+  const prompt = readFileSync(
+    "src-tauri/resources/plugins/phi.inline-ui/skills/inline-ui/SKILL.md",
+    "utf8",
+  );
   const start = prompt.indexOf(heading);
   if (start === -1) throw new Error(`missing prompt section: ${heading}`);
   const block = prompt.slice(start);
@@ -52,7 +55,18 @@ describe("system prompt examples", () => {
   });
 
   test("the rich visual block example renders in the sandbox", () => {
-    const host = mount(() => RichHtml({ html: exampleAfter("## Rich visual blocks") }));
+    const prompt = readFileSync(
+      "src-tauri/resources/plugins/phi.inline-ui/skills/inline-ui/SKILL.md",
+      "utf8",
+    );
+    const start = prompt.indexOf("<template data-ui-rich>");
+    const end = prompt.indexOf("</template>", start);
+    if (start === -1 || end === -1) throw new Error("missing rich visual example");
+    const host = mount(() =>
+      RichHtml({
+        html: prompt.slice(start, end + "</template>".length),
+      }),
+    );
 
     const frame = host.querySelector("iframe.inline-ui-rich");
     expect(frame).not.toBeNull();

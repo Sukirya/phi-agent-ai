@@ -6,6 +6,8 @@ import {
   IconChevronLeft,
   IconCpu,
   IconDatabase,
+  IconLayers,
+  IconPlug,
   IconServer,
   IconSettings,
 } from "../../components/Icons";
@@ -23,6 +25,10 @@ function sectionIcon(id: SectionId) {
       return <IconCpu />;
     case "memory":
       return <IconDatabase />;
+    case "plugins":
+      return <IconLayers />;
+    case "connectors":
+      return <IconPlug />;
   }
 }
 

@@ -2,7 +2,16 @@
 // model & effort trigger, context meter, and cross-fading send/stop button.
 
 import { Button, IconButton, createOverlay } from "@rya-ui/solid";
-import { For, Show, createEffect, createSignal, onCleanup, onMount, on } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onMount,
+  on,
+} from "solid-js";
 import { nav } from "../../app/nav";
 import { keyboardVisible } from "../../app/viewport";
 import { Camera, File, Image } from "lucide-solid";
@@ -16,6 +25,8 @@ import { t } from "../../i18n";
 import { ContextMeter } from "./ContextMeter";
 import { platform, type RecentPhoto } from "../../platform";
 import { ModelMenu, effortLabel, normalizePickerEffort } from "./ModelMenu";
+import { ComposerActions } from "../../plugins/PluginActions";
+import { buildPluginRegistry } from "../../plugins/registry";
 
 const fieldSizingSupported =
   typeof CSS !== "undefined" &&
@@ -107,6 +118,21 @@ export function Composer() {
     textarea.style.height = `${Math.min(textarea.scrollHeight, 196)}px`;
   });
 
+  const registry = createMemo(() => buildPluginRegistry(chat.boot()?.pluginUi));
+  const slashMatches = createMemo(() => {
+    const text = chat.input();
+    if (!text.startsWith("/") || text.includes(" ") || text.includes("\n")) return [];
+    const query = text.slice(1).toLowerCase();
+    return chat
+      .skills()
+      .filter((skill) => skill.name.toLowerCase().includes(query))
+      .slice(0, 6);
+  });
+  function chooseSkill(name: string) {
+    chat.setInvokedSkill(name);
+    chat.setInput(`/${name} `);
+    textarea?.focus();
+  }
   const hasPayload = () =>
     chat.input().trim().length > 0 || chat.attachments().length > 0 || chat.files().length > 0;
   const canSend = () => hasPayload() && !chat.composerDisabled() && !chat.attaching();
@@ -131,6 +157,39 @@ export function Composer() {
 
   return (
     <div class="composer-wrap">
+      <Show when={slashMatches().length > 0}>
+        <div class="composer-slash-menu" role="listbox" aria-label={t("plugins.skillMenu")}>
+          <For each={slashMatches()}>
+            {(skill) => (
+              <button
+                type="button"
+                class="composer-slash-item"
+                role="option"
+                aria-selected="false"
+                onClick={() => chooseSkill(skill.name)}
+              >
+                <span class="composer-slash-name">/{skill.name}</span>
+                <span class="composer-slash-desc">{skill.description}</span>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={chat.invokedSkill()}>
+        {(skill) => (
+          <div class="composer-skill-chip">
+            <span>{t("plugins.usingSkill", { name: skill() })}</span>
+            <button
+              type="button"
+              aria-label={t("plugins.clearSkill")}
+              title={t("plugins.clearSkill")}
+              onClick={() => chat.setInvokedSkill(null)}
+            >
+              <IconX />
+            </button>
+          </div>
+        )}
+      </Show>
       <div class="composer">
         <Show when={chat.attachments().length > 0}>
           <div class="composer-attachments" aria-label={t("composer.attachedImages")}>
@@ -181,6 +240,11 @@ export function Composer() {
           aria-label={t("composer.messageLabel")}
           onInput={(event) => chat.setInput(event.currentTarget.value)}
           onKeyDown={onKeyDown}
+        />
+
+        <ComposerActions
+          registry={registry()}
+          onInsert={(text) => chat.setInput(chat.input() + text)}
         />
 
         <div class="composer-bar">

@@ -3,6 +3,7 @@ use std::sync::{Arc, RwLock};
 
 use super::auxiliary::{AuxiliaryPort, DecisionPort, ImagePort};
 use super::memory::MemoryPort;
+use super::plugin::PluginPort;
 use super::ports::{
     ApproverPort, ContextPort, ModelPort, PolicyPort, RuntimePort, SandboxPort, SessionPort,
     ToolPort,
@@ -26,6 +27,7 @@ pub struct Services {
     image: RwLock<Option<Arc<dyn ImagePort>>>,
     decision: RwLock<Option<Arc<dyn DecisionPort>>>,
     auxiliary: RwLock<Option<Arc<dyn AuxiliaryPort>>>,
+    plugins: RwLock<Option<Arc<dyn PluginPort>>>,
     tools: RwLock<Vec<Arc<dyn ToolPort>>>,
     /// User-selected approval behavior. Full access turns policy `ask`
     /// decisions into `allow`; `deny` decisions are never affected.
@@ -111,6 +113,12 @@ impl Services {
     }
     pub fn set_auxiliary(&self, value: Arc<dyn AuxiliaryPort>) {
         *self.auxiliary.write().unwrap() = Some(value);
+    }
+    pub fn plugins(&self) -> Option<Arc<dyn PluginPort>> {
+        self.plugins.read().unwrap().clone()
+    }
+    pub fn set_plugins(&self, value: Arc<dyn PluginPort>) {
+        *self.plugins.write().unwrap() = Some(value);
     }
     pub fn tool_providers(&self) -> Vec<Arc<dyn ToolPort>> {
         self.tools.read().unwrap().clone()

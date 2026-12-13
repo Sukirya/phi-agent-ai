@@ -893,7 +893,7 @@
   .row-streaming {
     animation: msg-in var(--dur-enter) var(--ease-out) both;
   }
-  .row-streaming > .inline-ui {
+  .row-streaming > .plugin-declarative {
     animation: msg-in var(--dur-enter) var(--ease-out) both;
   }
   /* The still-growing tail breathes while the reply streams. The value is

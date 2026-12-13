@@ -1,7 +1,7 @@
 # phi-agent 设计文档集
 
 > 本地优先、多端协同的 Agent 客户端 —— 架构与设计文档
-> 版本：v0.1（草稿，持续迭代） · 最后更新：2026-12-06
+> 版本：v0.1（草稿，持续迭代） · 最后更新：2026-12-13
 
 ---
 
@@ -64,7 +64,8 @@ docs/
 │   ├── context-map.md               # 限界上下文地图
 │   └── domain-model.md              # 核心实体/事件/不变量
 ├── 30-extension/
-│   └── plugin-system.md             # 插件系统与扩展点（含 UI 内嵌模型）
+│   ├── plugin-system.md             # 插件系统与扩展点（含 UI 内嵌模型）
+│   └── plugin-development.md        # 第三方插件开发指南（清单/协议/SDK/示例）
 ├── 40-runtime/
 │   ├── agent-loop.md                # Agent 行动循环
 │   ├── multi-agent.md               # Lead-Sidekick 线程化委派
@@ -84,7 +85,9 @@ docs/
 │   └── handoff.md                   # 任务换端继续（预留 R1）
 ├── 60-frontend/
 │   ├── multi-frontend.md            # 多端前端与 UI 扩展
-│   └── ui-v2-design.md              # UI v2 设计与实现记录（2026-12-04）
+│   ├── plugin-ui.md                 # 插件 UI 注册表、渲染器与宿主桥
+│   ├── ui-v2-design.md              # UI v2 设计与实现记录（2026-12-04）
+│   └── nsh-migration.md             # 桌面与 Android 外壳迁移和验收
 ├── 70-quality/
 │   ├── frontend-review-2026-12-06.md # src 全量静态审查；25 项问题、保留项与整改顺序
 │   └── frontend-cleanup-2026-12-06.md # 对应清理、有界渲染规则与验证记录
@@ -94,7 +97,10 @@ docs/
 ├── design/
 │   └── SPEC.md                      # 桌面 UI 视觉规格（tokens/组件/风险分级/动效）
 └── adr/                             # 架构决策记录（ADR）
-    └── README.md                    # ADR 的写作门槛与索引
+    ├── README.md                    # ADR 的写作门槛与索引
+    ├── 0018-native-shell-ui.md      # 桌面与 Android 外壳选型
+    ├── 0020-plugin-package-and-sidecar-abi.md  # 插件包与 sidecar ABI
+    └── 0021-connectors-authorization.md        # 连接器授权与凭据
 ```
 
 > 文件先建骨架，**不预建空文件**；每份文档写完即在此登记状态。
@@ -138,13 +144,14 @@ docs/
 | [50-distributed/attach-protocol.md](50-distributed/attach-protocol.md) | 🌿 | Attach v1 线协议：TLS、Ed25519 配对、设备吊销、命令幂等与续传（2026-12-06） |
 | `50-distributed/handoff.md` | 🌿 | 换端（预留 R1） |
 | `60-frontend/multi-frontend.md` | 🌿 | 外壳/区域/响应式/离线 UX |
+| [60-frontend/nsh-migration.md](60-frontend/nsh-migration.md) | 🌱 | 桌面与 Android 迁移计划，原型待验证 |
 | [60-frontend/ui-v2-design.md](60-frontend/ui-v2-design.md) | 🌿 | UI v2 设计与实现记录：导航模型、双 frame、设置 IA、动效（2026-12-04） |
 | `design/SPEC.md` | 🌿 | 桌面 UI 视觉规格：tokens/布局/风险分级/动效 |
 | [70-quality/frontend-review-2026-12-06.md](70-quality/frontend-review-2026-12-06.md) | 🌿 | src 全量静态审查：25 项问题、保留的复杂度与后续顺序 |
 | [70-quality/frontend-cleanup-2026-12-06.md](70-quality/frontend-cleanup-2026-12-06.md) | 🌿 | 对应清理：死代码、目录合并、i18n 稳定键重做、视觉基线、回归覆盖与有界渲染规则；106 项测试 |
 | `80-roadmap/evolution.md` | 🌿 | 交付边界与里程碑（MVP/v1/后续） |
 | `80-roadmap/scope-additions.md` | 🌿 | 范围增补记录（原设计之外新增/移除的能力与原因） |
-| `adr/0001`–`adr/0017` | 🌳 | 十七条关键决策（0012–0017 已接受；0008 被 0012 取代，0016 部分被 0017 取代） |
+| [ADR 索引](adr/README.md) | 🌳 | 0001–0018，最新决定为 [桌面与 Android 采用 NSH](adr/0018-native-shell-ui.md)，部分取代 0003 |
 
 ---
 

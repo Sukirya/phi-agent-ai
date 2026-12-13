@@ -3,11 +3,12 @@
 
 import {
   Button,
+  ChoiceRow,
   FieldRow,
   InfoRow,
   ListGroup,
-  SwitchRow,
   NavRow,
+  SwitchRow,
   TextField,
   confirmDialog,
   toast,
@@ -47,7 +48,6 @@ import {
 import { errorText } from "../../errors";
 import { t, type Lang } from "../../i18n";
 import { platform } from "../../platform";
-import { SettingsChoice as ChoiceRow } from "./SettingsChoice";
 import { SettingsPage } from "./SettingsPage";
 
 function platformLabel(value: string): string {
@@ -244,6 +244,10 @@ export function GeneralSection(props: { page: Page; index?: boolean }) {
           <NavRow title={t("providers.title")} onClick={() => nav.showSection("providers")} />
           <NavRow title={t("roles.title")} onClick={() => nav.showSection("roles")} />
           <NavRow title={t("memory.title")} onClick={() => nav.showSection("memory")} />
+        </ListGroup>
+        <ListGroup title={t("settings.group.extensions")}>
+          <NavRow title={t("plugins.title")} onClick={() => nav.showSection("plugins")} />
+          <NavRow title={t("connectors.title")} onClick={() => nav.showSection("connectors")} />
         </ListGroup>
       </Show>
       <ListGroup title={t("settings.interface")}>

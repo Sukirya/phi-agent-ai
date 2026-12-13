@@ -13,6 +13,10 @@ use phi_contracts::memory::{
     ForgetReport, ForgetSelector, MemoryAddOutcome, MemoryAddRequest, MemoryHit, MemoryListFilter,
     MemoryQuery, MemoryStats,
 };
+use phi_contracts::plugin::{
+    ConnectorCompleteInput, ConnectorConnectView, ConnectorView, PluginDetailView,
+    PluginSummaryView,
+};
 use phi_contracts::provider::{Gateway, ModelSpec, ProviderInput, ProviderTestView, ProviderView};
 use phi_domain::memory::{MemoryRecord, MemoryScope, SourceTrust};
 use phi_domain::view::SessionSummary;
@@ -171,6 +175,7 @@ pub async fn send_message(
     thinking: Option<String>,
     attachment_ids: Option<Vec<String>>,
     fusion: Option<bool>,
+    skill: Option<String>,
 ) -> Result<SendResult, String> {
     let run_id = blocking(&state, move |node| {
         #[cfg(target_os = "android")]
@@ -179,14 +184,17 @@ pub async fn send_message(
         } else {
             None
         };
-        node.send_message_with_fusion(
+        node.send_message_with_options(
             &session_id,
             &text,
-            provider_id.as_deref(),
-            model.as_deref(),
-            thinking.as_deref(),
-            attachment_ids.as_deref().unwrap_or(&[]),
-            fusion.unwrap_or(true),
+            phi_node::SendOptions {
+                provider_id: provider_id.as_deref(),
+                model: model.as_deref(),
+                thinking: thinking.as_deref(),
+                attachment_ids: attachment_ids.as_deref().unwrap_or(&[]),
+                fusion: fusion.unwrap_or(true),
+                skill: skill.as_deref(),
+            },
         )
     })
     .await?;
@@ -552,4 +560,148 @@ pub async fn forget_memories(
         node.memory_forget(ForgetSelector::ids(ids), &i18n::t("Deleted from settings"))
     })
     .await
+}
+
+// ─────────────────────────── plugins ───────────────────────────
+
+#[tauri::command]
+pub async fn plugin_catalog(
+    state: State<'_, AppStateHandle>,
+) -> Result<Vec<PluginSummaryView>, String> {
+    blocking(&state, |node| Ok(node.plugin_summaries())).await
+}
+
+#[tauri::command]
+pub async fn plugin_detail(
+    state: State<'_, AppStateHandle>,
+    plugin_id: String,
+) -> Result<Option<PluginDetailView>, String> {
+    blocking(&state, move |node| Ok(node.plugin_detail(&plugin_id))).await
+}
+
+#[tauri::command]
+pub async fn plugin_install(
+    state: State<'_, AppStateHandle>,
+    path: String,
+) -> Result<PluginSummaryView, String> {
+    state.0.plugin_install(&path).await
+}
+
+#[tauri::command]
+pub async fn plugin_uninstall(
+    state: State<'_, AppStateHandle>,
+    plugin_id: String,
+) -> Result<bool, String> {
+    state.0.plugin_uninstall(&plugin_id).await
+}
+
+#[tauri::command]
+pub async fn plugin_set_enabled(
+    state: State<'_, AppStateHandle>,
+    plugin_id: String,
+    enabled: bool,
+) -> Result<PluginSummaryView, String> {
+    blocking(&state, move |node| {
+        node.plugin_set_enabled(&plugin_id, enabled)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn plugin_set_trusted(
+    state: State<'_, AppStateHandle>,
+    plugin_id: String,
+    trusted: bool,
+) -> Result<PluginSummaryView, String> {
+    blocking(&state, move |node| {
+        node.plugin_set_trusted(&plugin_id, trusted)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn plugin_set_config(
+    state: State<'_, AppStateHandle>,
+    plugin_id: String,
+    values: std::collections::BTreeMap<String, serde_json::Value>,
+) -> Result<PluginSummaryView, String> {
+    blocking(&state, move |node| {
+        node.plugin_set_config(&plugin_id, values)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn plugin_asset_text(
+    state: State<'_, AppStateHandle>,
+    plugin_id: String,
+    path: String,
+) -> Result<String, String> {
+    blocking(&state, move |node| {
+        node.plugin_asset_text(&plugin_id, &path)
+    })
+    .await
+}
+
+// ─────────────────────────── connectors ───────────────────────────
+
+#[tauri::command]
+pub async fn connector_list(
+    state: State<'_, AppStateHandle>,
+) -> Result<Vec<ConnectorView>, String> {
+    blocking(&state, |node| Ok(node.connector_views())).await
+}
+
+#[tauri::command]
+pub async fn connector_begin(
+    state: State<'_, AppStateHandle>,
+    plugin_id: String,
+    connector_id: String,
+    label: Option<String>,
+) -> Result<ConnectorConnectView, String> {
+    state
+        .0
+        .connector_begin(&plugin_id, &connector_id, label.as_deref())
+        .await
+}
+
+#[tauri::command]
+pub async fn connector_complete(
+    state: State<'_, AppStateHandle>,
+    input: ConnectorCompleteInput,
+) -> Result<(), String> {
+    state.0.connector_complete(input).await
+}
+
+#[tauri::command]
+pub async fn connector_status(
+    state: State<'_, AppStateHandle>,
+    attempt_id: String,
+) -> Result<String, String> {
+    Ok(state.0.connector_status(&attempt_id))
+}
+
+#[tauri::command]
+pub async fn connector_disconnect(
+    state: State<'_, AppStateHandle>,
+    plugin_id: String,
+    connection_id: String,
+) -> Result<bool, String> {
+    state
+        .0
+        .connector_disconnect(&plugin_id, &connection_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn connector_test(
+    state: State<'_, AppStateHandle>,
+    plugin_id: String,
+    connector_id: String,
+    connection_id: String,
+) -> Result<Option<String>, String> {
+    state
+        .0
+        .connector_test(&plugin_id, &connector_id, &connection_id)
+        .await
 }

@@ -3,9 +3,8 @@
 // owns fetching/selection state; the editor owns saving and the model draft.
 
 import { env } from "../../app/env";
-import { Modal } from "../../components/Modal";
 import { Dynamic } from "solid-js/web";
-import { Button, Sheet, Spinner, TextField } from "@rya-ui/solid";
+import { Button, Modal, Sheet, Spinner, TextField } from "@rya-ui/solid";
 import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
 import { describeModels, previewModels, type Gateway } from "../../bridge";
 import { IconRefresh, IconSearch } from "../../components/Icons";
@@ -123,6 +122,7 @@ export function ModelFetchSheet(props: {
       component={env.frame() === "split" ? Modal : Sheet}
       open={props.open}
       onClose={props.onClose}
+      closeLabel={t("common.close")}
       label={t("providers.selectModels")}
       title={t("providers.selectModels")}
     >

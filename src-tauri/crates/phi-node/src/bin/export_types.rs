@@ -23,6 +23,9 @@ use phi_contracts::auxiliary::{
     DecisionStatus, ImageAsset, ImageConfigInput, ImageStatus,
 };
 use phi_contracts::memory::{ForgetReport, MemoryAddOutcome, MemoryHit, MemoryStats};
+use phi_contracts::plugin::{
+    ConnectorCompleteInput, ConnectorConnectView, PluginDetailView, PluginSummaryView,
+};
 use phi_contracts::ports::{ModelStatus, ThinkingEffort};
 use phi_contracts::provider::{ModelSpec, Protocol, ProviderInput, ProviderTestView, ProviderView};
 use phi_contracts::stream::ModelStreamEvent;
@@ -30,6 +33,7 @@ use phi_domain::memory::MemoryRecord;
 use phi_domain::message::{ContentBlock, Role};
 use phi_domain::view::{PendingApprovalView, SessionSummary, SessionView};
 use phi_node::{Bootstrap, SendResult, SessionDetail};
+use phi_plugins::plugin_system::PluginUiContribution;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -82,6 +86,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     MemoryHit::export_all(&config)?;
     MemoryAddOutcome::export_all(&config)?;
     ForgetReport::export_all(&config)?;
+    PluginSummaryView::export_all(&config)?;
+    PluginDetailView::export_all(&config)?;
+    PluginUiContribution::export_all(&config)?;
+    ConnectorConnectView::export_all(&config)?;
+    ConnectorCompleteInput::export_all(&config)?;
 
     write_index(&out_dir)?;
     normalize_generated(&out_dir)?;

@@ -19,6 +19,11 @@ import type {
   SendResult,
   SessionDetail,
   SessionSummary,
+  PluginSummaryView,
+  PluginDetailView,
+  ConnectorView,
+  ConnectorConnectView,
+  ConnectorCompleteInput,
   ThinkingLevel,
   UiPreferences,
 } from "./types";
@@ -92,6 +97,8 @@ export type SendMessageInput = {
   thinking?: ThinkingLevel;
   attachmentIds?: string[];
   fusion?: boolean;
+  /** Skill the user explicitly invoked from the composer. */
+  skill?: string;
 };
 
 export function sendMessage(input: SendMessageInput): Promise<SendResult> {
@@ -291,4 +298,80 @@ export function onModelStream(handler: (event: ModelStreamEvent) => void): Promi
   return listen<ModelStreamEvent>(MODEL_STREAM_EVENT, (event) => {
     handler(event.payload);
   });
+}
+
+// ─────────────────────────── plugins ────────────────────────────────────────
+
+export function pluginCatalog(): Promise<PluginSummaryView[]> {
+  return invoke<PluginSummaryView[]>("plugin_catalog");
+}
+
+export function pluginDetail(pluginId: string): Promise<PluginDetailView | null> {
+  return invoke<PluginDetailView | null>("plugin_detail", { pluginId });
+}
+
+export function pluginInstall(path: string): Promise<PluginSummaryView> {
+  return invoke<PluginSummaryView>("plugin_install", { path });
+}
+
+export function pluginUninstall(pluginId: string): Promise<boolean> {
+  return invoke<boolean>("plugin_uninstall", { pluginId });
+}
+
+export function pluginSetEnabled(pluginId: string, enabled: boolean): Promise<PluginSummaryView> {
+  return invoke<PluginSummaryView>("plugin_set_enabled", { pluginId, enabled });
+}
+
+export function pluginSetTrusted(pluginId: string, trusted: boolean): Promise<PluginSummaryView> {
+  return invoke<PluginSummaryView>("plugin_set_trusted", { pluginId, trusted });
+}
+
+export function pluginSetConfig(
+  pluginId: string,
+  values: Record<string, unknown>,
+): Promise<PluginSummaryView> {
+  return invoke<PluginSummaryView>("plugin_set_config", { pluginId, values });
+}
+
+/** A UTF-8 asset from an installed plugin package (`ui.css`, `ui.html`). */
+export function pluginAssetText(pluginId: string, path: string): Promise<string> {
+  return invoke<string>("plugin_asset_text", { pluginId, path });
+}
+
+// ─────────────────────────── connectors ─────────────────────────────────────
+
+export function connectorList(): Promise<ConnectorView[]> {
+  return invoke<ConnectorView[]>("connector_list");
+}
+
+export function connectorBegin(
+  pluginId: string,
+  connectorId: string,
+  label: string | null = null,
+): Promise<ConnectorConnectView> {
+  return invoke<ConnectorConnectView>("connector_begin", {
+    pluginId,
+    connectorId,
+    label,
+  });
+}
+
+export function connectorComplete(input: ConnectorCompleteInput): Promise<void> {
+  return invoke<void>("connector_complete", { input });
+}
+
+export function connectorStatus(attemptId: string): Promise<string> {
+  return invoke<string>("connector_status", { attemptId });
+}
+
+export function connectorDisconnect(pluginId: string, connectionId: string): Promise<boolean> {
+  return invoke<boolean>("connector_disconnect", { pluginId, connectionId });
+}
+
+export function connectorTest(
+  pluginId: string,
+  connectorId: string,
+  connectionId: string,
+): Promise<string | null> {
+  return invoke<string | null>("connector_test", { pluginId, connectorId, connectionId });
 }

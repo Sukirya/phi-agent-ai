@@ -1,6 +1,6 @@
 # 范围增补记录
 
-> 状态：🌿 · 最后更新：2026-12-06
+> 状态：🌿 · 最后更新：2026-12-13
 > 上游：原始设计文档集（2026-11-08 版，`00-overview/` 至 `80-roadmap/` 与 `adr/`）
 > 用途：记录**原设计文档里没有、后续实现阶段新增**的能力。设计文档描述目标，本文件记录两者之间的增量；被移除的增补也保留，不抹掉历史。
 
@@ -54,6 +54,8 @@
 | 33 | Attach v1：服务端节点与设备附加 | 分布式 + 协议 | 已实现（后端、headless、集成测试；2026-12-06） | `phi-attach`、`50-distributed/attach-protocol.md` |
 | 34 | 前端 i18n 稳定键与类型化双语目录 | 工程 + 界面 | 已实现（2026-12-06；取代「英文原文即 key」） | `src/i18n/`、`70-quality/frontend-cleanup-2026-12-06.md` §1.4 |
 | 35 | 审批完全访问模式 | 安全 + 运行时 + 界面 | 已实现（2026-12-06） | `phi-contracts/src/services.rs`、`phi-plugins/src/loop_plugin/tool_pipeline.rs`、`phi-adapters/src/config.rs`、`phi-node/src/node.rs`、`src/scenes/settings/GeneralSection.tsx` |
+| 36 | 桌面与 Android 外壳迁移 | 界面 | 选型已定，迁移待验证 | [ADR-0018](../adr/0018-native-shell-ui.md)、[验收计划](../60-frontend/nsh-migration.md) |
+| 37 | 插件系统 v1 与 Inline UI 插件化 | 扩展机制 + 运行时 + 界面 | 已实现（2026-12-13） | [plugin-system.md](../30-extension/plugin-system.md)、[plugin-development.md](../30-extension/plugin-development.md)、[ADR-0020](../adr/0020-plugin-package-and-sidecar-abi.md)、[ADR-0021](../adr/0021-connectors-authorization.md)、`phi-plugins/src/plugin_system/` |
 
 ---
 
@@ -470,6 +472,31 @@
 - **安全边界**：这是用户显式管理操作，模型、技能或工具请求不能隐式开启；每次决策仍写入 `ToolInvokeDecided` 审计事件，只是理由变为「完全访问模式已开启」。
 - **测试**：`phi-headless/tests/preferences.rs` 覆盖默认值、持久化与非法值；`phi-headless/tests/headless.rs` 覆盖完全访问下 `Ask` 直接执行，以及完全访问不能越过危险命令的 `Deny`。
 - **文档影响**：`AGENT.md` 设置章节、`docs/40-runtime/policy-and-approval.md` §5.3；README / README.zh-CN 安全说明同步。
+
+### 2.36 桌面与 Android 外壳迁移（2026-12-13）
+
+为改善长会话流式输出时的输入与滚动体验，目标外壳改用 Native Shell。选型已定，尚未切换。现有 Tauri + Solid 客户端继续交付。主界面保留 LaTeX，Inline UI 与 HTML Sandbox 由插件独立重写。见 [ADR-0018](../adr/0018-native-shell-ui.md) 与[分平台验收计划](../60-frontend/nsh-migration.md)。
+
+### 2.37 插件系统 v1 与 Inline UI 插件化（2026-12-13）
+
+- **原状**：插件系统只有 ADR 级设计与三档 ABI（声明式 / TypeScript QuickJS / 原生）；运行时只有编译期插件元数据，没有第三方加载、工具发现、技能注入、hooks、连接器或 UI 扩展；MCP 接入是工具扩展的唯一规划；Inline UI 的提示词与样式硬编码在宿主。
+- **为什么加**：用户要求一套真正可用的开放插件系统，允许第三方在不修改宿主的前提下添加 Skill、Hook、Tool、Connector 与 UI，并把 Inline UI 迁为第一个官方插件；明确不实现 MCP。
+- **新增内容**：
+  - **插件包与清单**：`plugin.json`（id/version/apiVersion/platforms/prompt/skills/runtime/tools/hooks/connectors/ui/config/permissions）。
+  - **sidecar ABI**：每插件一个长驻进程，stdin/stdout 上的换行分隔 JSON-RPC 2.0；并发请求、initialize 协商、`tool.invoke`、`hook`、`connection.*`、`tool.progress`、`$/cancel`、超时终止；语言无关，移动端禁止。
+  - **工具**：schema 来自清单，发现零进程；插件工具默认 deferred，经 `ToolSearch` 激活；未信任插件的工具带 `plugin_execution` 能力，策略默认 `ask`；工具前后 hook 可拒绝/改参/脱敏。
+  - **技能**：`SKILL.md` frontmatter + 渐进披露；系统提示只放紧凑索引；`Skill` 工具按需加载正文/资源；用户可 `/skill` 显式调用。
+  - **Hooks**：会话、消息、上下文、工具前后、Run/Agent、插件生命周期；确定性顺序、超时、失败隔离。
+  - **连接器**：API key / OAuth2 PKCE + loopback / 自定义流程；多连接实例；安装与授权分离；依赖连接的工具在连接前隐藏；密钥 0600 存储且永不进入视图/日志。
+  - **UI**：声明式渲染（Shadow DOM + 允许列表 HTML + 插件 CSS）与 iframe 渲染（sandbox、postMessage 桥）；消息操作、输入框操作、面板、状态项、插件配置表单；插件/连接器管理页；技能 `/` 菜单。
+  - **官方插件**：`phi.inline-ui` 默认启用，贡献精简提示词、完整技能与声明式 `html` 渲染器；禁用后提示/技能/渲染器立即消失，历史消息回落为代码块；重新启用恢复。
+  - **SDK 与示例**：`plugins/sdk/phi-plugin.mjs`；六类示例（技能、hook、工具、连接器、UI、完整组合）。
+- **与原始设计的差异**：
+  - 放弃「T1 默认内嵌 QuickJS」的实现路径，改为 sidecar（ADR-0020）；QuickJS 降为可选未来档。
+  - **取代** `tools-and-skills.md` §4 的 MCP 接入规划；不实现 MCP 客户端/适配层。
+  - 插件工具与内置工具走同一策略/审批/审计；可移除性、信任模型与连接器授权按 P5/P10/ADR-0010 落地。
+- **当前状态**：后端、桌面命令、前端管理页、Inline UI 插件、headless 命令、集成测试与示例已完成；OS 级 sidecar 沙箱、签名/市场、keychain 适配是后续项。
+- **文档影响**：重写 `30-extension/plugin-system.md`；新增 `30-extension/plugin-development.md`、`60-frontend/plugin-ui.md`、ADR-0020/0021；修订 `40-runtime/tools-and-skills.md`、`10-architecture/module-map.md`、`AGENT.md`。
 
 ## 3. 维护约定
 

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+use phi_contracts::plugin::PluginContextInput;
 use phi_contracts::ports::{InvalidToolCall, ModelRequest, ToolCall, ToolDefinition};
 use phi_domain::agent::{AgentRole, AgentStatus, MessageKind};
 use phi_domain::events::DomainEvent;
@@ -23,10 +24,6 @@ use super::support::{
     tool_allowed,
 };
 use super::tool_pipeline::{execute_tool, invalid_tool_message, take_invalid_call};
-
-/// Appended to the normal system prompt so every reply can carry a small
-/// HTML interface block rendered inside the message flow.
-const INLINE_UI_PROMPT: &str = include_str!("../../../../assets/inline-ui-system-prompt.txt");
 
 /// A model that keeps re-emitting unparsable tool arguments gets a few fresh
 /// steps to correct itself, then the run fails honestly instead of looping
@@ -309,6 +306,9 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
     // Retrieve once, then retain the exact suffix across every assembled step.
     let mut memory_suffix: Option<String> = None;
     let mut step_index = 0_u64;
+    // A user-invoked skill enters the system prompt once for this run; later
+    // steps keep the system prefix stable for provider prompt caching.
+    let mut invoked_skill = ctx.invoked_skill.clone();
 
     loop {
         step_index += 1;
@@ -327,8 +327,34 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
             None => fallback_context(history, &ctx.workspace),
         };
         assembled.system = format!("{}\n\n{}", assembled.system, role_system);
-        if ctx.role == AgentRole::Lead {
-            assembled.system = format!("{}\n\n{}", assembled.system, INLINE_UI_PROMPT);
+        if let Some(plugins) = ctx.services.plugins() {
+            let plugin_context = plugins
+                .augment_context(
+                    PluginContextInput {
+                        session_id: ctx.session_id.clone(),
+                        run_id: ctx.run_id.clone(),
+                        agent_id: ctx.agent_id.clone(),
+                        workspace: ctx.workspace.clone(),
+                        system: assembled.system.clone(),
+                        is_lead: ctx.role == AgentRole::Lead,
+                        invoked_skill: invoked_skill.take(),
+                    },
+                    ctx.cancel.clone(),
+                )
+                .await;
+            for fragment in plugin_context.append {
+                if fragment.trim().is_empty() {
+                    continue;
+                }
+                assembled.system.push_str("\n\n");
+                assembled.system.push_str(&fragment);
+            }
+            if let Some(body) = plugin_context.invoked_skill_body {
+                assembled
+                    .system
+                    .push_str("\n\nThe user invoked this skill for this turn:\n\n");
+                assembled.system.push_str(&body);
+            }
         }
         if let Some(suffix) = &memory_suffix {
             assembled.system.push_str(suffix);

@@ -29,7 +29,7 @@ DDD 的限界上下文（Bounded Context）划分。**划分依据是「语言�
   ┌──────────────┐ ┌──────────────────┐ ┌───────────┐ ┌──────────────┐
   │ ⑦ 数据与事件  │ │ ④ 能力           │ │ ⑤ 模型    │ │ ⑥ 治理与安全  │
   │ Data & Event │ │ Capability       │ │ Model     │ │ Governance   │
-  │ Journal/     │ │ Tool/Skill/MCP   │ │ Provider/ │ │ Policy/      │
+  │ Journal/     │ │ Tool/Skill/Plugin│ │ Provider/ │ │ Policy/      │
   │ Storage/Scope│ │ /Sandbox         │ │ Route/    │ │ Approver/    │
   │ 支撑域        │ │ 核心域 ★         │ │ Budget    │ │ Capability   │
   │               │ │                  │ │ (可选)     │ │              │
@@ -64,7 +64,7 @@ DDD 的限界上下文（Bounded Context）划分。**划分依据是「语言�
 | ① | **身份与设备** | 通用域 | 用户、设备、节点身份与信任关系 | `plugin-sync`(信任)、内核 primitives(id) |
 | ② | **会话、任务与运行** | ★核心域 | 任务/会话/轮次/运行/步骤的生命周期与事件产出 | `plugin-session` |
 | ③ | **Agent 运行时** | ★核心域 | Agent 定义、行动循环、上下文构筑、编排 | `plugin-loop`/`orchestrator`/`context` |
-| ④ | **能力** | ★核心域 | 工具、技能、MCP、沙箱执行 | `plugin-tools`/`skills`/`mcp`/`sandbox` |
+| ④ | **能力** | ★核心域 | 工具、技能、插件、沙箱执行 | `plugin-tools`/`skills`/`plugin-system`/`sandbox` |
 | ⑤ | **模型** | 支撑域 | 模型提供方、路由、缓存、用量（预算为可选目标态） | `plugin-model-gw`/`model-provider-*` |
 | ⑥ | **治理与安全** | 支撑域 | 策略、审批（人/辅助模型）、能力授权 | `plugin-policy`/`approver` |
 | ⑦ | **数据与事件** | 支撑域 | 事件日志、存储、作用域、读模型 | `plugin-store`、内核 eventbus/ports |
@@ -83,7 +83,7 @@ DDD 的限界上下文（Bounded Context）划分。**划分依据是「语言�
 | **客户-供应商** | 下游依赖上游的模型 | ③ Agent运行时 → ⑤ 模型（消费 Model 接口） |
 | **共享内核（Shared Kernel）** | 两上下文共享一小块模型 | ② 与 ⑦ 共享「事件」这一概念 |
 | **遵奉者（Conformist）** | 下游照抄上游模型，不翻译 | ⑩ 记忆照抄 ② 的作用域枚举 |
-| **防腐层（ACL）** | 上游模型不理想，下游加翻译层 | ④ 接入 **MCP 外部 schema** → 转译成本系统 Tool（ACL） |
+| **防腐层（ACL）** | 上游模型不理想，下游加翻译层 | ④ 接入 **插件/外部工具 schema** → 校验并转译成本系统 Tool（ACL） |
 | **开放主机服务（OHS）** | 上游提供稳定对外契约 | ⑧ 扩展机制对内提供稳定插件 API |
 
 **需要警惕的关系**：③④⑤⑥ 之间若出现**双向依赖**，说明上下文划分错了。它们应通过 ② 的**事件**或 ⑥ 的**策略**单向协作。

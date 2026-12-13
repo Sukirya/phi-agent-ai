@@ -4,6 +4,10 @@ import { GeneralSection } from "../scenes/settings/GeneralSection";
 import { MemorySection } from "../scenes/settings/MemorySection";
 import { ProviderEditor } from "../scenes/settings/ProviderEditor";
 import { ProvidersSection } from "../scenes/settings/ProvidersSection";
+import { PluginsSection } from "../scenes/settings/PluginsSection";
+import { PluginDetailPage } from "../scenes/settings/PluginDetailPage";
+import { ConnectorsSection } from "../scenes/settings/ConnectorsSection";
+import { PluginPanelPage } from "../scenes/chat/PluginPanelPage";
 import { RoleDetail } from "../scenes/settings/RoleDetail";
 import { RolesSection } from "../scenes/settings/RolesSection";
 
@@ -18,6 +22,10 @@ export function createPageScene(page: Page) {
       return <RoleDetail page={page} roleId={page.role} />;
     case "artifact":
       return <ArtifactView artifact={page.artifact} />;
+    case "plugin":
+      return <PluginDetailPage pluginId={page.pluginId} />;
+    case "panel":
+      return <PluginPanelPage pluginId={page.pluginId} panelId={page.panelId} />;
     case "section":
       switch (page.section) {
         case "general":
@@ -28,6 +36,10 @@ export function createPageScene(page: Page) {
           return <RolesSection />;
         case "memory":
           return <MemorySection />;
+        case "plugins":
+          return <PluginsSection />;
+        case "connectors":
+          return <ConnectorsSection />;
       }
   }
 }

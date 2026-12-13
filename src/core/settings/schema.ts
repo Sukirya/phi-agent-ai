@@ -8,7 +8,7 @@ import type { Pool, RoleId, SectionId } from "../../app/nav";
 import type { Gateway } from "../../bridge";
 import type { MessageKey } from "../../i18n";
 
-export type SettingsGroupId = "preferences" | "models" | "data";
+export type SettingsGroupId = "preferences" | "models" | "extensions" | "data";
 
 export interface SettingsSectionSpec {
   id: SectionId;
@@ -25,6 +25,7 @@ export interface SettingsGroupSpec {
 export const SETTINGS_GROUPS: readonly SettingsGroupSpec[] = [
   { id: "preferences", label: "settings.group.preferences" },
   { id: "models", label: "settings.group.models" },
+  { id: "extensions", label: "settings.group.extensions" },
   { id: "data", label: "settings.group.data" },
 ];
 
@@ -46,6 +47,18 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
     group: "models",
     title: "roles.title",
     description: "roles.description",
+  },
+  {
+    id: "plugins",
+    group: "extensions",
+    title: "plugins.title",
+    description: "plugins.description",
+  },
+  {
+    id: "connectors",
+    group: "extensions",
+    title: "connectors.title",
+    description: "connectors.description",
   },
   {
     id: "memory",

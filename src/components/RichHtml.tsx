@@ -66,6 +66,10 @@ export function RichHtml(props: {
   stateKey?: string;
   onOpenUrl?: (url: string) => void;
   onSend?: (text: string) => void;
+  /** Declarative renderer options supplied by the plugin contribution. */
+  rootClass?: string;
+  chartClass?: string;
+  richAttribute?: string;
 }) {
   const key = props.stateKey ?? createUniqueId();
   const bounded = (html: string) => (html.length <= INLINE_UI_MAX_CHARS ? html : "");
@@ -106,6 +110,8 @@ export function RichHtml(props: {
     const context: RenderContext = {
       onOpenUrl: props.onOpenUrl,
       onSend: props.onSend,
+      chartClass: props.chartClass ?? "ui-chart",
+      richAttribute: props.richAttribute ?? "data-ui-rich",
       state,
       locals: {},
       assign,
@@ -115,7 +121,11 @@ export function RichHtml(props: {
     return <>{renderChildren(Array.from(block.body.childNodes), context)}</>;
   });
 
-  return <Show when={content()}>{(rendered) => <div class="inline-ui">{rendered()}</div>}</Show>;
+  return (
+    <Show when={content()}>
+      {(rendered) => <div class={props.rootClass ?? "inline-ui"}>{rendered()}</div>}
+    </Show>
+  );
 }
 
 function BoundText(props: { template: string; context: RenderContext }) {
@@ -186,7 +196,7 @@ function renderNode(node: ChildNode, context: RenderContext): JSX.Element | null
 
   if (tag === "script") return null;
   if (tag === "template") {
-    if (element.hasAttribute("data-ui-rich")) {
+    if (element.hasAttribute(context.richAttribute)) {
       return <RichSandbox html={element.innerHTML} onOpenUrl={context.onOpenUrl} />;
     }
     return element.hasAttribute("data-ui-each") ? (
@@ -222,7 +232,7 @@ function renderNode(node: ChildNode, context: RenderContext): JSX.Element | null
       </span>
     );
   }
-  if (tag === "table" && classes.includes("ui-chart")) {
+  if (tag === "table" && classes.includes(context.chartClass)) {
     const chart = readChartTable(element);
     if (chart) {
       const props: Record<string, unknown> = {};

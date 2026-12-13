@@ -4,15 +4,18 @@ use std::path::PathBuf;
 
 use phi_contracts::auxiliary::{AuxiliaryRoleInput, DecisionConfigInput, ImageConfigInput};
 use phi_contracts::memory::{ForgetSelector, MemoryAddRequest, MemoryListFilter, MemoryQuery};
+use phi_contracts::plugin::ConnectorCompleteInput;
 use phi_contracts::provider::{Gateway, ProviderInput};
 use phi_i18n as i18n;
 
 mod attach;
 mod common;
+mod connectors;
 mod decision;
 mod help;
 mod image;
 mod memory;
+mod plugins;
 mod providers;
 mod roles;
 mod run;
@@ -174,6 +177,35 @@ pub(crate) enum Command {
         reason: Option<String>,
     },
     MemoryStats,
+    PluginsList,
+    PluginsShow(String),
+    PluginsSetEnabled {
+        id: String,
+        enabled: bool,
+    },
+    PluginsSetTrusted {
+        id: String,
+        trusted: bool,
+    },
+    PluginsInstall(PathBuf),
+    PluginsUninstall(String),
+    ConnectorsList,
+    ConnectorsBegin {
+        plugin_id: String,
+        connector_id: String,
+        label: Option<String>,
+    },
+    ConnectorsComplete(ConnectorCompleteInput),
+    ConnectorsStatus(String),
+    ConnectorsDisconnect {
+        plugin_id: String,
+        connection_id: String,
+    },
+    ConnectorsTest {
+        plugin_id: String,
+        connector_id: String,
+        connection_id: String,
+    },
     Help,
 }
 
@@ -272,6 +304,8 @@ pub(crate) fn parse_cli(raw: Vec<String>) -> Result<(GlobalOptions, Command), St
         "bootstrap" => Command::Bootstrap,
         "providers" => providers::parse_providers(rest)?,
         "memory" => memory::parse_memory(rest)?,
+        "plugins" => plugins::parse_plugins(rest)?,
+        "connectors" => connectors::parse_connectors(rest)?,
         other => {
             return Err(i18n::t_args(
                 "Unknown command: {command}",

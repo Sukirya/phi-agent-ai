@@ -15,7 +15,8 @@ import {
   type InlineNode,
 } from "./markdown/parse";
 import { MathFormula, MermaidDiagram } from "./Scientific";
-import { RichHtml } from "./RichHtml";
+import { PluginMessageBlock } from "../plugins/PluginBlock";
+import type { PluginRegistry } from "../plugins/registry";
 
 function openExternal(url: string, onOpenUrl?: (url: string) => void) {
   if (onOpenUrl) {
@@ -127,6 +128,7 @@ function ListItems(props: {
   onOpenUrl?: (url: string) => void;
   onSend?: (text: string) => void;
   stateKey?: string;
+  renderers?: PluginRegistry;
 }) {
   return (
     <For each={props.items}>
@@ -138,6 +140,7 @@ function ListItems(props: {
               blocks={parseBlocks(item)}
               onOpenUrl={props.onOpenUrl}
               onSend={props.onSend}
+              renderers={props.renderers}
             />
           </Show>
         </li>
@@ -152,6 +155,7 @@ function renderBlock(
     onOpenUrl?: (url: string) => void;
     onSend?: (text: string) => void;
     stateKey?: string;
+    renderers?: PluginRegistry;
   },
 ) {
   switch (block.kind) {
@@ -190,20 +194,44 @@ function renderBlock(
     }
     case "math":
       return <MathFormula source={block.source} display />;
-    case "code":
-      if (block.lang.toLowerCase() === "mermaid") return <MermaidDiagram source={block.code} />;
-      if (["math", "latex", "tex"].includes(block.lang.toLowerCase()))
+    case "code": {
+      const lang = block.lang.toLowerCase();
+      const claimed = props.renderers?.fences.get(lang);
+      if (claimed) {
+        return (
+          <PluginMessageBlock
+            renderer={claimed}
+            content={block.code}
+            fence={lang}
+            stateKey={props.stateKey}
+            onOpenUrl={props.onOpenUrl}
+            onSend={props.onSend}
+          />
+        );
+      }
+      if (lang === "mermaid") return <MermaidDiagram source={block.code} />;
+      if (["math", "latex", "tex"].includes(lang))
         return <MathFormula source={block.code} display />;
       return <CodeBlock lang={block.lang} code={block.code} />;
-    case "html":
-      return (
-        <RichHtml
-          stateKey={props.stateKey}
-          html={block.html}
-          onOpenUrl={props.onOpenUrl}
-          onSend={props.onSend}
-        />
-      );
+    }
+    case "html": {
+      const claimed = props.renderers?.rawHtml;
+      if (claimed) {
+        return (
+          <PluginMessageBlock
+            renderer={claimed}
+            content={block.html}
+            fence=""
+            stateKey={props.stateKey}
+            onOpenUrl={props.onOpenUrl}
+            onSend={props.onSend}
+          />
+        );
+      }
+      // No enabled plugin claims raw HTML: show the source instead of
+      // rendering it, so history stays readable and nothing is lost.
+      return <CodeBlock lang="html" code={block.html} />;
+    }
     case "quote":
       return (
         <blockquote class="prose-quote">
@@ -212,6 +240,7 @@ function renderBlock(
             blocks={parseBlocks(block.lines)}
             onOpenUrl={props.onOpenUrl}
             onSend={props.onSend}
+            renderers={props.renderers}
           />
         </blockquote>
       );
@@ -226,6 +255,7 @@ function renderBlock(
                 items={block.items}
                 onOpenUrl={props.onOpenUrl}
                 onSend={props.onSend}
+                renderers={props.renderers}
               />
             </ul>
           }
@@ -286,6 +316,7 @@ function BlockList(props: {
   onSend?: (text: string) => void;
   stateKey?: string;
   streaming?: boolean;
+  renderers?: PluginRegistry;
 }) {
   const key = props.stateKey ?? createUniqueId();
   return (
@@ -299,6 +330,7 @@ function BlockList(props: {
             stateKey: key + ":" + index(),
             onOpenUrl: props.onOpenUrl,
             onSend: props.onSend,
+            renderers: props.renderers,
           })}
         </div>
       )}
@@ -312,6 +344,7 @@ export function Markdown(props: {
   onOpenUrl?: (url: string) => void;
   onSend?: (text: string) => void;
   stateKey?: string;
+  renderers?: PluginRegistry;
 }) {
   const parse = createMarkdownParser();
   const key = props.stateKey ?? createUniqueId();
@@ -324,6 +357,7 @@ export function Markdown(props: {
         streaming={props.streaming}
         onOpenUrl={props.onOpenUrl}
         onSend={props.onSend}
+        renderers={props.renderers}
       />
     </div>
   );

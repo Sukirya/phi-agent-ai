@@ -61,6 +61,10 @@ export interface ChatStore {
   now: Accessor<number>;
   input: Accessor<string>;
   setInput: Setter<string>;
+  /** Skill explicitly chosen in the composer, injected once for the next run. */
+  invokedSkill: Accessor<string | null>;
+  setInvokedSkill: (name: string | null) => void;
+  skills: Accessor<Bootstrap["skills"]>;
   attachments: Accessor<ImageAsset[]>;
   files: Accessor<FileAttachment[]>;
   attachFiles: (files: File[]) => Promise<void>;
@@ -133,6 +137,9 @@ export function ChatProvider(props: { children: JSX.Element }) {
     const id = currentId();
     if (id && !drafts[id]) setDrafts(id, { text: "", attachments: [], files: [], sending: false });
   });
+  const [invokedSkill, setInvokedSkillSignal] = createSignal<string | null>(null);
+  const setInvokedSkill = (name: string | null) => setInvokedSkillSignal(name);
+  const skills = () => boot()?.skills ?? [];
   const [attaching, setAttaching] = createSignal(false);
   const [creatingSession, setCreatingSession] = createSignal(false);
   const [deletingSession, setDeletingSession] = createSignal<string | null>(null);
@@ -319,7 +326,7 @@ export function ChatProvider(props: { children: JSX.Element }) {
       setDrafts(id, "attachments", (prev) => prev.filter((asset) => asset.assetId !== assetId));
   }
 
-  async function sendText(text: string, fromComposer: boolean) {
+  async function sendText(text: string, fromComposer: boolean, skill: string | null = null) {
     const id = currentId();
     const outgoing = fromComposer ? attachments() : [];
     const attachmentIds = outgoing.map((asset) => asset.assetId);
@@ -347,7 +354,9 @@ export function ChatProvider(props: { children: JSX.Element }) {
           ? { providerId: pick.providerId, model: pick.modelId, thinking: pick.thinking }
           : {}),
         ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+        ...(skill ? { skill } : {}),
       });
+      setInvokedSkill(null);
       if (currentId() === id) stream.setStreamRunId(result.runId);
       if (fromComposer) {
         if (drafts[id].text === submitted) setDrafts(id, "text", "");
@@ -368,9 +377,22 @@ export function ChatProvider(props: { children: JSX.Element }) {
 
   function send() {
     if (attaching()) return;
-    const text = input().trim();
+    let text = input().trim();
+    let skill = invokedSkill();
+    // `/skill-name rest` is a deterministic explicit invocation; the slash
+    // token leaves the visible message so the transcript reads naturally.
+    const match = text.match(/^\/([A-Za-z0-9_-]{1,64})(?:\s+([\s\S]*))?$/);
+    if (match) {
+      const named = skills().find((entry) => entry.name === match[1]);
+      if (named) {
+        skill = named.name;
+        setInvokedSkill(named.name);
+        text = (match[2] ?? "").trim() || named.name;
+        setInput(text);
+      }
+    }
     if (!text && attachments().length === 0 && files().length === 0) return;
-    void sendText(text, true);
+    void sendText(text, true, skill);
   }
 
   async function handleInlineSend(text: string) {
@@ -380,7 +402,7 @@ export function ChatProvider(props: { children: JSX.Element }) {
       toast(t("composer.runActive"), "warning");
       return;
     }
-    await sendText(value, false);
+    await sendText(value, false, null);
   }
 
   async function resolveApproval(approvalId: string, approved: boolean) {
@@ -538,6 +560,9 @@ export function ChatProvider(props: { children: JSX.Element }) {
     now,
     input,
     setInput,
+    invokedSkill,
+    setInvokedSkill,
+    skills,
     attachments,
     files,
     attachFiles,

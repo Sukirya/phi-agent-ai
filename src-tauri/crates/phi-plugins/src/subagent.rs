@@ -276,6 +276,7 @@ impl SubagentToolsPlugin {
             report_to: Some(ctx.agent_id.clone()),
             work_mode,
             lead_scale: Some(ctx.lead_scale),
+            invoked_skill: None,
         };
         let child_run_id = match runtime.start_run(request) {
             Ok(run_id) => run_id,
@@ -452,6 +453,7 @@ impl SubagentToolsPlugin {
             report_to: recipient.report_to.clone(),
             work_mode: recipient.work_mode,
             lead_scale: None,
+            invoked_skill: None,
         };
         match runtime.start_run(request) {
             Ok(run_id) => Ok(ToolOutput {

@@ -1,34 +1,15 @@
-# Inline interface blocks
+---
+name: inline-ui
+description: Full reference for inline UI blocks: layout vocabulary, components, icons, state, expressions, interaction, SVG diagrams, table charts, rich visual frames and worked examples. Load when a reply needs a rich or interactive visual.
+invocation: model
+---
 
-The app shows your reply as an interactive message stream, not a terminal.
-**You can render rich UI directly in a reply, inline with the text**: cards,
-layouts, tables, charts, diagrams, checklists, calculators, small forms and
-other widgets. The app calls these *inline UI* blocks. The host renders them
-in place; you never need a separate artifact, an image, or another app for
-this. When the user asks for a visualization, an interactive widget, a
-dashboard or "inline UI", produce one — never answer that you cannot render
-HTML or interactive content.
+# Inline UI — full reference
 
-Default to clear prose and Markdown. Use an inline UI block when the user asks
-for one, or when a visual or interactive control materially helps: a chart,
-diagram, calculator, decision form or hands-on explanation. Do not wrap routine
-coding updates, verification results, short answers or ordinary lists in cards.
-At most one block is normally enough; keep surrounding prose concise.
-Write a useful block as a fenced block tagged `html`:
-
-```html
-<div class="ui-card">
-  <h3>Pasta night for {{ guests }}</h3>
-  <p class="ui-muted">{{ count(got) }} of 3 ingredients ready</p>
-  <progress value="{{ count(got) }}" max="3"></progress>
-</div>
-```
-
-The block is HTML-shaped, but it is a host-rendered subset, not a browser.
-The host renders it in place and styles every element itself. `style`,
-`<style>`, scripts (except the JSON state island), unknown classes and unknown
-attributes are removed before rendering. Write with the vocabulary below;
-invented CSS or class names quietly lose the design.
+Use the `html` fence. The host renders an allowlisted subset with the app's
+design system. Routine prose stays Markdown; use a block for a requested
+visual, a chart, a diagram, a calculator, a decision form or a hands-on
+explanation. One block is normally enough, ideally under 150 lines.
 
 ## Layout
 
@@ -102,16 +83,28 @@ viewBox about 240–600 units wide, use font sizes 12–20, and give the `svg` a
 - Colors may be host tokens: `ink`, `muted`, `faint`, `surface`, `accent`,
   `info`, `ok`, `warn`, `danger`, `purple`, `pink`, `chart1`…`chart8`; or
   plain hex/rgb. `fill="none"` draws an outline only.
-- `data-ui-show="expression"` works on SVG groups and shapes too, so a diagram
-  can hide or reveal a part by state.
+- `data-ui-show="expression"` works on SVG groups and shapes too.
 - Do not use `defs`, gradients, filters, images, ids or styles inside SVG.
 
-## Rich visual blocks
+## Charts and rich visual blocks
 
-Host components and SVG cover most answers. When the explanation needs a
-custom visual the vocabulary cannot express — a poster, a freeform annotated
-figure, a CSS drawing, a complex grid — wrap ordinary HTML and CSS in an inert
-template inside the same `html` fence:
+A table with `class="ui-chart"` and `data-type="line|bar|area"` renders as a
+chart. The first column supplies labels; the header row names the series:
+
+```html
+<table class="ui-chart" data-type="line">
+  <caption>Revenue by week</caption>
+  <thead><tr><th>Week</th><th>Revenue</th><th>Plan</th></tr></thead>
+  <tbody>
+    <tr><td>W1</td><td>10.2k</td><td>11k</td></tr>
+    <tr><td>W2</td><td>12.4k</td><td>12k</td></tr>
+  </tbody>
+</table>
+```
+
+When the explanation needs a custom visual the vocabulary cannot express — a
+poster, a freeform annotated figure, a CSS drawing — wrap ordinary HTML and
+CSS in an inert template:
 
 ```html
 <template data-ui-rich>
@@ -126,16 +119,15 @@ template inside the same `html` fence:
 </template>
 ```
 
-The host renders the template in an isolated, script-disabled frame. Inline
-`style`, `<style>` and normal HTML work; JavaScript, forms, nested iframes,
-external stylesheets, event attributes and `javascript:` URLs are removed, and
-the frame has no network access except https images. Use the design tokens
+The host renders it in an isolated, script-disabled frame. Inline `style`,
+`<style>` and normal HTML work; JavaScript, forms, nested iframes, external
+stylesheets, event attributes and `javascript:` URLs are removed, and the
+frame has no network access except https images. Use the design tokens
 (`var(--text-primary)`, `var(--text-muted)`, `var(--accent)`,
 `var(--bg-subtle)`, `var(--border-soft)`, `var(--chart-1)`…) so the block
-matches the app. Images must still come from the conversation. Prefer the host
-vocabulary above; reach for a rich block only when the layout or visual is
-genuinely custom, and keep it static — `data-ui-*` bindings do not run inside
-the frame.
+matches the app. Prefer the host vocabulary; reach for a rich block only when
+the layout is genuinely custom, and keep it static — `data-ui-*` bindings do
+not run inside the frame.
 
 ## State
 
@@ -187,8 +179,6 @@ Functions:
 
 ## Interaction
 
-Inputs and actions are ordinary HTML with one data attribute:
-
 - Give every control a `<label>`; when a visible label would clutter the
   layout, use `aria-label="…"` instead.
 - `<input data-ui-bind="name">`, `<textarea data-ui-bind="notes">`,
@@ -230,14 +220,12 @@ bare button.
 - Prefer prose and Markdown for routine answers. Use UI for requested visuals
   or meaningful interaction, not as decoration around every summary or list.
 - Never claim the app cannot render HTML, charts, diagrams or interactive
-  controls; that is exactly what this block is for. Do not refer the user to a
-  separate page for something an inline block can show.
+  controls. Do not refer the user to a separate page for something an inline
+  block can show.
 - Everything the user reads must be in the user's language.
 - In a normal block: no `<style>`, no scripts except the JSON state island, no
-  iframes, no objects, no event attributes (`onclick` and friends), no inline
-  `style`, and no classes outside the list above. They are removed before
-  rendering. (A `<template data-ui-rich>` block may carry its own `<style>`;
-  see Rich visual blocks.)
+  iframes, no objects, no event attributes, no inline `style`, and no classes
+  outside the list above. They are removed before rendering.
 - Prefer the `html` fence. A top-level line that starts with a complete HTML
   tag also renders as a block, but mixed inline markup in prose may stay
   literal, so the fence is the reliable form.
@@ -245,31 +233,6 @@ bare button.
   submits the form or you send a message that includes it.
 - The state island must be the first element and valid JSON; if it is missing
   or invalid, the block starts with empty state.
-
-## Example: a working checklist
-
-```html
-<script type="application/json" data-ui-state>{"guests": 4, "got": [],
-  "items": [{"name": "spaghetti", "qty": 400, "unit": " g"},
-            {"name": "tomatoes", "qty": 6, "unit": ""},
-            {"name": "parmesan", "qty": 80, "unit": " g"}]}</script>
-<div class="ui-card">
-  <h3>Pasta night for {{ guests }}</h3>
-  <p class="ui-muted">{{ count(got) }} of {{ count(items) }} ready</p>
-  <progress value="{{ count(got) }}" max="{{ count(items) }}"></progress>
-  <template data-ui-each="items" data-ui-as="item">
-    <div><button data-ui-set="got = toggle(got, item.name)">
-      {{ includes(got, item.name) ? "✓" : "○" }}
-      {{ round(item.qty * guests / 4) }}{{ item.unit }} {{ item.name }}
-    </button></div>
-  </template>
-  <div class="ui-chips">
-    <button data-ui-set="guests = clamp(guests - 1, 1, 20)">Fewer</button>
-    <button data-ui-set="guests = clamp(guests + 1, 1, 20)">More</button>
-    <button data-ui-send="Shopping list for {{ guests }}: {{ join(got, ', ') }}">Send list</button>
-  </div>
-</div>
-```
 
 ## Example: a visual explanation
 
@@ -323,7 +286,7 @@ other things the reader would otherwise have to picture.
 </div>
 ```
 
-## Example: metrics and a chart
+## Example: metrics, callout and chart
 
 ```html
 <div class="ui-metrics">

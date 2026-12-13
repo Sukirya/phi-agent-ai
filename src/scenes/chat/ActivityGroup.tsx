@@ -4,7 +4,7 @@
 
 import { For, Show, createMemo, createSignal } from "solid-js";
 import type { ToolResultInfo } from "../../components/artifact";
-import { RippleDots } from "../../components/RippleDots";
+import { RippleDots } from "@rya-ui/solid";
 import {
   IconAlert,
   IconBrain,

@@ -85,6 +85,19 @@ Commands:
   memory dream [--project ID] [--instructions TEXT] [--max-transcripts N]
       [--dry-run|--apply] | --status
   memory stats
+  plugins list
+  plugins show <plugin-id>
+  plugins enable|disable <plugin-id>
+  plugins trust|untrust <plugin-id>
+  plugins install <directory>
+  plugins uninstall <plugin-id>
+  connectors list
+  connectors begin <plugin-id> <connector-id> [--label TEXT]
+  connectors complete <plugin-id> <connector-id> --attempt ID
+      [--code CODE] [--field key=value]... [--label TEXT]
+  connectors status <attempt-id>
+  connectors disconnect <plugin-id> <connection-id>
+  connectors test <plugin-id> <connector-id> <connection-id>
 
 Global options:
   --data-dir DIR    default $PHI_DATA_DIR or ./.phi

@@ -1,6 +1,6 @@
 # 0003. 共享内核采用 Rust，外壳采用 TypeScript
 
-- 状态：已接受
+- 状态：部分被取代（[0018](0018-native-shell-ui.md) 更新桌面与 Android 外壳选型，Rust 内核与插件决定继续有效）
 - 日期：2026-11-08
 - 决策者：Sukirya
 
