@@ -322,11 +322,6 @@ pub enum DomainEvent {
         evidence: String,
     },
 
-    UiViewUpdated {
-        run_id: String,
-        view: Value,
-    },
-
     ApprovalRequested {
         approval_id: String,
         invocation_id: String,

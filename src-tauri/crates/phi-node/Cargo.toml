@@ -9,7 +9,13 @@ phi-kernel = { path = "../phi-kernel" }
 phi-domain = { path = "../phi-domain" }
 phi-contracts = { path = "../phi-contracts" }
 phi-adapters = { path = "../phi-adapters" }
-phi-plugins = { path = "../phi-plugins" }
+phi-gateway = { path = "../phi-gateway" }
+phi-session = { path = "../phi-session" }
+phi-tools = { path = "../phi-tools" }
+phi-memory = { path = "../phi-memory" }
+phi-auxiliary = { path = "../phi-auxiliary" }
+phi-extensions = { path = "../phi-extensions" }
+phi-runtime = { path = "../phi-runtime" }
 phi-i18n = { path = "../phi-i18n" }
 serde = { workspace = true }
 serde_json = { workspace = true }

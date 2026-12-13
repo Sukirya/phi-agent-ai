@@ -59,6 +59,36 @@ pub struct ToolDefinition {
     pub deferred: bool,
 }
 
+impl ToolDefinition {
+    pub fn new(
+        id: &str,
+        description: &str,
+        properties: Value,
+        required: Vec<&str>,
+        side_effect: SideEffect,
+        capabilities: Vec<ToolCapability>,
+    ) -> Self {
+        Self {
+            id: id.to_string(),
+            name: id.to_string(),
+            description: description.to_string(),
+            input_schema: serde_json::json!({
+                "type": "object",
+                "properties": properties,
+                "required": required,
+            }),
+            side_effect,
+            capabilities,
+            deferred: false,
+        }
+    }
+
+    pub fn deferred(mut self) -> Self {
+        self.deferred = true;
+        self
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct ToolCall {
     pub id: String,

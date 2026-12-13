@@ -19,8 +19,8 @@ use phi_contracts::stream::ModelStreamEvent;
 use phi_domain::memory::MemoryRecord;
 use phi_domain::message::{ContentBlock, Role};
 use phi_domain::view::{PendingApprovalView, SessionSummary, SessionView};
+use phi_extensions::PluginUiContribution;
 use phi_node::{Bootstrap, SendResult, SessionDetail};
-use phi_plugins::plugin_system::PluginUiContribution;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
