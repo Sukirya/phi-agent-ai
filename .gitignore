@@ -1,8 +1,3 @@
-# ─────────────────────────────────────────────────────────────
-# Whitelist mode: ignore everything by default and opt in only the
-# files that belong in version control. When adding a new top-level
-# file or directory, add a matching ! rule here.
-# ─────────────────────────────────────────────────────────────
 /*
 
 # Repository metadata
@@ -12,8 +7,6 @@
 !/eslint.config.js
 !/.prettierrc.json
 !/.prettierignore
-!/AGENT.md
-!/CLAUDE.md
 !/.github/
 !/.github/**
 !/LICENSE
@@ -21,8 +14,6 @@
 !/README.zh-CN.md
 !/CONTRIBUTING.md
 !/SECURITY.md
-!/docs/
-!/docs/**
 
 # Frontend
 !/package.json
