@@ -189,7 +189,9 @@ export function ProviderEditor(props: ProviderEditorProps) {
     try {
       const [suggested] = await describeModels([id]);
       if (suggested) spec = mergeSuggestion(spec, suggested);
-    } catch {}
+    } catch {
+      // Advisory metadata only.
+    }
     setModels((list) => [...list, { ...spec, enabled: true }]);
     setNewModelId("");
     setAddingModel(false);

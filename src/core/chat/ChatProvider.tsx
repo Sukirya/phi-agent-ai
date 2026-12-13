@@ -160,7 +160,9 @@ export function ChatProvider(props: { children: JSX.Element }) {
     updateFusion(enabled);
     try {
       localStorage.setItem("phi.fusion", String(enabled));
-    } catch {}
+    } catch {
+      // Best-effort persistence.
+    }
   };
 
   createEffect(

@@ -59,7 +59,9 @@ function writeStored(next: Prefs) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {}
+  } catch {
+    // Private mode or storage unavailable: keep in memory for this session.
+  }
 }
 
 const initial = readStored();

@@ -288,9 +288,6 @@ export const messages = {
   "status.waitingApproval": ["Waiting for approval", "等待审批"],
 
   // ── format ──
-  "format.justNow": ["just now", "刚刚"],
-  "format.minutesAgo": ["{count}m ago", "{count} 分钟前"],
-  "format.hoursAgo": ["{count}h ago", "{count} 小时前"],
   "format.thoughtAWhile": ["Thought for a while", "思考了一会儿"],
   "format.thoughtFor": ["Thought for {duration}", "思考用时 {duration}"],
 

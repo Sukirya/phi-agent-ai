@@ -25,14 +25,14 @@ pdf-extract = "0.12.1"
 # Android has no OpenSSL in the NDK, so cross-compilation uses rustls there.
 # Desktop keeps native-tls (Schannel on Windows, system TLS elsewhere).
 [target.'cfg(target_os = "android")'.dependencies]
-reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream"] }
+reqwest = { version = "0.13", default-features = false, features = ["http2", "json", "rustls", "stream"] }
 flate2 = "1"
 tar = "0.4"
 jni = "0.22"
 ndk-context = "0.1"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls", "stream"] }
+reqwest = { version = "0.13", default-features = false, features = ["http2", "json", "native-tls", "stream"] }
 
 # Process-group termination on Unix (including Android).
 [target.'cfg(unix)'.dependencies]

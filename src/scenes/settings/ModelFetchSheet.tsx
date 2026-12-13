@@ -48,7 +48,9 @@ export function ModelFetchSheet(props: {
       if (unique.length > 0) {
         try {
           described = await describeModels(unique);
-        } catch {}
+        } catch {
+          // Catalogue metadata is advisory only.
+        }
       }
 
       const byKey = new Map(described.map((spec) => [normalizeModelId(spec.id), spec]));

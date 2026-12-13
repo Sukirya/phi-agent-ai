@@ -46,7 +46,9 @@ function readStoredSelection(): ModelSelection | null {
 function writeStoredSelection(selection: ModelSelection) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(selection));
-  } catch {}
+  } catch {
+    // Best-effort persistence.
+  }
 }
 
 function findEnabledModel(providers: readonly ProviderView[], providerId: string, modelId: string) {
