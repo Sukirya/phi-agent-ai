@@ -84,43 +84,45 @@ test("background setting rolls back when persistence fails", async () => {
   expect(control.checked).toBe(false);
 });
 
-test("drawer touch release leaves momentum and snapping to the browser", async () => {
+test("drawer touch gestures open and close via transform state without rAF scrolling", async () => {
   mocks.push(spyOn(env, "frame").mockReturnValue("stack"));
   await mountApp();
-  const scroller = host.querySelector<HTMLDivElement>(".drawer-scroller")!;
+  const root = host.querySelector<HTMLDivElement>(".stack-frame")!;
   const pane = host.querySelector<HTMLElement>(".drawer-pane")!;
+  const stage = host.querySelector<HTMLElement>(".stage-pane")!;
   Object.defineProperty(pane, "offsetWidth", { configurable: true, value: 320 });
-  const scrollTo = spyOn(scroller, "scrollTo");
   const requestFrame = spyOn(globalThis, "requestAnimationFrame").mockReturnValue(1);
-  mocks.push(scrollTo, requestFrame);
+  mocks.push(requestFrame);
   const touch = (type: string, x: number, y: number) => {
-    const event = new Event(type, { bubbles: true });
+    const event = new Event(type, { bubbles: true, cancelable: true });
     const points = [{ clientX: x, clientY: y }];
     Object.defineProperties(event, {
-      touches: { value: type === "touchstart" ? points : [] },
+      touches: { value: type === "touchend" || type === "touchcancel" ? [] : points },
       changedTouches: { value: points },
     });
-    scroller.dispatchEvent(event);
+    stage.dispatchEvent(event);
   };
 
-  // Model native movement without asking the DOM emulator to implement inertia.
-  for (const [from, to, left, next, end] of [
-    [60, 230, 320, 150, "touchend"],
-    [250, 80, 0, 170, "touchend"],
-    [60, 230, 320, 150, "touchcancel"],
-  ] as const) {
-    scroller.scrollLeft = left;
-    touch("touchstart", from, 400);
-    scroller.scrollLeft = next;
-    touch(end, to, 400);
-    expect(requestFrame).not.toHaveBeenCalled();
-    expect(scrollTo).not.toHaveBeenCalled();
-    expect(scroller.style.scrollSnapType).not.toBe("none");
-  }
+  // Horizontal right swipe opens the drawer.
+  touch("touchstart", 40, 400);
+  touch("touchmove", 180, 402);
+  expect(root.hasAttribute("data-dragging")).toBe(true);
+  touch("touchend", 180, 402);
+  expect(root.hasAttribute("data-dragging")).toBe(false);
+  expect(root.hasAttribute("data-open")).toBe(true);
+
+  // Horizontal left swipe closes the drawer.
+  touch("touchstart", 260, 400);
+  touch("touchmove", 100, 402);
+  touch("touchend", 100, 402);
+  expect(root.hasAttribute("data-open")).toBe(false);
+
+  // Vertical swipe does not open the drawer.
   touch("touchstart", 60, 400);
-  touch("touchend", 62, 600);
+  touch("touchmove", 62, 560);
+  touch("touchend", 62, 560);
+  expect(root.hasAttribute("data-open")).toBe(false);
   expect(requestFrame).not.toHaveBeenCalled();
-  expect(scrollTo).not.toHaveBeenCalled();
 });
 
 test("provider draft and input identity survive headers typing and both frames", async () => {

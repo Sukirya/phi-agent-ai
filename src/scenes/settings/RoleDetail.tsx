@@ -1,9 +1,3 @@
-// Role detail editor wired to the real Rust commands for:
-//   - image generation (`get_image_status`, `configure_image`)
-//   - decision model (`get_decision_status`, `configure_decision`, `test_decision`)
-//   - auxiliary roles (`list_auxiliary_roles`, `set_auxiliary_role`, `clear_auxiliary_role`)
-// Always displays backend `reason` verbatim instead of inventing readiness.
-
 import {
   Button,
   FieldRow,
@@ -126,8 +120,6 @@ export function RoleDetail(props: { roleId: RoleId; page: Page }) {
     </Switch>
   );
 }
-
-/* ── Image generation role ────────────────────────────────────────── */
 
 function ImageRoleDetail(props: { page: Page }) {
   const spec = roleSpec("image");
@@ -344,8 +336,6 @@ function ImageRoleDetail(props: { page: Page }) {
     </SettingsPage>
   );
 }
-
-/* ── Decision model role ──────────────────────────────────────────── */
 
 function DecisionRoleDetail(props: { page: Page }) {
   const spec = roleSpec("decision");
@@ -634,11 +624,9 @@ function DecisionRoleDetail(props: { page: Page }) {
   );
 }
 
-/* ── Text auxiliary role ──────────────────────────────────────────── */
-
 function AuxiliaryRoleDetail(props: { roleId: RoleId; page: Page }) {
   const chat = useChat();
-  // Navigation pages are immutable; the role id is fixed for this scene.
+
   const roleId = props.roleId;
   const spec = () => roleSpec(roleId);
   const [view, setView] = createSignal<AuxiliaryRoleView | null>(null);

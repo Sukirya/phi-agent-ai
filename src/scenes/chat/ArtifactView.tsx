@@ -1,8 +1,3 @@
-// Artifact viewer rendered as a right side panel in split and as a pushed
-// full-screen view in stack. Reads up to 1 MB from the workspace via
-// `read_artifact`; Markdown uses the safe renderer and HTML uses the
-// script-disabled RichSandbox.
-
 import { Button, IconButton, Spinner, toast } from "@rya-ui/solid";
 import { Match, Show, Switch, createMemo, createResource, onCleanup } from "solid-js";
 import { env } from "../../app/env";

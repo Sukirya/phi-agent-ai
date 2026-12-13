@@ -1,7 +1,3 @@
-// Live model discovery sheet: fetch the provider's model list, enrich it with
-// catalogue metadata, and add the chosen models to the editor draft. The sheet
-// owns fetching/selection state; the editor owns saving and the model draft.
-
 import { env } from "../../app/env";
 import { Modal } from "../../components/Modal";
 import { Dynamic } from "solid-js/web";
@@ -52,9 +48,7 @@ export function ModelFetchSheet(props: {
       if (unique.length > 0) {
         try {
           described = await describeModels(unique);
-        } catch {
-          // Catalogue metadata is advisory only.
-        }
+        } catch {}
       }
 
       const byKey = new Map(described.map((spec) => [normalizeModelId(spec.id), spec]));
@@ -99,7 +93,6 @@ export function ModelFetchSheet(props: {
     () => new Set(props.existing.map((model) => normalizeModelId(model.id))),
   );
 
-  // Only selected models that are not already in the draft can be added.
   const selectedCount = () =>
     rows().filter((row) => {
       const key = normalizeModelId(row.id);

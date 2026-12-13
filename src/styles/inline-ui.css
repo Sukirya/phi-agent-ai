@@ -1,6 +1,3 @@
-/* Inline interface blocks (RichHtml / InlineChart / RichSandbox) styled
- * against the UI v2 token system. */
-
 @layer scene {
   .inline-ui {
     margin: var(--s-2) 0;
@@ -171,7 +168,7 @@
     font-size: var(--text-xs);
     color: var(--text-3);
   }
-  /* ── Layout primitives ──────────────────────────────────────────── */
+
   .inline-ui .ui-col,
   .inline-ui .ui-row,
   .inline-ui .ui-box {
@@ -273,7 +270,6 @@
     border-top: 1px solid var(--line);
   }
 
-  /* ── Tones & typography attributes ──────────────────────────────── */
   .inline-ui [data-tone="ink"] {
     color: var(--text);
   }
@@ -368,7 +364,6 @@
     text-align: right;
   }
 
-  /* ── Figures, icons, carousels, sandbox ─────────────────────────── */
   .inline-ui .ui-figure {
     display: flex;
     flex-direction: column;
@@ -451,7 +446,6 @@
     object-fit: contain;
   }
 
-  /* ── Composition blocks ─────────────────────────────────────────── */
   .inline-ui .ui-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -642,7 +636,6 @@
     cursor: pointer;
   }
 
-  /* ── Form controls inside inline UI ─────────────────────────────── */
   .inline-ui form {
     display: flex;
     flex-direction: column;
@@ -770,7 +763,6 @@
     margin: 8px auto;
   }
 
-  /* ── Charts ─────────────────────────────────────────────────────── */
   .inline-ui .ui-chart-figure {
     display: flex;
     flex-direction: column;
@@ -811,7 +803,6 @@
     border-radius: 2px;
   }
 
-  /* ── Layout attribute overrides ─────────────────────────────────── */
   .inline-ui [data-gap="0"] {
     gap: 0;
   }

@@ -1,6 +1,3 @@
-// Model roles overview: merges image generation, decision model, and the three
-// auxiliary roles into one scannable list backed by real node status queries.
-
 import { ListGroup, NavRow, Spinner } from "@rya-ui/solid";
 import { For, Show, createResource } from "solid-js";
 import { nav, type RoleId } from "../../app/nav";

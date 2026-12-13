@@ -1,7 +1,3 @@
-// User preferences synchronized with the Rust node (Bootstrap.preferences +
-// language) and cached in localStorage so the first paint matches the last
-// session before bootstrap arrives.
-
 import { createSignal } from "solid-js";
 import {
   normalizeSendKey,
@@ -63,9 +59,7 @@ function writeStored(next: Prefs) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Private mode or storage unavailable: keep in memory for this session.
-  }
+  } catch {}
 }
 
 const initial = readStored();
@@ -83,7 +77,6 @@ export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]) {
   writeStored(next);
 }
 
-/** Reconcile cached UI preferences with the node's durable Bootstrap snapshot. */
 export function syncPrefsFromBootstrap(bootstrap: Bootstrap) {
   const next: Prefs = {
     theme: normalizeTheme(bootstrap.preferences.theme),

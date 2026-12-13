@@ -116,8 +116,8 @@ export const messages = {
   ],
   "chat.retryError": ["Request failed", "请求出错"],
   "chat.retryCountdown": [
-    "Retry {attempt}/5 in {seconds}s",
-    "将在 {seconds} 秒后重试（{attempt}/5）",
+    "Retry {attempt}/11 in {seconds}s",
+    "将在 {seconds} 秒后重试（{attempt}/11）",
   ],
   "chat.retryWaiting": ["Retrying, waiting for response…", "重试中，等待响应…"],
   "chat.waiting": ["Waiting for the model…", "正在等待模型响应…"],
@@ -370,8 +370,8 @@ export const messages = {
   ],
   "settings.androidBackground": ["Enable background running (Beta)", "启用后台运行模式（Beta）"],
   "settings.androidBackgroundHint": [
-    "Off by default. Uses an Android foreground service for new tasks; may increase battery use and cannot guarantee execution while locked. If sending fails, turn this off. Existing protected tasks keep their service until they finish.",
-    "默认关闭。为新任务启用 Android 前台服务，可能增加耗电，不能保证锁屏后持续运行。若发送失败，请关闭此项。已受保护的任务会保留服务直到结束。",
+    "Off by default. Keeps the CPU awake with an Android foreground service while agent tasks run. This increases battery use; Android or device power settings can still restrict network access. If sending fails, turn this off. Existing protected tasks keep their service until they finish.",
+    "默认关闭。Agent 任务运行时，Android 前台服务会保持 CPU 唤醒，因此会增加耗电；Android 或设备省电设置仍可能限制网络访问。若发送失败，请关闭此项。已受保护的任务会保留服务直到结束。",
   ],
   "settings.androidBackgroundGroup": ["Android background running", "Android 后台运行"],
   "settings.title": ["Settings", "设置"],

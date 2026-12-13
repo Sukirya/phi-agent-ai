@@ -1,5 +1,3 @@
-// Split sidebar navigation when Settings takes over the window.
-
 import { For } from "solid-js";
 import { nav, type SectionId } from "../../app/nav";
 import {

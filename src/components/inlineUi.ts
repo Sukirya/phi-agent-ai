@@ -1,12 +1,3 @@
-// Splits streamed assistant text into plain prose and `html` segments so the
-// live transcript can render an interface block as soon as it arrives.
-// Fenced `html` blocks and top-level raw HTML blocks are both recognized, so
-// the live stream follows the same rules as the durable Markdown renderer.
-//
-// The splitter is incremental: a live stream only appends text, so only the
-// newly arrived lines are classified. The pure `splitInlineUi` entry point
-// keeps the whole-string semantics for callers and tests.
-
 import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
 import { startsHtmlBlock } from "./markdown/parse";
 
@@ -23,18 +14,11 @@ function isClosingFence(line: string, marker: string, length: number): boolean {
   return true;
 }
 
-/** True when appended text may open a fence or a raw HTML block. Once a block
- * exists the splitter keeps parsing; this is only the plain-text fast path. */
 function hasMarkup(value: string, from: number): boolean {
   const tail = value.slice(Math.max(0, from - 4));
   return tail.includes("```") || tail.includes("~~~") || /(?:^|\n)[ \t]{0,3}<[A-Za-z!/]/.test(tail);
 }
 
-/**
- * Stateful line scanner. `update` is O(new characters) for appended text;
- * it reparses from the start only when the stream is replaced or markup first
- * appears (the no-markup fast path is plain text).
- */
 export function createInlineUiSplitter() {
   let source = "";
   let consumed = 0;
@@ -81,7 +65,6 @@ export function createInlineUiSplitter() {
       return;
     }
     if (mode === "raw") {
-      // CommonMark HTML blocks end at the first blank line.
       if (!value.trim()) {
         flushHtml();
         mode = "prose";
@@ -102,8 +85,6 @@ export function createInlineUiSplitter() {
         flushProse();
         mode = "fence";
       } else {
-        // A non-HTML fence stays prose; its contents must never be mistaken
-        // for an interface block.
         prose.push(value);
         mode = "code";
       }
@@ -120,7 +101,6 @@ export function createInlineUiSplitter() {
     prose.push(value);
   }
 
-  /** Render the current state plus the still-growing last line. */
   function snapshot(): InlineUiSegment[] {
     const out = segments.slice();
     const partial = line.replace(/\r$/, "");
@@ -172,8 +152,7 @@ export function createInlineUiSplitter() {
           consumed = next.length;
           return [{ kind: "text", text: next }];
         }
-        // Markup appeared: rebuild from the beginning so earlier plain text
-        // and the new block are split at the right boundary.
+
         reset();
         parsing = true;
       }
@@ -200,11 +179,6 @@ export function splitInlineUi(text: string): InlineUiSegment[] {
   return createInlineUiSplitter().update(text);
 }
 
-/**
- * Coalesce a rapid signal into at most one update per `interval` ms. The
- * first change after an idle period is immediate; the last value always lands
- * within one interval. Used for streamed text and inline HTML parsing.
- */
 export function createCoalesced<T>(source: () => T, interval = 64): Accessor<T> {
   const [value, setValue] = createSignal<T>(source());
   let timer: number | undefined;

@@ -1,6 +1,3 @@
-// Memory settings section: stats summary, BM25 search, quick-add form, and
-// stored fact list with scope/trust/state/redacted badges and confirmed delete.
-
 import {
   Button,
   IconButton,

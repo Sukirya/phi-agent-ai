@@ -1,9 +1,3 @@
-/* Sessions sidebar/drawer + Chat scene, transcript, prose, activity,
- * approvals, artifacts, message images, composer, model menu, context meter. */
-
-/* Breathing value for the still-growing tail of a streaming reply. Registered
- * so it can be animated on the row and read by the tail block, which Solid
- * re-creates as text arrives; the animation itself never restarts. */
 @property --stream-pulse {
   syntax: "<number>";
   inherits: true;
@@ -37,7 +31,6 @@
     interpolate-size: allow-keywords;
   }
 
-  /* ── Sessions sidebar & drawer ──────────────────────────────────── */
   .sidebar {
     display: flex;
     flex-direction: column;
@@ -359,7 +352,6 @@
     gap: 8px;
   }
 
-  /* ── Chat scene layout ──────────────────────────────────────────── */
   .chat-scene {
     display: flex;
     flex-direction: column;
@@ -396,7 +388,6 @@
     font-size: var(--text-sm);
   }
 
-  /* ── Chat top bar ───────────────────────────────────────────────── */
   .chat-topbar {
     display: flex;
     align-items: center;
@@ -473,7 +464,6 @@
     flex-shrink: 0;
   }
 
-  /* ── Empty chat state ───────────────────────────────────────────── */
   .empty-chat {
     flex: 1;
     min-height: 0;
@@ -573,7 +563,6 @@
     line-height: var(--leading-ui);
   }
 
-  /* ── Transcript scroller & virtualization ───────────────────────── */
   .transcript-shell {
     display: flex;
     flex-direction: column;
@@ -588,8 +577,7 @@
     width: 100%;
     height: 100%;
     overflow-y: auto;
-    /* An opaque scroll surface lets Chromium composite the whole transcript,
-     * keeping separately composited cards and icons in step with the text. */
+
     background: var(--bg);
     contain: layout paint;
     overscroll-behavior: contain;
@@ -650,7 +638,6 @@
     height: 18px;
   }
 
-  /* ── User message row & images ──────────────────────────────────── */
   .row-user {
     display: flex;
     flex-direction: column;
@@ -695,14 +682,13 @@
     overscroll-behavior-x: contain;
     padding-block: 4px;
   }
-  .user-image-strip .message-image--thumbnail,
-  .composer-gallery .message-image--thumbnail {
+  .user-image-strip .message-image--thumbnail {
     width: 88px;
     height: 88px;
     flex-shrink: 0;
     border-radius: 16px;
   }
-  /* Native scroll chaining must not turn a code or gallery swipe into navigation. */
+
   pre,
   .composer-gallery,
   .composer-attachments {
@@ -754,7 +740,6 @@
     }
   }
 
-  /* ── Assistant prose ────────────────────────────────────────────── */
   .row-assistant {
     width: 100%;
   }
@@ -889,16 +874,13 @@
     overflow-wrap: normal;
   }
 
-  /* ── Streaming reply ────────────────────────────────────────────── */
   .row-streaming {
     animation: msg-in var(--dur-enter) var(--ease-out) both;
   }
   .row-streaming > .inline-ui {
     animation: msg-in var(--dur-enter) var(--ease-out) both;
   }
-  /* The still-growing tail breathes while the reply streams. The value is
-   * driven from the row, so text nodes that Solid re-creates keep animating
-   * instead of restarting the loop. Opacity-only: reduced motion keeps it. */
+
   .row-streaming:not([data-ended]) {
     animation:
       msg-in var(--dur-enter) var(--ease-out) both,
@@ -917,7 +899,6 @@
     }
   }
 
-  /* A Markdown block that stops being the growing tail settles softly. */
   .stream-block[data-settled] {
     animation: stream-settle 260ms var(--ease-out) both;
   }
@@ -927,7 +908,6 @@
     }
   }
 
-  /* ── Ripple dots: waiting for the model / a running tool ────────── */
   .ripple-dots {
     display: inline-flex;
     align-items: center;
@@ -961,7 +941,7 @@
       transform: translateY(-2.5px) scale(1);
     }
   }
-  /* Reduced motion keeps the opacity wave and drops the float. */
+
   :root[data-motion="reduced"] .ripple-dots > span {
     animation-name: ripple-dot-fade;
   }
@@ -984,7 +964,6 @@
     animation: msg-in var(--dur-enter) var(--ease-out) both;
   }
 
-  /* ── Activity group (<details> + ::details-content) ─────────────── */
   .activity {
     color: var(--text-3);
   }
@@ -1118,7 +1097,7 @@
   .step-summary::-webkit-details-marker {
     display: none;
   }
-  /* Same open/close height transition as the outer activity group. */
+
   .step-details::details-content {
     block-size: 0;
     opacity: 0;
@@ -1201,11 +1180,15 @@
     color: var(--text-2);
     background: var(--fill);
   }
+  .math-inline {
+    contain: layout style;
+  }
   .math-display {
     display: block;
     max-width: 100%;
     overflow-x: auto;
     padding: 8px 0;
+    contain: layout style;
   }
   .mermaid-diagram {
     margin: 12px 0;
@@ -1242,7 +1225,6 @@
     }
   }
 
-  /* ── Approval card ──────────────────────────────────────────────── */
   .approval-card {
     padding: 14px 16px;
     border-radius: 16px;
@@ -1363,7 +1345,6 @@
     flex-shrink: 0;
   }
 
-  /* ── Artifact card & viewer ─────────────────────────────────────── */
   .artifact-card {
     display: flex;
     align-items: center;
@@ -1546,7 +1527,6 @@
     background: var(--surface);
   }
 
-  /* ── Notice rows ────────────────────────────────────────────────── */
   .row-notice {
     font-size: var(--text-sm);
     color: var(--text-2);
@@ -1628,15 +1608,12 @@
     line-height: 1.5;
   }
 
-  /* ── Composer ───────────────────────────────────────────────────── */
   .composer-wrap {
     width: 100%;
-    padding: 8px var(--gutter) calc(14px + var(--safe-bottom));
+    padding: 8px var(--gutter)
+      calc(8px + max(6px + var(--safe-bottom) - var(--ime-bottom, 0px), 0px));
     background: transparent;
     flex-shrink: 0;
-  }
-  :root[data-keyboard] .composer-wrap {
-    padding-bottom: 8px;
   }
   .composer {
     width: 100%;
@@ -1672,6 +1649,9 @@
     grid-template-rows: 1fr;
     opacity: 1;
   }
+  :root[data-motion="reduced"] .composer-additions-reveal {
+    transition: opacity 160ms var(--ease-out);
+  }
   .composer-additions-inner {
     min-height: 0;
     overflow: hidden;
@@ -1680,64 +1660,128 @@
     display: flex;
     gap: 10px;
     overflow-x: auto;
-    padding: 16px 0 4px;
-    min-height: 108px;
+    padding: 14px 2px 4px;
+    min-height: 122px;
+    scrollbar-width: none;
+  }
+  .composer-gallery::-webkit-scrollbar {
+    display: none;
+  }
+  .gallery-prompt {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 104px;
+    border-radius: var(--r-lg);
+    background: var(--fill);
   }
   .gallery-photo {
     position: relative;
-    flex: 0 0 88px;
-    height: 88px;
+    flex: 0 0 104px;
+    height: 104px;
     overflow: hidden;
-    border-radius: 16px;
+    border-radius: var(--r-md);
+    background: var(--fill);
     border: 2px solid transparent;
     padding: 0;
+    transition:
+      border-color var(--dur-hover) var(--ease-out),
+      transform var(--dur-press) var(--ease-out);
+  }
+  .gallery-photo:active:not(:disabled) {
+    transform: scale(0.96);
   }
   .gallery-photo[aria-pressed="true"] {
     border-color: var(--accent);
   }
   .gallery-photo img {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
   .gallery-check {
     position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 20px;
-    height: 20px;
-    border: 2px solid white;
-    border-radius: 50%;
-    background: rgb(0 0 0 / 0.3);
-    color: white;
-    display: grid;
-    place-items: center;
-    font-size: 12px;
+    top: 6px;
+    inset-inline-end: 6px;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #ffffff;
+    border-radius: var(--r-full);
+    background: rgb(0 0 0 / 0.28);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+      background-color var(--dur-hover) var(--ease-out),
+      border-color var(--dur-hover) var(--ease-out);
+  }
+  .gallery-check .lucide {
+    width: 13px;
+    height: 13px;
+    stroke-width: 2.6;
   }
   .gallery-photo[aria-pressed="true"] .gallery-check {
     background: var(--accent);
+    border-color: var(--accent);
   }
   .gallery-empty {
     align-self: center;
+    width: 100%;
+    text-align: center;
     font-size: var(--text-sm);
     color: var(--text-3);
-  }
-  :root[data-motion="reduced"] .composer-additions-reveal {
-    transition: opacity 160ms var(--ease-out);
   }
   .composer-additions {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    gap: 10px;
     max-width: var(--chat-max);
-    margin: 16px auto 0;
-    padding: 12px 0;
+    margin: 12px auto 0;
+    padding: 4px 0 8px;
   }
-  .composer-additions .btn {
-    min-height: 88px;
+  .attach-action {
+    display: flex;
     flex-direction: column;
+    align-items: center;
+    justify-content: center;
     gap: 8px;
+    min-height: 82px;
+    padding: 12px 8px;
     border-radius: var(--r-lg);
+    background: var(--fill);
+    color: var(--text);
+    transition:
+      background-color var(--dur-hover) var(--ease-out),
+      transform var(--dur-press) var(--ease-out);
+  }
+  .attach-action:hover {
+    background: var(--fill-hover);
+  }
+  .attach-action:active {
+    transform: scale(var(--press-scale));
+  }
+  .attach-action-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-full);
+    background: var(--surface);
+    color: var(--text-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-sm);
+  }
+  .attach-action-icon .lucide {
+    width: 18px;
+    height: 18px;
+  }
+  .attach-action-label {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    color: var(--text);
   }
   .composer-file {
     display: flex;
@@ -1942,7 +1986,6 @@
     transform: none !important;
   }
 
-  /* ── Model menu ─────────────────────────────────────────────────── */
   .model-menu-surface {
     min-width: 280px;
   }
@@ -2014,7 +2057,6 @@
     color: var(--text-3);
   }
 
-  /* Thinking effort stepper: ‹ High › */
   .effort-stepper {
     display: flex;
     align-items: center;
@@ -2056,7 +2098,6 @@
     color: var(--text);
   }
 
-  /* ── Context meter ──────────────────────────────────────────────── */
   .ctx-ring-btn {
     width: 30px;
     height: 30px;

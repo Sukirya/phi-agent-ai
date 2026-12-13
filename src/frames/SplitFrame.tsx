@@ -1,12 +1,3 @@
-// Split frame (wide viewport >= 760px).
-//
-// Projects the shared page stack into:
-//   - chat mode: collapsible session sidebar + chat scene + optional artifact side panel
-//   - settings mode: settings navigation sidebar + centered content column (<= 680px)
-//
-// Uses View Transitions for entering/leaving settings, drill-in/drill-out and
-// settings section switches; artifacts open and close in an inline side pane.
-
 import {
   Show,
   createEffect,
@@ -25,7 +16,6 @@ type TransitionKind =
 
 type ArtifactPage = Extract<Page, { kind: "artifact" }>;
 
-/** Sidebar order; a change of section is a content-panel transition. */
 const SECTION_ORDER: readonly SectionId[] = ["general", "providers", "roles", "memory"];
 
 function classifyTransition(from: readonly Page[], to: readonly Page[]): TransitionKind {
@@ -110,7 +100,6 @@ export function SplitFrame(props: SplitFrameProps) {
     return found?.kind === "artifact" ? found : null;
   });
 
-  // Keep the pane mounted for one exit transition when the page goes away.
   const [visibleArtifact, setVisibleArtifact] = createSignal<ArtifactPage | null>(null);
   const [artifactClosing, setArtifactClosing] = createSignal(false);
   let artifactTimer: number | undefined;

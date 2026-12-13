@@ -30,12 +30,13 @@ test("math delimiters preserve code and escaped currency", () => {
   expect(parseBlocks(["\\[x\\]"])).toEqual([{ kind: "math", source: "x" }]);
 });
 
-test("KaTeX renders inline and display math without trusted HTML commands", () => {
+test("KaTeX renders inline and display math without trusted HTML commands", async () => {
   mount(() =>
     createComponent(Markdown, {
       text: "$x^2$\n\n$$\\frac{1}{2}$$\n\n$\\href{javascript:alert(1)}{bad}$",
     }),
   );
+  await new Promise((resolve) => setTimeout(resolve, 20));
   expect(host.querySelectorAll(".katex").length).toBeGreaterThanOrEqual(2);
   expect(host.querySelector(".math-display .katex-display")).not.toBeNull();
   expect(host.querySelector('a[href^="javascript:"]')).toBeNull();

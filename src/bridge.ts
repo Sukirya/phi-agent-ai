@@ -1,9 +1,3 @@
-// Typed wrappers around the Tauri command/event boundary.
-//
-// The Rust side is the source of truth. DTOs in `src/types.ts` and
-// `src/core/settings/types.ts` re-export the generated bindings; regenerate them
-// with `cargo run -p phi-node --bin export-types` after changing a Rust DTO.
-
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
@@ -36,8 +30,6 @@ import type {
   ProviderView,
 } from "./core/settings/types";
 
-// ─────────────────────────── bootstrap / workspace ──────────────────────────
-
 export function getBootstrap(): Promise<Bootstrap> {
   return invoke<Bootstrap>("get_bootstrap");
 }
@@ -65,8 +57,6 @@ export function setAndroidBackgroundEnabled(enabled: boolean): Promise<UiPrefere
 export function setApprovalMode(mode: string): Promise<UiPreferences> {
   return invoke<UiPreferences>("set_approval_mode", { mode });
 }
-
-// ─────────────────────────── sessions / runs ────────────────────────────────
 
 export function createSession(title: string | null = null): Promise<SessionSummary> {
   return invoke<SessionSummary>("create_session", { title });
@@ -98,7 +88,6 @@ export function sendMessage(input: SendMessageInput): Promise<SendResult> {
   return invoke<SendResult>("send_message", input);
 }
 
-/** Upload a local image and bind it to a session (or to no session yet). */
 export function addImageAttachment(sessionId: string | null, path: string): Promise<ImageAsset> {
   return invoke<ImageAsset>("add_image_attachment", { sessionId, path });
 }
@@ -122,17 +111,14 @@ export function exportImageAsset(assetId: string, path: string): Promise<void> {
   return invoke("export_image_asset", { assetId, path });
 }
 
-/** A `data:<mime>;base64,...` URL for rendering a stored image asset. */
 export function imageAssetDataUrl(assetId: string): Promise<string> {
   return invoke<string>("image_asset_data_url", { assetId });
 }
 
-/** Preview content for a published artifact, read from the workspace. */
 export function readArtifact(path: string): Promise<ArtifactPreview> {
   return invoke<ArtifactPreview>("read_artifact", { path });
 }
 
-/** Absolute path of a published workspace file; the shell reveals it. */
 export function artifactAbsolutePath(path: string): Promise<string> {
   return invoke<string>("artifact_absolute_path", { path });
 }
@@ -149,12 +135,6 @@ export function cancelRun(runId: string): Promise<boolean> {
   return invoke<boolean>("cancel_run", { runId });
 }
 
-// ─────────────────────────── providers (settings) ───────────────────────────
-
-/**
- * Independent provider stores: the chat gateway also serves auxiliary roles,
- * while image generation and decisions bind to their own gateways.
- */
 export type Gateway = "main" | "image" | "decision";
 
 export function listProviders(gateway: Gateway): Promise<ProviderView[]> {
@@ -177,17 +157,13 @@ export function testProvider(gateway: Gateway, providerId: string): Promise<Prov
   return invoke<ProviderTestView>("test_provider", { providerId, gateway });
 }
 
-/** Live model ids from a saved provider, without persisting anything. */
 export function previewModels(gateway: Gateway, providerId: string): Promise<string[]> {
   return invoke<string[]>("preview_models", { providerId, gateway });
 }
 
-/** Catalogue suggestions for the given model ids. */
 export function describeModels(modelIds: string[]): Promise<ModelSpec[]> {
   return invoke<ModelSpec[]>("describe_models", { modelIds });
 }
-
-// ─────────────────────────── optional model surfaces ────────────────────────
 
 export function getImageStatus(): Promise<ImageStatus | null> {
   return invoke<ImageStatus | null>("get_image_status");
@@ -205,7 +181,6 @@ export function configureDecision(input: DecisionConfigInput): Promise<DecisionS
   return invoke<DecisionStatus>("configure_decision", { input });
 }
 
-/** Probe the decision endpoint with a fixed yes/no question. */
 export function testDecision(sample: string): Promise<DecisionResponse> {
   return invoke<DecisionResponse>("test_decision", { sample });
 }
@@ -225,12 +200,9 @@ export function clearAuxiliaryRole(role: string): Promise<boolean> {
   return invoke<boolean>("clear_auxiliary_role", { role });
 }
 
-/** Post-turn auxiliary work: titles and due memory maintenance. */
 export function settleAuxiliary(sessionId: string): Promise<void> {
   return invoke<void>("settle_auxiliary", { sessionId });
 }
-
-// ─────────────────────────── memory (settings) ──────────────────────────────
 
 export type AddMemoryScope = "user" | "project";
 
@@ -254,12 +226,9 @@ export function forgetMemories(ids: string[]): Promise<ForgetReport> {
   return invoke<ForgetReport>("forget_memories", { ids });
 }
 
-// ─────────────────────────── events ─────────────────────────────────────────
-
 export const PHI_EVENT = "phi://event";
 export const MODEL_STREAM_EVENT = "phi://model-stream";
 
-/** The durable domain event, narrowed to the fields the UI reads. */
 export type PhiEventPayload = {
   type?: string;
   runId?: string;
@@ -268,11 +237,10 @@ export type PhiEventPayload = {
   role?: string;
   threadId?: string | null;
   agentId?: string | null;
-  /** Session id, copied from the record's aggregate id. */
+
   sessionId?: string;
 };
 
-/** A durable event notification; the shell reacts by pulling a read model. */
 export function onPhiEvent(
   handler: (payload: PhiEventPayload | undefined) => void,
 ): Promise<UnlistenFn> {
@@ -286,7 +254,6 @@ export function onPhiEvent(
   });
 }
 
-/** A transient model delta for live rendering; never journaled. */
 export function onModelStream(handler: (event: ModelStreamEvent) => void): Promise<UnlistenFn> {
   return listen<ModelStreamEvent>(MODEL_STREAM_EVENT, (event) => {
     handler(event.payload);

@@ -1,6 +1,3 @@
-// Chat header bar adapting cleanly between split and stack frames.
-// Hairline separator appears only after the transcript scrolls.
-
 import { IconButton, Menu, Spinner, confirmDialog, createOverlay } from "@rya-ui/solid";
 import { Show } from "solid-js";
 import { env } from "../../app/env";

@@ -1,8 +1,3 @@
-// Chart rendering for a `table.ui-chart` inside an inline interface block.
-// The model writes ordinary tabular data; the host draws it. The table header
-// names the series and the first column supplies the category labels, so the
-// block has a readable fallback for assistive technology.
-
 import { For, Show, createMemo } from "solid-js";
 import { t } from "../i18n";
 

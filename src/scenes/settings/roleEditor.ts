@@ -1,7 +1,3 @@
-// Shared lifecycle for the role detail editors: read a status, apply it to
-// the draft, and run save actions under one busy flag. Each editor keeps its
-// own draft shape and payload parsing; only the async scaffolding is shared.
-
 import { toast } from "@rya-ui/solid";
 import { createSignal, onMount } from "solid-js";
 import { errorText } from "../../errors";

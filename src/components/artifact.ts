@@ -1,7 +1,3 @@
-// Presentation helpers for artifact cards. The card model is the JSON tool
-// result of `ArtifactPublish`; this module only parses and labels it. It is
-// not a safety check: the node has already resolved and classified the file.
-
 import { t } from "../i18n";
 import type { ArtifactKind, ArtifactSummary } from "../types";
 
@@ -19,8 +15,6 @@ export type ArtifactResultState =
 
 const KINDS: readonly ArtifactKind[] = ["text", "markdown", "html", "other"];
 
-/** Parse the tool result JSON. Returns null for anything incomplete so a
- * malformed result renders as an error card, not a broken one. */
 export function parseArtifactSummary(content: string): ArtifactSummary | null {
   let value: unknown;
   try {
@@ -93,7 +87,6 @@ export function artifactKindLabel(kind: ArtifactKind): string {
   }
 }
 
-/** Base name of a workspace path, used for the pending card title. */
 export function artifactNameFromPath(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
   return parts[parts.length - 1] ?? path;

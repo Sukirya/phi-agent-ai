@@ -1,19 +1,3 @@
-// Navigation model: one typed page stack, frame-agnostic.
-//
-// Chat is the permanent root and is not part of the stack. Every other
-// destination is a Page. Frames project the same stack:
-//
-//   stack frame  each page is a full-screen view in a swipeable stack
-//   split frame  settings take over sidebar + content; an artifact becomes a
-//                side panel next to the chat
-//
-// Back has one path. Escape, Android back gesture/key, browser back, header
-// back buttons and swipe-back all route through nav.back():
-//
-//   1. close the top overlay layer (sheet, popover, dialog, drawer)
-//   2. otherwise pop the top page if its leave guard allows
-//   3. otherwise report false so the platform may background the task
-
 import { createRoot, createSignal } from "solid-js";
 import { isNativeDesktop, platform as nativePlatform } from "../platform";
 import type { ArtifactSummary } from "../types";
@@ -31,12 +15,12 @@ export type Page =
   | { kind: "artifact"; artifact: ArtifactSummary };
 
 export type Presenter = (update: () => void, from: readonly Page[], to: readonly Page[]) => void;
-/** Resolves true when the page may be left. */
+
 export type LeaveGuard = () => boolean | Promise<boolean>;
 
 export interface Projection {
   present: Presenter;
-  /** Pages this frame never shows on their own; back() pops through them. */
+
   hidden: (page: Page) => boolean;
 }
 
@@ -53,7 +37,6 @@ export function isSettingsPage(page: Page): boolean {
 
 const DIRECT: Projection = { present: (update) => update(), hidden: () => false };
 
-/** Root back backgrounds the task; it must never terminate running agents. */
 export function handleSystemBack(canGoBack: boolean): void {
   if (nav.back()) return;
   if (canGoBack) {
@@ -70,7 +53,6 @@ export const nav = createRoot(() => {
   const guards = new Map<Page, LeaveGuard>();
   const [guarded, setGuarded] = createSignal<ReadonlySet<Page>>(new Set());
 
-  /** Run the guards of every page that `next` would drop, then commit. */
   async function go(next: readonly Page[]) {
     const from = pages();
     for (const page of from) {
@@ -93,7 +75,6 @@ export const nav = createRoot(() => {
       void go([...pages(), page]);
     },
 
-    /** Drop pages above `depth` without presenting; a swipe-back already moved the view. */
     settleAt(depth: number) {
       if (
         pages()
@@ -126,7 +107,6 @@ export const nav = createRoot(() => {
       if (index >= 0) void go(pages().slice(0, index));
     },
 
-    /** Select a settings section; replaces any deeper settings page. */
     showSection(section: SectionId) {
       const index = settingsIndex();
       const base: readonly Page[] =
@@ -143,7 +123,6 @@ export const nav = createRoot(() => {
       void go(pages().filter((page) => page.kind !== "artifact"));
     },
 
-    /** Overlays register a close function; back() closes the newest first. */
     pushLayer(close: () => void): () => void {
       layers.push(close);
       return () => {
@@ -161,7 +140,6 @@ export const nav = createRoot(() => {
       };
     },
 
-    /** Swipe-back cannot ask first, so frames lock the gesture on guarded pages. */
     isGuarded: (page: Page | null) => (page ? guarded().has(page) : false),
 
     project(next: Projection): () => void {
@@ -173,11 +151,9 @@ export const nav = createRoot(() => {
   };
 
   if (typeof window !== "undefined") {
-    // Native Android hardware/gesture back via Tauri plugin.
     if (isNativeDesktop()) {
       void nativePlatform.onBackButton(handleSystemBack);
     } else if (env.capabilities().systemBack) {
-      // Browser preview: keep one trap entry on top of history.
       window.history.pushState({ phi: "trap" }, "");
       window.addEventListener("popstate", () => {
         if (api.back()) window.history.pushState({ phi: "trap" }, "");

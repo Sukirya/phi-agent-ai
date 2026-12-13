@@ -1,6 +1,3 @@
-// General settings section: appearance, language, motion, send key (pointer
-// only), workspace path, and node/data-directory information.
-
 import {
   Button,
   FieldRow,

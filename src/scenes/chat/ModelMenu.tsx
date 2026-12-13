@@ -1,7 +1,3 @@
-// Adaptive model + thinking effort selector. Lists every main-gateway
-// provider's enabled models under provider headings; choosing a model also
-// selects its provider for `send_message`.
-
 import { Button, Overlay, Switch, type OverlayHandle } from "@rya-ui/solid";
 import { For, Show, createMemo } from "solid-js";
 import { nav } from "../../app/nav";

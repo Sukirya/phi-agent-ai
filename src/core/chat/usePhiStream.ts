@@ -1,5 +1,3 @@
-// Live model stream state and the durable-event subscriptions that drive it.
-
 import { createEffect, createSignal, type Accessor } from "solid-js";
 import { onModelStream, onPhiEvent } from "../../bridge";
 import type { Run } from "../../types";
@@ -18,7 +16,7 @@ export type PhiStreamOptions = {
   currentRun: Accessor<Run | null>;
   refresh: (includeSession: boolean) => Promise<void>;
   notifyError: (error: unknown) => void;
-  /** Post-turn auxiliary work for a session whose run succeeded. */
+
   onRunSucceeded?: (sessionId: string) => void;
 };
 
@@ -63,7 +61,6 @@ export function usePhiStream(options: PhiStreamOptions) {
     }, 120);
   }
 
-  /** Clear live state before switching sessions or starting a new turn. */
   function resetStream() {
     setPendingCalls([]);
     setStreamRunId(null);
@@ -74,7 +71,6 @@ export function usePhiStream(options: PhiStreamOptions) {
     if (streamEnded() && pendingCalls().length === 0) resetStream();
   });
 
-  /** Register both listeners; late registrations release themselves after cleanup. */
   function start() {
     let unlistenEvent: (() => void) | undefined;
     let unlistenStream: (() => void) | undefined;
@@ -108,8 +104,6 @@ export function usePhiStream(options: PhiStreamOptions) {
         });
       }
       if (type === "ModelCallFailed" && payload?.callId) {
-        // Keep partial output until its durable message arrives. A retry
-        // replaces the failed attempt when its first text actually arrives.
         setPendingCalls((calls) =>
           calls.map((call) =>
             call.callId === payload.callId ? { ...call, completed: true, failed: true } : call,
@@ -125,7 +119,6 @@ export function usePhiStream(options: PhiStreamOptions) {
         TERMINAL_EVENTS.has(type) &&
         payload.runId === (streamRunId() ?? options.currentRun()?.id)
       ) {
-        // Retain the completed text until the durable snapshot includes its message.
         setStreamEnded(true);
       }
       if (type !== "ModelCallStarted" && type !== "ModelCallReturned") scheduleRefresh(here);
@@ -158,8 +151,6 @@ export function usePhiStream(options: PhiStreamOptions) {
           return calls.map((call, i) => (i === index ? { ...call, text: call.text + text } : call));
         });
       }
-      // `done` is a model-call boundary, not the end of the run. That call's
-      // text stays on screen until its durable assistant message replaces it.
     })
       .then((fn) => {
         if (active) unlistenStream = fn;

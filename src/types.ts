@@ -1,7 +1,3 @@
-// Types crossing the Tauri boundary. The DTOs are generated from the Rust
-// definitions by `cargo run -p phi-node --bin export-types`; only UI-only
-// helpers and narrower chat-facing views live in this file.
-
 import type {
   ContentBlock,
   MessageView,
@@ -34,10 +30,8 @@ export type {
   UiPreferences,
 } from "./generated";
 
-/** Host platform reported by the node. */
 export type Platform = "windows" | "macos" | "linux" | "android" | "ios";
 
-/** Mirrors the Rust `ThinkingEffort` wire values. */
 export type ThinkingLevel = ThinkingEffort;
 
 export const THINKING_LEVELS: ThinkingLevel[] = ["off", "low", "medium", "high", "xhigh", "max"];
@@ -53,7 +47,6 @@ export function isThinkingLevel(value: unknown): value is ThinkingLevel {
   );
 }
 
-/** The model the composer will call and how hard it should think. */
 export type ModelSelection = {
   providerId: string;
   modelId: string;

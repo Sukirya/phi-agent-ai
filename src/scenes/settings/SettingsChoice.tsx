@@ -1,4 +1,3 @@
-// Settings keep anchored choice popovers at every width, not bottom sheets.
 import { ChoiceRow, RyaProvider, useRya } from "@rya-ui/solid";
 import type { ComponentProps } from "solid-js";
 

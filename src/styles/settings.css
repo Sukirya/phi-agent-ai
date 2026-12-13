@@ -1,6 +1,3 @@
-/* Settings styles: split sidebar nav, stack collapsing large title, grouped
- * cards, provider list/editor, fetch sheet, model roles, and memory list. */
-
 @layer scene {
   fieldset.settings-groups,
   fieldset.workspace-field-row {
@@ -9,7 +6,7 @@
     margin: 0;
     min-width: 0;
   }
-  /* ── Split settings navigation sidebar ──────────────────────────── */
+
   .settings-nav-head {
     padding-inline: 8px;
   }
@@ -71,7 +68,6 @@
     height: 17px;
   }
 
-  /* ── Settings page shell ────────────────────────────────────────── */
   .settings-page {
     display: flex;
     flex-direction: column;
@@ -173,7 +169,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    /* Paint the page's opaque color here too, including the stack palette. */
+
     background: inherit;
     contain: layout paint;
     overscroll-behavior: contain;
@@ -232,9 +228,6 @@
     gap: 12px;
   }
 
-  /* ── Workspace & form rows ──────────────────────────────────────── */
-  /* Stacked FieldRow children must take the card width; without this the
-     control's max-content width can push the row past the viewport. */
   .list-row-field[data-stacked] .list-row-head,
   .list-row-field[data-stacked] .list-row-control {
     width: 100%;
@@ -253,7 +246,6 @@
     flex: 1 1 100%;
   }
 
-  /* ── Providers list & editor ────────────────────────────────────── */
   .provider-row {
     position: relative;
     display: flex;
@@ -371,7 +363,6 @@
     gap: 8px;
   }
 
-  /* ── Fetch models sheet ─────────────────────────────────────────── */
   .model-fetch-dialog {
     width: min(680px, calc(100vw - 48px));
     max-height: 80dvh;
@@ -454,7 +445,6 @@
     flex-shrink: 0;
   }
 
-  /* ── Model role quick picks ─────────────────────────────────────── */
   .role-model-field {
     display: flex;
     flex-direction: column;
@@ -493,7 +483,6 @@
     color: var(--accent-text);
   }
 
-  /* ── Memory section ─────────────────────────────────────────────── */
   .memory-stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -1,7 +1,3 @@
-// Attribute validation. Every value read from the inert DOM is checked
-// against an allowlist here, and dynamic values stay behind getters so the
-// browser never sees an unchecked URL or text.
-
 import { platform } from "../../platform";
 import { applyAssignments, evaluate, interpolate } from "../uiExpression";
 import {
@@ -85,8 +81,6 @@ function applyGlobalAttributes(
   if (dir && DIRS.has(dir)) props.dir = dir;
 }
 
-/** Tokenized layout attributes. They are only forwarded when both the name and
- * the value are known, so the stylesheet never sees model-invented values. */
 function applyUiAttributes(element: Element, props: Record<string, unknown>) {
   for (const [name, allowed] of Object.entries(UI_ATTR_VALUES)) {
     const value = element.getAttribute(name);
@@ -332,8 +326,6 @@ function visible(expression: string, context: RenderContext): boolean {
     return true;
   }
 }
-
-// ─────────────────────────── helpers ───────────────────────────
 
 function bindName(raw: string | null): string | null {
   if (!raw) return null;

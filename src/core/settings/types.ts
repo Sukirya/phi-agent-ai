@@ -1,8 +1,3 @@
-// Provider / model-gateway shapes. The DTOs are generated from
-// `phi-contracts/src/provider.rs` by `cargo run -p phi-node --bin export-types`.
-// The settings page is the only writer; the node validates every value before
-// it is persisted.
-
 import type {
   ModelSpec,
   Protocol as GeneratedProtocol,
@@ -24,20 +19,12 @@ export type {
   ImageStatus,
 } from "../../generated";
 
-/** Mirrors the Rust `Protocol` wire values. */
 export type Protocol = GeneratedProtocol;
 
-/**
- * Patch-style input. Omitted keys keep their current value, matching the
- * `#[serde(default)]` fields on the Rust `ProviderInput`. `null` is not a
- * meaningful patch value for these fields: omitted means "keep", `""` clears
- * the secret.
- */
 export type ProviderInput = Partial<{
   [K in keyof GeneratedProviderInput]: Exclude<GeneratedProviderInput[K], null>;
 }>;
 
-/** Provider APIs are inconsistent about id casing, so identity is normalized. */
 export function normalizeModelId(id: string): string {
   return id.trim().toLowerCase();
 }
@@ -64,7 +51,6 @@ export function cloneModel(model: ModelSpec): ModelSpec {
   };
 }
 
-/// Fill only empty fields from a catalogue suggestion. Explicit edits win.
 export function mergeSuggestion(current: ModelSpec, suggested: ModelSpec): ModelSpec {
   const suggestedName =
     suggested.name && suggested.name !== suggested.id ? suggested.name : current.name;

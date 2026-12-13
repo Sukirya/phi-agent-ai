@@ -1,8 +1,3 @@
-// Rich visual blocks. The model wraps arbitrary HTML/CSS in
-// `<template data-ui-rich>` inside an `html` fence. This component sanitizes
-// its contents and renders them in a sandboxed, script-disabled iframe with a
-// strict CSP. Host design tokens are copied in so blocks match light and dark.
-
 import { createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { t } from "../i18n";
 import { createCoalesced } from "./inlineUi";
@@ -58,7 +53,6 @@ const TOKENS = [
   "--chart-other",
 ];
 
-/** Aliases for generated blocks written against earlier host token names. */
 const LEGACY_ALIASES = `
   --bg-app: var(--bg);
   --bg-surface: var(--surface);

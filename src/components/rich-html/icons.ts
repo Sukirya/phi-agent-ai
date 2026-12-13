@@ -1,7 +1,3 @@
-// Host-owned icon vocabulary for inline interface blocks. Names are stable
-// model-facing tokens; the components themselves come from lucide-solid.
-// Keeping the map here limits the bundle to the icons the prompt advertises.
-
 import {
   AlertTriangle,
   ArrowRight,

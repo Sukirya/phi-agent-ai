@@ -1,7 +1,3 @@
-// Session list shared by the split sidebar and the stack drawer.
-// Visual density adapts through tokens; only header/footer chrome and rename
-// surface (inline vs. bottom sheet) respond to env.frame().
-
 import {
   Button,
   IconButton,

@@ -1,6 +1,3 @@
-// Unified Providers settings section with a 3-pool segmented switcher
-// (Chat / Image / Decision) backed by the three isolated Rust gateways.
-
 import { Button, ListGroup, Segmented, Spinner, toast } from "@rya-ui/solid";
 import { For, Show, createResource, createSignal } from "solid-js";
 import { nav, type Pool } from "../../app/nav";

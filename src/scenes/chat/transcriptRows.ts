@@ -1,8 +1,3 @@
-// Transcript row projection. Turns the durable session into the flat row model
-// the transcript renders, including activity grouping, live-stream and failed
-// run markers, and approval rows. Caches keep row identity stable across
-// refreshes so virtualized rendering does not remount unchanged rows.
-
 import { createSignal, untrack, type Accessor } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { ARTIFACT_TOOL_ID } from "../../components/artifact";

@@ -1,8 +1,3 @@
-// SVG sanitization. Only allowlisted attributes with validated value shapes
-// reach the renderer; the tag allowlists live in `allowlist.ts`. Attribute
-// values may carry `{{ expressions }}` so a drawing can follow block state,
-// and color names resolve to host theme tokens instead of raw hex values.
-
 import { interpolate } from "../uiExpression";
 import { SVG_COLOR_TOKENS, SVG_ATTRS } from "./allowlist";
 import { applyVisibility, cap } from "./attributes";
@@ -30,13 +25,11 @@ export function svgProps(element: Element, context: RenderContext): Record<strin
     const value = normalizeSvgAttribute(name, raw);
     if (value !== undefined) props[name] = value;
   }
-  // Conditional visibility works on SVG groups and shapes too, so a diagram
-  // can highlight a part without re-rendering the whole block.
+
   applyVisibility(element, props, context);
   return props;
 }
 
-/** A validated SVG attribute value, or undefined to drop the attribute. */
 function normalizeSvgAttribute(name: string, value: string): string | undefined {
   const text = value.trim();
   if (text.length > 20_000) return undefined;

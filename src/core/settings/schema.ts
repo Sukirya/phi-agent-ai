@@ -1,9 +1,3 @@
-// Settings information architecture (UI v2): four sections grouped into three
-// sidebar categories, plus metadata for the five model roles.
-//
-// Titles and descriptions are message ids, never raw copy: the UI renders them
-// through `t()`, so translating or renaming copy never touches this file.
-
 import type { Pool, RoleId, SectionId } from "../../app/nav";
 import type { Gateway } from "../../bridge";
 import type { MessageKey } from "../../i18n";

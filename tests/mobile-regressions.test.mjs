@@ -86,10 +86,10 @@ test("multiple user images occupy one user row, including image-only messages", 
   }
 });
 
-test("native keyboard height caps, rather than double-subtracts, the visual viewport", () => {
+test("native keyboard height is authoritative instead of clamping to stale visual viewport", () => {
   assert.equal(visibleAppHeight(800, 500), 500);
   assert.equal(visibleAppHeight(500, 500), 500);
-  assert.equal(visibleAppHeight(480, 500), 480);
+  assert.equal(visibleAppHeight(480, 620), 620);
   assert.equal(visibleAppHeight(800), 800);
   assert.equal(visibleAppHeight(800, 0), 800);
 });

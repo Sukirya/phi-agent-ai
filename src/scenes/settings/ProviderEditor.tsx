@@ -1,8 +1,3 @@
-// Provider editor (create or update) backed by real gateway commands.
-// Supports credentials (with keyHint and clear), model toggling, manual model
-// addition with catalogue enrichment, live model fetching, custom headers,
-// connection testing, activation, deletion, and a leave guard when dirty.
-
 import {
   Button,
   FieldRow,
@@ -90,7 +85,6 @@ export function ProviderEditor(props: ProviderEditorProps) {
   const [attempted, setAttempted] = createSignal(false);
   const [dirtyBase, setDirtyBase] = createSignal("");
 
-  // Live model fetch sheet state
   const [fetchOpen, setFetchOpen] = createSignal(false);
 
   function snapshot(): string {
@@ -195,9 +189,7 @@ export function ProviderEditor(props: ProviderEditorProps) {
     try {
       const [suggested] = await describeModels([id]);
       if (suggested) spec = mergeSuggestion(spec, suggested);
-    } catch {
-      // Advisory metadata only.
-    }
+    } catch {}
     setModels((list) => [...list, { ...spec, enabled: true }]);
     setNewModelId("");
     setAddingModel(false);

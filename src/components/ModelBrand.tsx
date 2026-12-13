@@ -1,4 +1,3 @@
-// Local brand assets only: no model/provider-controlled image URLs.
 import { Show } from "solid-js";
 import { Cpu } from "lucide-solid";
 import openai from "@lobehub/icons-static-svg/icons/openai.svg";

@@ -1,7 +1,3 @@
-// Tool execution approval card. Visual weight follows the structured risk tier
-// from the backend: low = quiet single row, medium = bordered card, high =
-// danger border + emphasized digest + explicit "Approve & run" button.
-
 import { Button } from "@rya-ui/solid";
 import { Show, createSignal } from "solid-js";
 import { IconShieldAlert, IconShieldCheck } from "../../components/Icons";

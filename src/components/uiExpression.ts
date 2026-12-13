@@ -1,12 +1,3 @@
-// A tiny, side-effect-free expression language for inline interface blocks.
-//
-// The model writes ordinary HTML and sprinkles `{{ expression }}` into text or
-// a few attributes. Expressions are parsed here and evaluated against the
-// block's state; no JavaScript is ever compiled or executed, so a malformed or
-// hostile expression can only fail to render. The grammar is intentionally
-// small and familiar: literals, identifiers, member/index access, arithmetic,
-// comparisons, `&&`/`||`/`!`, ternary and a fixed function set.
-
 export type UiValues = Record<string, unknown>;
 
 export const MAX_EXPRESSION_CHARS = 500;

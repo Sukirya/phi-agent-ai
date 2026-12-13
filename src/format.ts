@@ -1,13 +1,9 @@
-// Number, time and duration formatting. Everything here feeds the mono face:
-// data should always line up and never jump when a value changes width.
-
 import { lang, t } from "./i18n";
 
 function locale(): string {
   return lang() === "zh-CN" ? "zh-CN" : "en-US";
 }
 
-/** Compact token counts for the run bar: 999, 1.2k, 123k, 1.4M. */
 export function formatCompactTokens(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return "0";
   if (value < 1000) return String(Math.round(value));

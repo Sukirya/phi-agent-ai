@@ -1,16 +1,9 @@
-// Pure Markdown parsing. The parser returns plain data; `Markdown.tsx` turns
-// the nodes into Solid JSX. It is intentionally small and streaming-friendly:
-// an unterminated fence keeps rendering as code, and raw HTML is only passed
-// along as a block for the allowlist-based `RichHtml` renderer.
-
 const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
 
 function safeUrl(raw: string): string | null {
   const url = raw.trim();
   return SAFE_LINK.test(url) ? url : null;
 }
-
-// ─────────────────────────── inline syntax ───────────────────────────
 
 export type InlineNode =
   | { kind: "text"; value: string }
@@ -169,8 +162,6 @@ export function parseInline(text: string): InlineNode[] {
   return nodes;
 }
 
-// ─────────────────────────── block parsing ───────────────────────────
-
 export type BlockNode =
   | { kind: "math"; source: string }
   | { kind: "paragraph"; lines: string[] }
@@ -194,10 +185,7 @@ const CLOSING_FENCE = /^\s{0,3}(`{3,}|~{3,})\s*$/;
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*)$/;
 const RULE = /^\s{0,3}((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$/;
 const LIST_MARKER = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
-// A top-level line that starts with a complete HTML tag opens a block-level
-// HTML block: any tag, not only the block-level ones. This keeps inline-shaped
-// markup such as `<span class="ui-badge">` from leaking into the prose as
-// source text. A line such as `<https://…>` is not a tag and stays text.
+
 const HTML_BLOCK_START = /^\s{0,3}<(?:!--|\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?\/?>)/;
 
 export function startsHtmlBlock(line: string): boolean {
@@ -416,7 +404,6 @@ export function parseBlocks(lines: string[], starts?: number[]): BlockNode[] {
     }
 
     if (HTML_BLOCK_START.test(line)) {
-      // CommonMark-style HTML block: the block ends at the first blank line.
       const html: string[] = [];
       while (index < lines.length && lines[index].trim()) {
         html.push(lines[index]);
@@ -445,7 +432,6 @@ export function parseBlocks(lines: string[], starts?: number[]): BlockNode[] {
   return blocks;
 }
 
-/** Reparse the unfinished tail; completed blocks retain identity across deltas. */
 export function createMarkdownParser() {
   let previous = "";
   let blocks: BlockNode[] = [];

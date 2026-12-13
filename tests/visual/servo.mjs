@@ -22,7 +22,11 @@ await build({
 });
 const server = await preview({ build: { outDir }, preview: { host: "127.0.0.1", port: 0 } });
 const page = `http://127.0.0.1:${server.httpServer.address().port}/${harness}`;
-const shell = spawn(binary, ["--headless", `--webdriver=${port}`, "--window-size=1100x760", "about:blank"], { windowsHide: true, stdio: "inherit" });
+const shell = spawn(
+  binary,
+  ["--headless", `--webdriver=${port}`, "--window-size=1100x760", "about:blank"],
+  { windowsHide: true, stdio: "inherit" },
+);
 let session = "";
 async function request(path, body) {
   const result = await fetch(driver + session + path, {
@@ -46,7 +50,9 @@ function inspect() {
     chat: chat && [chat.clientWidth, chat.clientHeight, chat.scrollHeight],
     composer: !!document.querySelector(".composer-input"),
     rows: document.querySelectorAll(".virtual-row").length,
-    missingAPIs: ["ResizeObserver", "IntersectionObserver", "visualViewport", "WebSocket"].filter(name => !(name in window)),
+    missingAPIs: ["ResizeObserver", "IntersectionObserver", "visualViewport", "WebSocket"].filter(
+      (name) => !(name in window),
+    ),
   };
 }
 try {
@@ -64,12 +70,22 @@ try {
     for (let i = 0; i < 30; i++) {
       await delay(200);
       state = await request("/execute/sync", { script: `return (${inspect})();`, args: [] });
-      const mounted = scenario === "settings" ? state.settings : state.composer && state.chat?.[1] > 0 && (scenario === "long" ? state.rows > 0 && state.chat[2] > state.chat[1] : state.artifact);
+      const mounted =
+        scenario === "settings"
+          ? state.settings
+          : state.composer &&
+            state.chat?.[1] > 0 &&
+            (scenario === "long"
+              ? state.rows > 0 && state.chat[2] > state.chat[1]
+              : state.artifact);
       if ((state.ready && mounted) || state.errors?.length) break;
       if (i === 29) process.exitCode = 1;
     }
     console.log(scenario, state);
-    writeFileSync(resolve(output, `${scenario}.json`), JSON.stringify({ version, ...state }, null, 2));
+    writeFileSync(
+      resolve(output, `${scenario}.json`),
+      JSON.stringify({ version, ...state }, null, 2),
+    );
     if (state.errors?.length) process.exitCode = 1;
     // Servo may time out waiting for a stable frame on the virtualized list.
     if (scenario === "transcript") {

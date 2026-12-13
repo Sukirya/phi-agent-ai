@@ -1,7 +1,3 @@
-// Allowlists and budgets for inline interface blocks. Everything the model
-// writes is discarded unless it appears here; classes, tags and attributes
-// are validated against these sets by the attribute and SVG helpers.
-
 export const MAX_DEPTH = 32;
 export const MAX_NODES = 2_500;
 export const MAX_SEND_CHARS = 4_000;
@@ -11,12 +7,11 @@ export const MAX_CACHED_STATES = 100;
 export const SVG_NS = "http://www.w3.org/2000/svg";
 export const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
 export const SAFE_IMAGE = /^https:\/\/[^\s"'<>]+$/i;
-/** Shown instead of a rejected dynamic URL so the browser makes no request. */
+
 export const BLANK_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 export const BIND_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
 export const BLOCKED_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 
-/** Elements rendered as-is. Everything else is unwrapped or dropped. */
 export const HTML_TAGS = new Set([
   "a",
   "abbr",
@@ -96,7 +91,6 @@ export const HTML_TAGS = new Set([
 
 export const VOID_TAGS = new Set(["br", "hr", "img", "input"]);
 
-/** Elements whose whole subtree is removed. */
 export const DROPPED_TAGS = new Set([
   "applet",
   "audio",
@@ -121,7 +115,6 @@ export const DROPPED_TAGS = new Set([
   "video",
 ]);
 
-/** Host-styled component vocabulary. Any other class token is discarded. */
 export const ALLOWED_CLASSES = new Set([
   "ui-col",
   "ui-row",
@@ -152,8 +145,6 @@ export const ALLOWED_CLASSES = new Set([
   "ui-clickable",
 ]);
 
-/** Layout attributes: a token-sized subset of flex/grid control for the model.
- * They stay on the element only when their value is in the matching set. */
 export const UI_STEPS = new Set(["0", "1", "2", "3", "4", "5", "6"]);
 export const UI_COLUMNS = new Set(["1", "2", "3", "4", "5", "6"]);
 export const UI_ALIGN = new Set(["start", "center", "end", "stretch"]);
@@ -214,7 +205,6 @@ export const UI_ATTR_VALUES: Record<string, Set<string>> = {
   "data-item": new Set(["sm", "md", "lg"]),
 };
 
-/** SVG presentation colors that resolve to host theme tokens. */
 export const SVG_COLOR_TOKENS: Record<string, string> = {
   ink: "var(--text)",
   muted: "var(--text-2)",

@@ -1,8 +1,3 @@
-// Chat transcript scroller with auto-stick to bottom, scroll-to-bottom FAB,
-// virtualized windowing for long conversations, live streaming (Markdown +
-// inline HTML blocks), compressed activity groups, approvals, artifacts, and
-// run notices.
-
 import {
   For,
   Index,
@@ -50,8 +45,6 @@ function firstLine(text: string | null | undefined): string {
   return line?.trim() ?? "";
 }
 
-// Entrance motion belongs to a genuinely new message. Rows remounted because
-// virtualization scrolled them out and back must not animate in again.
 const animatedRows = new WeakSet<object>();
 
 function firstRender(row: object): boolean {
@@ -240,7 +233,6 @@ export function Transcript(props: TranscriptProps) {
     }),
   );
 
-  // Announce pending approvals for assistive tech.
   const approvalCount = createMemo(() => chat.detail()?.pendingApprovals.length ?? 0);
   const [approvalNotice, setApprovalNotice] = createSignal("");
   createEffect(() => {

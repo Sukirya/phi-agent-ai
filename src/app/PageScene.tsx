@@ -7,7 +7,6 @@ import { ProvidersSection } from "../scenes/settings/ProvidersSection";
 import { RoleDetail } from "../scenes/settings/RoleDetail";
 import { RolesSection } from "../scenes/settings/RolesSection";
 
-// Navigation pages are immutable; each entry owns one scene instance.
 export function createPageScene(page: Page) {
   switch (page.kind) {
     case "settings":

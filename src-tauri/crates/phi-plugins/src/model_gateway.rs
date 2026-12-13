@@ -39,6 +39,12 @@ impl ModelGateway {
             // Streaming responses can legitimately take a long time; the run
             // is stopped by cancellation, not by a short request timeout.
             .timeout(Duration::from_secs(900))
+            // Keep long-lived SSE/reasoning streams alive across mobile NAT,
+            // Wi-Fi power save, and background transitions.
+            .tcp_keepalive(Some(Duration::from_secs(15)))
+            .http2_keep_alive_interval(Some(Duration::from_secs(15)))
+            .http2_keep_alive_timeout(Duration::from_secs(20))
+            .http2_keep_alive_while_idle(true)
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         Self {

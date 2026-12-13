@@ -1,8 +1,8 @@
-/* App-level base rules and chart palette tokens on top of @rya-ui/styles. */
-
 @layer tokens {
   :root {
-    /* Validated chart palette (light / dark via light-dark()). */
+    --safe-top: max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px));
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px));
+
     --chart-single: light-dark(#3b6cf6, #6ea8ff);
     --chart-1: light-dark(#2a78d6, #6ea8ff);
     --chart-2: light-dark(#eb6834, #ff8a5c);
@@ -17,18 +17,15 @@
 }
 
 @layer scene {
-  /* Horizontal swipes in the list/chat must reach the outer drawer. */
   :root[data-frame="stack"] .sidebar-list,
   :root[data-frame="stack"] .transcript {
     overscroll-behavior-x: auto;
   }
-  /* Sheet gestures keep native snapping. Programmatic opening must not use
-     WebView's distance-dependent smooth scroll, which can take over 500ms. */
+
   :root[data-motion="full"] .sheet-scroller {
     scroll-behavior: auto;
   }
-  /* Translate the dialog as a whole, not a snap target: a transformed panel
-     changes scrollable bounds while the library is positioning the sheet. */
+
   :root[data-motion="full"] .sheet[open] {
     translate: 0 0;
     transition: translate 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -40,7 +37,6 @@
 
 @layer base {
   html {
-    /* The app owns every scroll surface; the document never scrolls. */
     overflow: hidden;
     overscroll-behavior: none;
   }
@@ -48,7 +44,6 @@
   @media (pointer: coarse) {
     html,
     body {
-      /* Preserve one-finger scrolling, but do not let the WebView pinch-zoom. */
       touch-action: pan-x pan-y;
     }
     * {

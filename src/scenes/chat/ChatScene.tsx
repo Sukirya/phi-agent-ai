@@ -1,7 +1,3 @@
-// Main chat scene: top bar + transcript (or empty greeting) + composer.
-// In split mode, an empty chat centers the greeting and composer together;
-// in stack mode, the composer stays anchored at the bottom for thumb reach.
-
 import { Button, Spinner } from "@rya-ui/solid";
 import { For, Show, createSignal } from "solid-js";
 import { env } from "../../app/env";

@@ -1,16 +1,3 @@
-// Environment signals: the only module that inspects device capabilities.
-//
-// Presentation is derived from four orthogonal signals mirrored onto <html>
-// as data attributes so CSS tokens and components read one source of truth:
-//
-//   frame     available app width             → navigation projection (split | stack)
-//   input     primary pointer precision       → density, hit targets, gestures
-//   motion    user preference + OS setting    → travel/scale zeroed in reduced
-//   platform  native host OS                  → window chrome & capabilities only
-//
-// Scenes never ask "is this mobile?"; they read env.frame(), env.input(),
-// or env.capabilities, or let CSS container queries decide.
-
 import { createEffect, createRoot, createSignal } from "solid-js";
 import { isNativeDesktop, platform as nativePlatform } from "../platform";
 import { prefs } from "./prefs";
@@ -21,15 +8,13 @@ export type Motion = "full" | "reduced";
 export type HostPlatform = "windows" | "macos" | "linux" | "android" | "ios" | "web";
 
 export interface Capabilities {
-  /** Window controls the app draws itself (frameless desktop windows). */
   chrome: "caption-buttons" | "traffic-lights" | "none";
-  /** The OS sends back requests (Android gesture / hardware key, browser history). */
+
   systemBack: boolean;
-  /** The file manager can be opened at a path (desktop only). */
+
   revealInFolder: boolean;
 }
 
-/** Below this width the sidebar cannot sit beside a readable chat column. */
 export const SPLIT_MIN_WIDTH = 760;
 
 const WINDOW_BACKGROUND = { light: "#ffffff", dark: "#18181b" } as const;

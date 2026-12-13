@@ -1,6 +1,3 @@
-// Shared helpers for the provider editor and its sections. Validation and
-// formatting stay here so the form sections remain presentational.
-
 import { t } from "../../i18n";
 import type { ProviderInput } from "./types";
 

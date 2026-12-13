@@ -1,21 +1,3 @@
-// Inline interface blocks. The model writes HTML inside an `html` fence; this
-// module parses it with the browser's inert HTML parser and rebuilds only
-// allowlisted elements, classes and attributes as Solid JSX. No raw HTML
-// string is ever injected, no model-authored script runs, and every visual
-// decision stays with the host stylesheet.
-//
-// A small, HTML-native layer makes the block work like an answer rather than a
-// picture:
-//   - <script type="application/json" data-ui-state>{...}</script> declares state
-//   - {{ expression }} interpolates state into text or a few attributes
-//   - data-ui-bind wires an input/select/textarea to a state name
-//   - data-ui-set / data-ui-send / data-ui-copy act on a click
-//   - data-ui-show hides an element while its expression is falsy
-//   - <template data-ui-each="items" data-ui-as="item"> repeats markup
-// Expressions are parsed by `uiExpression.ts`; no JavaScript is evaluated.
-// Allowlists, state and attribute validation live under `rich-html/`; this
-// file owns the component and the JSX rendering walk.
-
 import { toast } from "@rya-ui/solid";
 import { For, Show, createEffect, createMemo, createUniqueId, untrack, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
@@ -56,10 +38,7 @@ import {
 } from "./rich-html/state";
 import { svgProps } from "./rich-html/svg";
 
-/** A block longer than this is shown as a notice instead of being rendered. */
 export const INLINE_UI_MAX_CHARS = 100_000;
-
-// ─────────────────────────── component ───────────────────────────
 
 export function RichHtml(props: {
   html: string;
@@ -69,16 +48,13 @@ export function RichHtml(props: {
 }) {
   const key = props.stateKey ?? createUniqueId();
   const bounded = (html: string) => (html.length <= INLINE_UI_MAX_CHARS ? html : "");
-  // Streaming appends to the same block. Parsing the growing document at most
-  // once per coalescing window keeps token-rate work out of the parser; a
-  // durable message that never changes parses once.
+
   const liveHtml = createCoalesced(() => props.html, 64);
   const parsed = createMemo(() => parseBlock(bounded(liveHtml())));
   const [state, setState] = createStore<UiValues>(
     mergeState(parsed().state, stateCache.get(key) ?? {}),
   );
 
-  // New content may add state names; already-known names keep their value.
   createEffect(() => {
     const block = parsed();
     const saved = stateCache.get(key) ?? {};
@@ -150,8 +126,6 @@ function EachView(props: { element: HTMLTemplateElement; context: RenderContext 
   );
 }
 
-// ─────────────────────────── rendering ───────────────────────────
-
 function renderChildren(nodes: ChildNode[], context: RenderContext): JSX.Element[] {
   const elements: JSX.Element[] = [];
   for (const node of nodes) {
@@ -167,11 +141,9 @@ function renderNode(node: ChildNode, context: RenderContext): JSX.Element | null
     return text.includes("{{") ? <BoundText template={text} context={context} /> : text;
   }
   if (node.nodeType !== Node.ELEMENT_NODE) {
-    // Comments and other non-rendered nodes carry nothing the user should see.
     return null;
   }
 
-  // A hostile or runaway tree must not exhaust the renderer.
   if (context.depth > MAX_DEPTH) return null;
   context.budget.nodes += 1;
   if (context.budget.nodes > MAX_NODES) return null;
@@ -199,7 +171,6 @@ function renderNode(node: ChildNode, context: RenderContext): JSX.Element | null
   if (classes.includes("ui-icon")) {
     const Icon = HOST_ICONS[(element.getAttribute("data-icon") ?? "").trim()];
     if (!Icon) {
-      // An unknown name falls back to the element's own content.
       return <>{renderChildren(Array.from(element.childNodes), nested)}</>;
     }
     const props: Record<string, unknown> = { class: "ui-icon" };
@@ -241,7 +212,6 @@ function renderNode(node: ChildNode, context: RenderContext): JSX.Element | null
     return renderForm(element, classes, nested, context);
   }
   if (!HTML_TAGS.has(tag)) {
-    // Unknown wrappers (for example a custom element) keep their content.
     return <>{renderChildren(Array.from(element.childNodes), nested)}</>;
   }
   if (tag === "br") return <br />;
@@ -261,8 +231,6 @@ function renderNode(node: ChildNode, context: RenderContext): JSX.Element | null
     </Dynamic>
   );
 }
-
-// ─────────────────────────── actions ───────────────────────────
 
 function renderButton(
   element: Element,
@@ -334,7 +302,6 @@ function renderButton(
     );
   }
 
-  // A bare button has no host action; keep its label without a false affordance.
   props.type = "button";
   props.class = buttonClass(classes, false, true);
   props.disabled = true;
@@ -385,8 +352,6 @@ async function copyText(text: string) {
     toast(String(error), "danger");
   }
 }
-
-// ─────────────────────────── svg ───────────────────────────
 
 function renderSvgNode(element: Element, context: RenderContext): JSX.Element | null {
   const tag = element.tagName.toLowerCase();

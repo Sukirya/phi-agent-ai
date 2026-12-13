@@ -1,7 +1,3 @@
-// Safe Markdown renderer. Every block is built as Solid JSX; raw HTML in
-// model output is never injected. Fenced `html` blocks and top-level HTML
-// blocks become inline interface blocks rebuilt from an allowlist by RichHtml.
-
 import { toast } from "@rya-ui/solid";
 import { For, Show, createMemo, createSignal, createUniqueId, onCleanup, type JSX } from "solid-js";
 import { t } from "../i18n";

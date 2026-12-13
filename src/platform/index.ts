@@ -1,8 +1,3 @@
-// Platform capabilities. Everything the webview cannot portably do — native
-// window chrome, folder pickers, external links, the OS back button — enters
-// the app through this module. Business and view code consume these functions
-// instead of importing Tauri plugins directly.
-
 import { exit, onBackButtonPress } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -15,7 +10,6 @@ function windowHandle(): WindowHandle | null {
   try {
     return getCurrentWindow();
   } catch {
-    // Browser previews have no native window.
     return null;
   }
 }
@@ -61,14 +55,12 @@ export const platform = {
     }
   },
 
-  /** Paint the native window background behind the webview (theme changes). */
   setWindowBackground(color: string): void {
     const handle = windowHandle();
     if (!handle || typeof handle.setBackgroundColor !== "function") return;
     ignoreFailure(handle.setBackgroundColor(color));
   },
 
-  /** Subscribe to window resize events; resolves to an unsubscribe function. */
   async onWindowResized(handler: () => void): Promise<() => void> {
     const handle = windowHandle();
     if (!handle) return () => undefined;
@@ -93,7 +85,6 @@ export const platform = {
     return typeof picked === "string" && picked ? picked : null;
   },
 
-  /** Native image picker. Returns the selected paths, or an empty list. */
   async openImages(label = "Images"): Promise<string[]> {
     const picked = await open({
       multiple: true,
@@ -108,12 +99,10 @@ export const platform = {
     await openUrl(url);
   },
 
-  /** Reveal a file in the system file manager. Unsupported on mobile. */
   async revealInFolder(path: string): Promise<void> {
     await revealItemInDir(path);
   },
 
-  /** Leave the root screen without terminating native agent tasks. */
   async backgroundApp(): Promise<void> {
     await invoke("background_app");
   },
@@ -122,7 +111,6 @@ export const platform = {
     await exit(0);
   },
 
-  /** Android hardware back. Resolves to an unsubscribe function. */
   async onBackButton(handler: (canGoBack: boolean) => void): Promise<() => void> {
     try {
       const unlisten = await onBackButtonPress(({ canGoBack }) => handler(canGoBack));

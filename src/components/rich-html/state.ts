@@ -1,10 +1,6 @@
-// Block state: parse the inert DOM and keep declared state values for the
-// application lifetime, keyed by the message and block identity.
-
 import type { UiValues } from "../uiExpression";
 import { BLOCKED_KEYS, MAX_CACHED_STATES } from "./allowlist";
 
-/** Bounded state survives transcript virtualization without crossing message identities. */
 export const stateCache = new Map<string, UiValues>();
 
 export function cacheState(key: string, values: UiValues) {
@@ -69,8 +65,7 @@ function parseState(source: string): UiValues {
 export function parseBlock(html: string): { body: Element; state: UiValues } {
   const document = new DOMParser().parseFromString(html, "text/html");
   const script = document.querySelector('script[type="application/json"][data-ui-state]');
-  // A template with the same attribute is an equally inert alternative for
-  // models that prefer not to write a script tag.
+
   const template = document.querySelector("template[data-ui-state]");
   const text = script?.textContent ?? template?.getAttribute("data-ui-state") ?? "";
   return {

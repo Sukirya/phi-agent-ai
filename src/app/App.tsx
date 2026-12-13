@@ -1,8 +1,3 @@
-// Root application: wires RyaProvider (adaptive overlay mode, reduced motion,
-// LIFO back layers, localized confirm labels) and ChatProvider, mounts either
-// SplitFrame or StackFrame according to the width-driven frame signal, and
-// binds global keyboard shortcuts.
-
 import { Button, ConfirmHost, RyaProvider, ToastHost } from "@rya-ui/solid";
 import {
   ErrorBoundary,
@@ -30,7 +25,7 @@ function AppShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = createSignal(false);
   let searchInput: HTMLInputElement | undefined;
   let openDrawer = () => {};
-  // Scene ownership follows navigation, independent of either frame's lifetime.
+
   const scenes = createMemo(
     mapArray(nav.pages, (page) => ({ page, content: createPageScene(page) })),
   );

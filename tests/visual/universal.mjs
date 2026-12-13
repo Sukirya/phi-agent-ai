@@ -13,11 +13,19 @@ const template = `export default function Reply(props: { blocks: () => unknown[]
 }`;
 const { code } = transformSync(template, {
   filename: "Reply.tsx",
-  presets: [["babel-preset-solid", { generate: "universal", moduleName: new URL("./memory-renderer.mjs", import.meta.url).href }], "@babel/preset-typescript"],
+  presets: [
+    [
+      "babel-preset-solid",
+      { generate: "universal", moduleName: new URL("./memory-renderer.mjs", import.meta.url).href },
+    ],
+    "@babel/preset-typescript",
+  ],
   babelrc: false,
   configFile: false,
 });
-const { default: Reply } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+const { default: Reply } = await import(
+  `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`
+);
 const fixtures = createFixtures(new URLSearchParams("scenario=transcript"));
 const message = fixtures.session("s-transcript").session.messages.find((item) => item.id === "m4");
 const parse = createMarkdownParser();
@@ -27,7 +35,10 @@ const root = createElement("root");
 const dispose = render(() => Reply({ blocks: createMemo(() => parse(body())), Index }), root);
 const column = root.children[0];
 const history = column.children.slice();
-assert.deepEqual(history.map((child) => child.props.block.kind), ["heading", "paragraph", "list", "code", "table"]);
+assert.deepEqual(
+  history.map((child) => child.props.block.kind),
+  ["heading", "paragraph", "list", "code", "table"],
+);
 update(source + "\n\nNext");
 const tail = column.children.at(-1);
 assert.equal(column.children.length, history.length + 1);

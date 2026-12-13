@@ -1,7 +1,3 @@
-// Collapsible activity group (thinking + tool calls + unpaired tool results)
-// using native <details> and ::details-content with interpolate-size for smooth
-// height expansion. Preserves user toggle state across projection refreshes.
-
 import { For, Show, createMemo, createSignal } from "solid-js";
 import type { ToolResultInfo } from "../../components/artifact";
 import { RippleDots } from "../../components/RippleDots";
@@ -216,8 +212,7 @@ export function ActivityGroup(props: ActivityGroupProps) {
   };
 
   const [open, setOpen] = createSignal(initialOpen());
-  // Keep the body mounted after the first open so the closing height
-  // transition has content to animate instead of collapsing to 0 at once.
+
   const [everOpen, setEverOpen] = createSignal(open());
   return (
     <details

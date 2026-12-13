@@ -1,8 +1,3 @@
-// Measured windowing for the transcript. Short conversations keep the plain
-// flow (the exact original DOM); only long ones switch to an absolutely
-// positioned window measured with ResizeObserver. The scroll container stays
-// in Transcript and is shared with the auto-scroll logic here.
-
 import {
   For,
   Show,
@@ -17,12 +12,10 @@ import {
 
 export type VirtualRow = { key: string };
 
-/** Below this row count the transcript stays in normal document flow. */
 export const VIRTUALIZE_THRESHOLD = 80;
 
 const OVERSCAN = 8;
-// Small slack: an intentional scroll away from the bottom must detach at once,
-// or streamed rows keep yanking the viewport while the user reads history.
+
 const BOTTOM_SLACK = 32;
 
 export function VirtualTranscript<T extends VirtualRow>(props: {
@@ -30,7 +23,7 @@ export function VirtualTranscript<T extends VirtualRow>(props: {
   scroll: () => HTMLElement | undefined;
   estimate: (row: T) => number;
   render: (row: T) => JSX.Element;
-  /** Changes whenever tail content (stream text, "Stopped") changes. */
+
   revision: Accessor<unknown>;
 }) {
   const [version, setVersion] = createSignal(0);
@@ -102,7 +95,6 @@ export function VirtualTranscript<T extends VirtualRow>(props: {
     const indices = new Set(Array.from({ length: end - start }, (_, i) => start + i));
     const focused = layout().indexByKey.get(focusedKey() ?? "");
     if (focused !== undefined) {
-      // Keep focus and its immediate Tab neighbours, even when scrolled away.
       for (let i = Math.max(0, focused - 1); i <= Math.min(props.rows.length - 1, focused + 1); i++)
         indices.add(i);
     }
@@ -145,7 +137,7 @@ export function VirtualTranscript<T extends VirtualRow>(props: {
     const index = indexByKey.get(key);
     if (index !== undefined) {
       const height = prev ?? props.estimate(props.rows[index]);
-      // Content above the viewport changed size: keep the visible rows still.
+
       if (offsets[index] + height <= viewport().top + 1) {
         pendingAnchor += next - height;
         queueMicrotask(() => {
@@ -163,8 +155,6 @@ export function VirtualTranscript<T extends VirtualRow>(props: {
     if (pinned) scheduleBottom();
   }
 
-  /** One observer for every mounted row; a per-row observer multiplies layout
-   * callbacks during scroll. */
   function observeRow(element: Element, key: string): () => void {
     if (typeof ResizeObserver === "undefined") return () => undefined;
     rowObserver ??= new ResizeObserver((entries) => {
@@ -262,8 +252,6 @@ export function VirtualTranscript<T extends VirtualRow>(props: {
       return;
     }
     if (previousCount === 0) {
-      // First content (or a new session): match the old behavior by looking
-      // at the real position instead of pinning an empty transcript.
       previousCount = count;
       if (scrollEl) pinned = nearBottom(scrollEl);
       return;

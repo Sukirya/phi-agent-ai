@@ -1,7 +1,3 @@
-// Multi-provider model selection persistence and derivation from Bootstrap.
-// Users may choose any enabled model from any main-gateway provider; choosing
-// a model carries both `providerId` and `modelId` into `send_message`.
-
 import { createEffect, createSignal, type Accessor } from "solid-js";
 import {
   isThinkingLevel,
@@ -50,9 +46,7 @@ function readStoredSelection(): ModelSelection | null {
 function writeStoredSelection(selection: ModelSelection) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(selection));
-  } catch {
-    // Best-effort persistence.
-  }
+  } catch {}
 }
 
 function findEnabledModel(providers: readonly ProviderView[], providerId: string, modelId: string) {
@@ -63,10 +57,6 @@ function findEnabledModel(providers: readonly ProviderView[], providerId: string
   return null;
 }
 
-/**
- * Pick the selection that stays valid for `bootstrap`. Returning `current`
- * keeps Solid's equality check quiet when nothing changed.
- */
 export function deriveSelection(
   bootstrap: Bootstrap,
   current: ModelSelection | null,

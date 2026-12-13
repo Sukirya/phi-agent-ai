@@ -1,5 +1,3 @@
-/* Layer order: @rya-ui/styles occupies reset, tokens, base, ui;
- * app shell, frames and scenes layer cleanly above it. */
 @layer reset, tokens, base, ui, frame, scene;
 
 @import "@rya-ui/styles";

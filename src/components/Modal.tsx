@@ -1,4 +1,3 @@
-// Library-styled modal for surfaces that must not become a drawer on desktop.
 import { onCleanup, createEffect, type JSX } from "solid-js";
 import { Button, useRya } from "@rya-ui/solid";
 import { t } from "../i18n";

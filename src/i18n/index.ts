@@ -1,10 +1,3 @@
-// Frontend i18n runtime.
-//
-// Message ids are stable dotted keys; English and Chinese live side by side in
-// `catalog.ts`. `MessageKey` / `PluralKey` derive from that table, so a typo or
-// an incomplete translation fails typecheck. Chinese text appears only in the
-// catalog.
-
 import { createSignal } from "solid-js";
 import { messages, pluralMessages, type MessageKey, type PluralKey } from "./catalog";
 
@@ -36,14 +29,12 @@ function fill(template: string, args: Record<string, string | number>): string {
   );
 }
 
-/** Look up a message and fill its `{name}` placeholders. */
 export function t(key: MessageKey, args?: Record<string, string | number>): string {
   const [english, chinese] = messages[key];
   const template = current() === "zh-CN" ? chinese : english;
   return args ? fill(template, args) : template;
 }
 
-/** Plural-aware lookup. English picks one/other; Chinese has a single form. */
 export function tPlural(
   key: PluralKey,
   count: number,

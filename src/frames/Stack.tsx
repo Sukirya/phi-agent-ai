@@ -1,10 +1,3 @@
-// Horizontal scroll-snap view stack for the stack frame.
-//
-// Each view is a snap stop (.stack-view) holding an inner .stack-view-content
-// wrapper so scroll-driven parallax transforms never feed back into snap
-// geometry. Swiping back settles through `scrollsnapchange` (with an
-// IntersectionObserver fallback) and updates `nav.settleAt(depth)`.
-
 import {
   For,
   createEffect,
@@ -181,7 +174,6 @@ export function Stack(props: StackProps) {
             scrollingTo = nextLen;
             syncInert(nextLen);
             motion.to(nextLen * scroller.clientWidth, EXIT_MS, () => {
-              // Prune only at the actual destination, never on a timer.
               setRendered(nav.pages());
               syncInert(nav.pages().length);
               scrollingTo = null;
@@ -214,7 +206,6 @@ export function Stack(props: StackProps) {
 
       <For each={rendered()}>
         {(page) => {
-          // Retain the outgoing DOM for its exit animation after scene disposal.
           const content = untrack(() => props.renderPage(page));
           return (
             <div class="stack-view">

@@ -1,6 +1,3 @@
-// Chat workspace state: bootstrap, selected session, live streaming, and
-// shared actions. All Tauri communication flows through `bridge` and `platform`.
-
 import { toast } from "@rya-ui/solid";
 import {
   createContext,
@@ -163,9 +160,7 @@ export function ChatProvider(props: { children: JSX.Element }) {
     updateFusion(enabled);
     try {
       localStorage.setItem("phi.fusion", String(enabled));
-    } catch {
-      /* Best effort. */
-    }
+    } catch {}
   };
 
   createEffect(
@@ -513,8 +508,7 @@ export function ChatProvider(props: { children: JSX.Element }) {
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("pageshow", resume);
     window.addEventListener("focus", resume);
-    // Register listeners before reconciling: a terminal event may have arrived
-    // before the webview subscribed, including after an Activity recreation.
+
     stream.scheduleRefresh();
     onCleanup(() => {
       document.removeEventListener("visibilitychange", resume);

@@ -8,8 +8,10 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 
@@ -84,6 +86,8 @@ internal object AgentWork {
 /** Keeps the existing Rust runtime process important; never starts a second node. */
 class AgentRunService : Service() {
   private external fun cancelAgentRuns()
+  private var cpuWakeLock: PowerManager.WakeLock? = null
+  private var wifiLock: WifiManager.WifiLock? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -128,6 +132,9 @@ class AgentRunService : Service() {
     } else {
       startForeground(NOTIFICATION, notification)
     }
+    if (AgentWork.isActive()) {
+      acquireLocks()
+    }
     // A queued start can arrive after the final run (or a failed send) ended.
     // Promote first to satisfy Android's startForegroundService contract.
     if (intent?.action == STOP && AgentWork.isActive()) {
@@ -135,6 +142,50 @@ class AgentRunService : Service() {
     }
     AgentWork.finishStartIfIdle(this, startId)
     return START_NOT_STICKY
+  }
+
+  private fun acquireLocks() {
+    if (cpuWakeLock?.isHeld != true) {
+      val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+      cpuWakeLock = powerManager.newWakeLock(
+        PowerManager.PARTIAL_WAKE_LOCK,
+        "phi-agent:AgentRun"
+      ).apply {
+        setReferenceCounted(false)
+        acquire()
+      }
+      Log.i("PhiAgentWork", "CPU wake lock acquired")
+    }
+    if (wifiLock?.isHeld != true) {
+      val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+      if (wifiManager != null) {
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        } else {
+          @Suppress("DEPRECATION")
+          WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        }
+        wifiLock = wifiManager.createWifiLock(mode, "phi-agent:AgentWifi").apply {
+          setReferenceCounted(false)
+          acquire()
+        }
+        Log.i("PhiAgentWork", "Wi-Fi lock acquired")
+      }
+    }
+  }
+
+  override fun onDestroy() {
+    wifiLock?.let { lock ->
+      if (lock.isHeld) lock.release()
+      Log.i("PhiAgentWork", "Wi-Fi lock released")
+    }
+    wifiLock = null
+    cpuWakeLock?.let { wakeLock ->
+      if (wakeLock.isHeld) wakeLock.release()
+      Log.i("PhiAgentWork", "CPU wake lock released")
+    }
+    cpuWakeLock = null
+    super.onDestroy()
   }
 
   companion object {

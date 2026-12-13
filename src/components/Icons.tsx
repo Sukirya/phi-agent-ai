@@ -1,7 +1,3 @@
-// Icons: Lucide strokes sized and weighted by CSS density tokens
-// (`--icon`, `--icon-stroke`), plus custom glyphs for the drawer handle,
-// the φ brand mark, and Windows/Linux caption controls.
-
 import type { JSX } from "solid-js";
 
 export {
@@ -79,7 +75,6 @@ function glyph(props: SvgProps, children: JSX.Element) {
   );
 }
 
-/** Drawer handle: a long and a short line, lighter than a three-bar burger. */
 export function IconDrawer(props: SvgProps) {
   return glyph(
     props,
@@ -90,7 +85,6 @@ export function IconDrawer(props: SvgProps) {
   );
 }
 
-/** Brand mark: φ drawn as a stroke glyph so it follows text colour. */
 export function IconPhi(props: SvgProps) {
   return glyph(
     props,
@@ -101,7 +95,6 @@ export function IconPhi(props: SvgProps) {
   );
 }
 
-/** Window caption glyphs drawn on a 10px grid, Fluent-style hairlines. */
 export function CaptionGlyph(props: { kind: "minimize" | "maximize" | "restore" | "close" }) {
   return (
     <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" class="caption-glyph">

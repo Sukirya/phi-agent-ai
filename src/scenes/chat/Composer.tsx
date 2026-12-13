@@ -1,20 +1,21 @@
-// Chat composer: auto-growing textarea, image attachment thumbnails, adaptive
-// model & effort trigger, context meter, and cross-fading send/stop button.
-
-import { Button, IconButton, createOverlay } from "@rya-ui/solid";
-import { For, Show, createEffect, createSignal, onCleanup, onMount, on } from "solid-js";
-import { nav } from "../../app/nav";
-import { keyboardVisible } from "../../app/viewport";
-import { Camera, File, Image } from "lucide-solid";
+import { IconButton, createOverlay } from "@rya-ui/solid";
+import { For, Show, createEffect, createSignal } from "solid-js";
 import { env } from "../../app/env";
 import { prefs } from "../../app/prefs";
-import { IconArrowUp, IconChevronDown, IconPlus, IconSquare, IconX } from "../../components/Icons";
+import {
+  IconArrowUp,
+  IconChevronDown,
+  IconFile,
+  IconPlus,
+  IconSquare,
+  IconX,
+} from "../../components/Icons";
 import { MessageImage } from "../../components/MessageImage";
 import { useChat } from "../../core/chat/ChatProvider";
 import { isSendKey } from "../../core/settings/preferences";
 import { t } from "../../i18n";
+import { AttachmentMenu } from "./AttachmentMenu";
 import { ContextMeter } from "./ContextMeter";
-import { platform, type RecentPhoto } from "../../platform";
 import { ModelMenu, effortLabel, normalizePickerEffort } from "./ModelMenu";
 
 const fieldSizingSupported =
@@ -25,74 +26,12 @@ const fieldSizingSupported =
 export function Composer() {
   const chat = useChat();
   let textarea!: HTMLTextAreaElement;
-  const modelMenu = createOverlay();
-  const [attachmentsOpen, setAttachmentsOpen] = createSignal(false);
-  const [photos, setPhotos] = createSignal<RecentPhoto[]>([]);
-  const [photosAuthorized, setPhotosAuthorized] = createSignal(false);
-  const [photosLoading, setPhotosLoading] = createSignal(false);
-  const [selectedPhotos, setSelectedPhotos] = createSignal<Record<string, string>>({});
-  const gallerySupported = () => env.platform() === "android";
-  const additionsVisible = () => attachmentsOpen() && !keyboardVisible();
-  let galleryRequest = 0;
-  async function loadPhotos(request = false) {
-    if (!gallerySupported() || photosLoading()) return;
-    const version = ++galleryRequest;
-    setPhotosLoading(true);
-    try {
-      const result = await platform.recentPhotos(request);
-      if (version !== galleryRequest) return;
-      setPhotos(result.photos);
-      setPhotosAuthorized(result.authorized);
-    } catch (error) {
-      if (request) chat.notifyError(error);
-    } finally {
-      if (version === galleryRequest) setPhotosLoading(false);
-    }
-  }
-  onMount(() => {
-    const refresh = () => {
-      if (attachmentsOpen()) void loadPhotos();
-    };
-    window.addEventListener("phi-photos", refresh);
-    onCleanup(() => {
-      galleryRequest++;
-      window.removeEventListener("phi-photos", refresh);
-    });
-  });
-  createEffect(
-    on(attachmentsOpen, (open) => {
-      if (open) void loadPhotos();
-    }),
-  );
-  createEffect(() => {
-    const ids = new Set(chat.attachments().map((asset) => asset.assetId));
-    setSelectedPhotos((previous) =>
-      Object.fromEntries(Object.entries(previous).filter(([, id]) => ids.has(id))),
-    );
-  });
-  async function togglePhoto(photo: RecentPhoto) {
-    const existing = selectedPhotos()[photo.uri];
-    if (existing) {
-      chat.removeAttachment(existing);
-      return;
-    }
-    const session = chat.currentId();
-    const id = await chat.attachPhoto(photo.uri);
-    if (id && session === chat.currentId())
-      setSelectedPhotos((previous) => ({ ...previous, [photo.uri]: id }));
-  }
   let filePicker!: HTMLInputElement;
   let photoPicker!: HTMLInputElement;
   let cameraPicker!: HTMLInputElement;
-  createEffect(() => {
-    if (!attachmentsOpen()) return;
-    const release = nav.pushLayer(() => setAttachmentsOpen(false));
-    onCleanup(release);
-  });
-  createEffect(() => {
-    chat.currentId();
-    setAttachmentsOpen(false);
-  });
+  const modelMenu = createOverlay();
+  const [attachmentsOpen, setAttachmentsOpen] = createSignal(false);
+
   const receiveFiles = (event: Event & { currentTarget: HTMLInputElement }) => {
     const files = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = "";
@@ -160,7 +99,7 @@ export function Composer() {
         <For each={chat.files()}>
           {(file) => (
             <div class="composer-file">
-              <File />
+              <IconFile />
               <span>{file.name}</span>
               <IconButton
                 size="sm"
@@ -277,63 +216,13 @@ export function Composer() {
         aria-label={t("composer.camera")}
         onChange={receiveFiles}
       />
-      <div
-        class="composer-additions-reveal"
-        data-open={additionsVisible() || undefined}
-        inert={!additionsVisible()}
-        aria-hidden={!additionsVisible()}
-      >
-        <div class="composer-additions-inner">
-          <Show when={gallerySupported()}>
-            <div class="composer-gallery" role="group" aria-label={t("composer.recentPhotos")}>
-              <Show
-                when={photosAuthorized()}
-                fallback={
-                  <Button
-                    variant="secondary"
-                    loading={photosLoading()}
-                    onClick={() => void loadPhotos(true)}
-                  >
-                    {t("composer.allowPhotos")}
-                  </Button>
-                }
-              >
-                <For each={photos()}>
-                  {(photo) => (
-                    <button
-                      type="button"
-                      class="gallery-photo"
-                      disabled={chat.attaching() || chat.composerDisabled()}
-                      aria-label={t("composer.selectPhoto")}
-                      aria-pressed={Boolean(selectedPhotos()[photo.uri])}
-                      onClick={() => void togglePhoto(photo)}
-                    >
-                      <img src={photo.thumbnail} alt={t("image.attached")} />
-                      <span class="gallery-check" aria-hidden="true">
-                        {selectedPhotos()[photo.uri] ? "✓" : ""}
-                      </span>
-                    </button>
-                  )}
-                </For>
-                <Show when={!photos().length}>
-                  <span class="gallery-empty">{t("composer.noRecentPhotos")}</span>
-                </Show>
-              </Show>
-            </div>
-          </Show>
-          <div class="composer-additions" role="group" aria-label={t("composer.attachImages")}>
-            <Button variant="secondary" icon={<Camera />} onClick={() => cameraPicker.click()}>
-              {t("composer.camera")}
-            </Button>
-            <Button variant="secondary" icon={<Image />} onClick={() => photoPicker.click()}>
-              {t("composer.photos")}
-            </Button>
-            <Button variant="secondary" icon={<File />} onClick={() => filePicker.click()}>
-              {t("composer.files")}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <AttachmentMenu
+        open={attachmentsOpen()}
+        onClose={() => setAttachmentsOpen(false)}
+        onPickCamera={() => cameraPicker.click()}
+        onPickPhotos={() => photoPicker.click()}
+        onPickFiles={() => filePicker.click()}
+      />
     </div>
   );
 }

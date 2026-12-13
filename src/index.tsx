@@ -1,4 +1,3 @@
-/* @refresh reload */
 import "@fontsource-variable/figtree";
 import "@fontsource/maple-mono";
 import "./styles/app.css";

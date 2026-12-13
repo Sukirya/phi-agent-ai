@@ -1,7 +1,3 @@
-// Interface preferences shared by both shells. The node stores the chosen
-// values; this module normalizes them for the UI and resolves the derived
-// values a render needs (the concrete light/dark theme).
-
 export type ThemePreference = "system" | "light" | "dark";
 export type SendKeyPreference = "enter" | "mod_enter";
 export type ApprovalModePreference = "standard" | "full_access";
@@ -18,10 +14,6 @@ export function normalizeApprovalMode(value: unknown): ApprovalModePreference {
   return value === "full_access" ? "full_access" : "standard";
 }
 
-/**
- * Whether the composer should send for this keydown. IME composition is
- * handled by the caller before this runs.
- */
 export function isSendKey(
   event: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "metaKey" | "altKey">,
   preference: SendKeyPreference,

@@ -1,13 +1,9 @@
-// Platform window chrome. Scenes never branch on platform; only frames and
-// top bars mount these controls based on env.capabilities().chrome.
-
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { env } from "../app/env";
 import { CaptionGlyph } from "../components/Icons";
 import { t } from "../i18n";
 import { platform } from "../platform";
 
-/** Reserves space for native macOS traffic-light window controls. */
 export function TrafficLightInset() {
   return (
     <Show when={env.capabilities().chrome === "traffic-lights"}>
@@ -16,7 +12,6 @@ export function TrafficLightInset() {
   );
 }
 
-/** Frameless Windows / Linux window caption buttons wired to Tauri. */
 export function CaptionButtons() {
   const [maximized, setMaximized] = createSignal(false);
 

@@ -1,5 +1,3 @@
-// Horizontal content owns a touch from start to finish, even at its edges.
-// Do not hand a code/table/gallery swipe to the outer navigation drawer.
 export function ownsHorizontalGesture(target: Element, boundary: HTMLElement): boolean {
   for (
     let element: Element | null = target;

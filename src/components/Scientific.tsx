@@ -1,24 +1,72 @@
-// Provider text is untrusted: KaTeX disables trusted commands and Mermaid
-// output is sanitized before insertion. No remote assets or click actions.
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
-import katex from "katex";
-import DOMPurify from "dompurify";
-import "katex/dist/katex.min.css";
 import { t } from "../i18n";
+
+type KatexModule = typeof import("katex").default;
+
+let katexLoaded: KatexModule | null = null;
+let katexPromise: Promise<KatexModule> | null = null;
+const mathCache = new Map<string, string>();
+const MAX_MATH_CACHE = 256;
+
+function loadKatex(): Promise<KatexModule> {
+  if (katexLoaded) return Promise.resolve(katexLoaded);
+  if (!katexPromise) {
+    katexPromise = Promise.all([import("katex"), import("katex/dist/katex.min.css")]).then(
+      ([{ default: mod }]) => {
+        katexLoaded = mod;
+        return mod;
+      },
+    );
+  }
+  return katexPromise;
+}
+
+function renderMathHtml(katex: KatexModule, source: string, display: boolean): string {
+  const key = `${display ? "D" : "I"}:${source}`;
+  const cached = mathCache.get(key);
+  if (cached !== undefined) return cached;
+  const html = katex.renderToString(source, {
+    displayMode: display,
+    output: "html",
+    throwOnError: false,
+    trust: false,
+    strict: "warn",
+    maxExpand: 1000,
+    maxSize: 20,
+  });
+  if (mathCache.size >= MAX_MATH_CACHE) {
+    const oldest = mathCache.keys().next().value;
+    if (oldest !== undefined) mathCache.delete(oldest);
+  }
+  mathCache.set(key, html);
+  return html;
+}
 
 export function MathFormula(props: { source: string; display?: boolean }) {
   let element!: HTMLSpanElement;
   createEffect(() => {
-    katex.render(props.source, element, {
-      displayMode: Boolean(props.display),
-      throwOnError: false,
-      trust: false,
-      strict: "warn",
-      maxExpand: 1000,
-      maxSize: 20,
+    const source = props.source;
+    const display = Boolean(props.display);
+    if (katexLoaded) {
+      element.innerHTML = renderMathHtml(katexLoaded, source, display);
+      return;
+    }
+    element.textContent = source;
+    let alive = true;
+    void loadKatex().then((katex) => {
+      if (alive) element.innerHTML = renderMathHtml(katex, source, display);
+    });
+    onCleanup(() => {
+      alive = false;
     });
   });
-  return <span ref={element} class={props.display ? "math-display" : "math-inline"} />;
+  return (
+    <span
+      ref={element}
+      class={props.display ? "math-display" : "math-inline"}
+      aria-label={props.source}
+    />
+  );
 }
 
 let sequence = 0;
@@ -38,7 +86,10 @@ export function MermaidDiagram(props: { source: string }) {
         if (!alive) return;
         try {
           if (source.length > 50_000) throw new Error("Diagram too large");
-          const { default: mermaid } = await import("mermaid");
+          const [{ default: mermaid }, { default: DOMPurify }] = await Promise.all([
+            import("mermaid"),
+            import("dompurify"),
+          ]);
           if (!alive) return;
           mermaid.initialize({
             startOnLoad: false,

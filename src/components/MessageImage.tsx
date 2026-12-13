@@ -1,7 +1,3 @@
-// Renderer for stored image assets. The DTO carries metadata only; the bytes
-// arrive as a data URL fetched when the component nears the viewport. A cache
-// deduplicates requests when the same asset appears in composer and transcript.
-
 import { Button, Sheet, Spinner, toast } from "@rya-ui/solid";
 import { Show, createResource, createSignal, onMount, onCleanup } from "solid-js";
 import { exportImageAsset, imageAssetDataUrl } from "../bridge";

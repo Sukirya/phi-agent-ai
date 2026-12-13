@@ -1,7 +1,6 @@
 export const ENTER_MS = 250;
 export const EXIT_MS = 220;
 
-// Bounded programmatic travel; native scrolling owns direct touch gestures.
 export function createScrollMotion(element: HTMLElement) {
   let frame = 0;
   let restore: (() => void) | undefined;

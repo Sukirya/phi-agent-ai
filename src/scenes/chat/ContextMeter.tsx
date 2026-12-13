@@ -1,7 +1,3 @@
-// Context window ring button + breakdown overlay (popover in split, sheet in stack).
-// `usedTokens` and `contextWindow` are provider readings; per-segment splits
-// are estimated proportionally from the character counts journaled by the node.
-
 import { Overlay, createOverlay } from "@rya-ui/solid";
 import { Show, createMemo } from "solid-js";
 import { useChat } from "../../core/chat/ChatProvider";

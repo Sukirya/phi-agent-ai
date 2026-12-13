@@ -1,8 +1,3 @@
-// Status semantics shared by the run bar, session list and title bar.
-//
-// Tone names map to CSS classes; the visual weight always follows risk, so a
-// high-risk approval is structurally heavier than a medium or low one.
-
 import { t, type MessageKey } from "./i18n";
 
 export type Tone = "live" | "ok" | "warn" | "danger" | "idle";

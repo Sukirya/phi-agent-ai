@@ -1,7 +1,3 @@
-// Shared settings page chrome.
-// Split: quiet top strip for breadcrumbs + window controls, centered <=680px column.
-// Stack: sticky back bar + grouped background surface.
-
 import { Button } from "@rya-ui/solid";
 import { errorText } from "../../errors";
 import { Show, type JSX } from "solid-js";
@@ -17,9 +13,9 @@ export interface SettingsPageProps {
   error?: unknown;
   retry?: () => void;
   description?: string;
-  /** Parent label shown in stack back button and split breadcrumb. */
+
   parentTitle?: string;
-  /** Optional trailing control in the page header. */
+
   action?: JSX.Element;
   children: JSX.Element;
 }

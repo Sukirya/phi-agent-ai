@@ -1,9 +1,5 @@
-// Form message extraction. Values come from the live DOM after submit, not
-// from the parsed template, and each control is reduced to a readable line.
-
 import { cap, cleanText } from "./attributes";
 
-/** Turn the submitted controls into a readable message for the agent. */
 export function formMessage(form: HTMLFormElement): string {
   const lines: string[] = [];
   for (const control of Array.from(form.elements)) {
