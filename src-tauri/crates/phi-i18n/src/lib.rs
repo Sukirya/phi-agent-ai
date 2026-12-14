@@ -446,10 +446,6 @@ fn zh(msgid: &str) -> Option<&'static str> {
         "Subagent model {model} is more capable than the lead model" => {
             "子代理模型 {model} 强于主代理模型"
         }
-        "Another agent holds the workspace write lease" => "另一个代理持有工作区写租约",
-        "Another agent holds the workspace write lease ({agent}); the action was denied." => {
-            "另一个代理持有工作区写租约（{agent}）；动作已被拒绝。"
-        }
         "The process restarted while this agent was active; it was not resumed." => {
             "进程重启时该代理仍在活动；它没有被自动恢复。"
         }

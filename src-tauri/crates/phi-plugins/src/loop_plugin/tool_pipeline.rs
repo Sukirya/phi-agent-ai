@@ -172,25 +172,6 @@ pub(super) async fn execute_tool(
         }
     }
 
-    // A shared subagent owns the workspace writer lease; the lead and other
-    // subagents must not write until it finishes or is cancelled.
-    if has(ToolCapability::WorkspaceWrite) || has(ToolCapability::Shell) {
-        if let Some(holder) = ctx
-            .services
-            .session()
-            .and_then(|session| session.write_lease_holder(&ctx.session_id))
-        {
-            if holder != ctx.agent_id {
-                let rationale = i18n::t_args(
-                    "Another agent holds the workspace write lease ({agent}); the action was denied.",
-                    &[("agent", holder)],
-                );
-                let _ = decide(ctx, &call, "deny", &rationale);
-                return deny_result(&call, &rationale);
-            }
-        }
-    }
-
     let policy_input = PolicyInput {
         tool_id: call.tool_id.clone(),
         args: call.input.clone(),

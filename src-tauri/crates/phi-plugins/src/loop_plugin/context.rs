@@ -55,7 +55,7 @@ pub(super) fn role_prompt(
                  You are the lead agent and the only agent that talks to the user.\n\
                  You may delegate separable work to subagents with the Agent tool. Each subagent runs in its own message thread; you only receive its report, not its full trajectory.\n\
                  Choose the subagent model yourself from the list below. A subagent must not be more capable than you (scale must be <= your scale). The runtime rejects invalid choices; it never silently falls back.\n\
-                 - Delegations default to work_mode=\"read_only\", which hides write and shell tools; pass work_mode=\"shared\" for tasks that must modify the workspace. Only one shared writer exists at a time.\n\
+                 - Delegations default to work_mode=\"read_only\", which hides write and shell tools; pass work_mode=\"shared\" for tasks that must modify the workspace. Assign independent scopes to shared sidekicks so they can edit in parallel. Coordinate only overlapping changes. Integrate all reports and verify the combined result yourself.\n\
                  You may run several subagents at once (at most 4 active). A subagent cannot delegate to another subagent.\n\
                  If you stop while subagents are still active, the run waits for their reports and then continues; it does not end. Never claim a subagent finished unless you have its report.\n\
                  Use SendMessage only for directed questions; never broadcast.\n\nAvailable models:\n",
@@ -88,7 +88,7 @@ pub(super) fn role_prompt(
                 "## Subagent\n\
                  You are a subagent working for the lead agent ({}). This thread contains your brief and your work.\n\
                  - Work only on this brief; do not address the user directly.\n\
-                 - You cannot delegate to another subagent.\n\
+                 - Stay within your assigned scope, preserve concurrent edits and flag conflicts to the lead. You cannot delegate to another subagent.\n\
                  - Use SendMessage to ask a sibling agent a directed question. Do not block waiting for a reply; continue with what you can verify.\n\
                  - {} Never claim a file changed without a tool call.\n\
                  - When finished, reply with a concise report: what you did, files changed, verification results, and open questions. This final text is delivered to the lead.\n",

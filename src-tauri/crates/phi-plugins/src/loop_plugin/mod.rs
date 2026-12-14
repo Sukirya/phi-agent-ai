@@ -127,13 +127,6 @@ impl RuntimePort for LoopPlugin {
                 ));
             }
             let work_mode = req.work_mode;
-            if work_mode == WorkMode::Shared {
-                if let Some(holder) = session.write_lease_holder(&req.session_id) {
-                    if holder != agent_id {
-                        return Err(i18n::t("Another agent holds the workspace write lease"));
-                    }
-                }
-            }
             let resolved = model.resolve_model(req.model.as_deref().unwrap_or(""));
             let roster = model.roster();
             let spec = roster

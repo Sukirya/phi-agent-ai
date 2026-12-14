@@ -190,14 +190,6 @@ impl SubagentToolsPlugin {
                 spec.scale, ctx.lead_scale
             ));
         }
-        if work_mode == WorkMode::Shared {
-            if let Some(holder) = session.write_lease_holder(&ctx.session_id) {
-                return Self::bad(format!(
-                    "Another agent holds the workspace write lease ({holder}); wait for it to finish or use read_only"
-                ));
-            }
-        }
-
         let agent_id = self.ids.new_id("agent");
         let thread_id = format!("agent:{agent_id}");
         if let Err(error) = self.bus.publish(
@@ -556,7 +548,7 @@ impl ToolPort for SubagentToolsPlugin {
                     "prompt": { "type": "string", "description": "The task for the subagent: objective, constraints, acceptance criteria and any context it needs" },
                     "model": { "type": "string", "description": "Model id from the available roster" },
                     "thinking": { "type": "string", "enum": ["off", "low", "medium", "high", "xhigh", "max"] },
-                    "work_mode": { "type": "string", "enum": ["read_only", "shared"], "description": "read_only (default) hides write tools; shared takes the workspace write lease" },
+                    "work_mode": { "type": "string", "enum": ["read_only", "shared"], "description": "read_only (default) hides write tools; shared permits parallel edits within the assigned scope" },
                     "wait": { "type": "boolean", "description": "Block until the subagent finishes and return its status; the report arrives as a separate message" }
                 }),
                 vec!["description", "prompt", "model"],
@@ -576,7 +568,7 @@ impl ToolPort for SubagentToolsPlugin {
             ),
             tool(
                 "TaskStop",
-                "Cancel a subagent's active run and release its workspace write lease. Only the lead agent may cancel.",
+                "Cancel a subagent's active run. Only the lead agent may cancel.",
                 json!({
                     "task_id": { "type": "string", "description": "Agent id to cancel" },
                     "reason": { "type": "string" }

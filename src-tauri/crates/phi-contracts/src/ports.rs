@@ -26,8 +26,8 @@ pub enum SideEffect {
     Irreversible,
 }
 
-/// What a tool can do, independent of its concrete id. Policy, workspace
-/// leases, risk display and tool filtering consume this metadata so adding a
+/// What a tool can do, independent of its concrete id. Policy,
+/// risk display and tool filtering consume this metadata so adding a
 /// tool does not require editing every subsystem.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -528,9 +528,6 @@ pub trait SessionPort: Send + Sync {
         self.active_run(session_id)
     }
     fn active_run_for_agent(&self, _agent_id: &str) -> Option<String> {
-        None
-    }
-    fn write_lease_holder(&self, _session_id: &str) -> Option<String> {
         None
     }
 }

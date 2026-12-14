@@ -332,8 +332,8 @@ auxiliary roles) are configured in desktop settings and in headless mode. See
   `threadId`, `RunScheduled.parentRunId`, `SessionView.agents`, and the
   `Agent` / `SendMessage` / `TaskStop` tools (no separate wait tool: the run waits for active subagents before finishing). Depth
   is 1; a subagent cannot delegate. Lead chooses the model from the active
-  provider roster and `ModelSpec.scale` caps it. `shared` subagents take the
-  single workspace write lease; `read_only` subagents never see write tools.
+  provider roster and `ModelSpec.scale` caps it. `shared` subagents may edit
+  independent scopes in parallel; the lead integrates and verifies changes; `read_only` subagents never see write tools.
 - Image generation: `<data-dir>/image.json`, the optional `image.generate`
   port and the `ImageGenerate` tool (deferred until `ToolSearch` activates it).
   `image.json` binds an image-gateway

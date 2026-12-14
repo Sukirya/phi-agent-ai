@@ -215,7 +215,7 @@ impl SessionPlugin {
 
         // An agent can be left in an active state if the process died before
         // its run started, or between a terminal run event and the status
-        // sync. Never leave it holding the write lease.
+        // sync.
         let stranded: Vec<(String, String)> = {
             let projection = self.state.read().unwrap();
             let mut out = Vec::new();
@@ -680,20 +680,6 @@ impl SessionPort for SessionPlugin {
             .agents
             .get(agent_id)
             .map(agent_view)
-    }
-
-    fn write_lease_holder(&self, session_id: &str) -> Option<String> {
-        let projection = self.state.read().unwrap();
-        let session = projection.sessions.get(session_id)?;
-        session
-            .agents
-            .values()
-            .find(|agent| {
-                agent.role == AgentRole::Subagent
-                    && agent.work_mode == WorkMode::Shared
-                    && agent.status.is_active()
-            })
-            .map(|agent| agent.id.clone())
     }
 
     fn find_run(&self, run_id: &str) -> Option<(String, RunView)> {
@@ -1439,7 +1425,7 @@ mod tests {
     }
 
     #[test]
-    fn projects_agent_threads_and_write_lease() {
+    fn projects_agent_threads_and_active_runs() {
         let dir = temp_dir("session-agents");
         let bus = Arc::new(EventBus::new(
             Arc::new(JsonlJournal::new(dir.join("events.jsonl"))),
@@ -1563,8 +1549,8 @@ mod tests {
             )
             .unwrap();
         assert_eq!(
-            plugin.write_lease_holder(&session.id).as_deref(),
-            Some("agent-child")
+            plugin.active_run_for_agent("agent-child").as_deref(),
+            Some("run-child")
         );
         bus.publish(
             &session.id,
@@ -1607,7 +1593,7 @@ mod tests {
                 .len(),
             1
         );
-        assert_eq!(plugin.write_lease_holder(&session.id), None);
+        assert_eq!(plugin.active_run_for_agent("agent-child"), None);
         assert_eq!(
             plugin.active_root_run(&session.id).as_deref(),
             Some("run-root")
