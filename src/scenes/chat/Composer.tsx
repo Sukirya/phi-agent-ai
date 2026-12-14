@@ -15,6 +15,7 @@ import { useChat } from "../../core/chat/ChatProvider";
 import { isSendKey } from "../../core/settings/preferences";
 import { t } from "../../i18n";
 import { AttachmentMenu } from "./AttachmentMenu";
+import { CameraCrop } from "./CameraCrop";
 import { ContextMeter } from "./ContextMeter";
 import { ModelMenu, effortLabel, normalizePickerEffort } from "./ModelMenu";
 
@@ -30,6 +31,11 @@ export function Composer() {
   let photoPicker!: HTMLInputElement;
   let cameraPicker!: HTMLInputElement;
   const modelMenu = createOverlay();
+  const [capture, setCapture] = createSignal<File>();
+  createEffect(() => {
+    chat.currentId();
+    setCapture(undefined);
+  });
   const [attachmentsOpen, setAttachmentsOpen] = createSignal(false);
 
   const receiveFiles = (event: Event & { currentTarget: HTMLInputElement }) => {
@@ -214,8 +220,24 @@ export function Composer() {
         capture="environment"
         hidden
         aria-label={t("composer.camera")}
-        onChange={receiveFiles}
+        onChange={(event) => {
+          setCapture(event.currentTarget.files?.[0]);
+          event.currentTarget.value = "";
+          setAttachmentsOpen(false);
+        }}
       />
+      <Show when={capture()} keyed>
+        {(file) => (
+          <CameraCrop
+            file={file}
+            close={() => setCapture(undefined)}
+            confirm={(photo) => {
+              setCapture(undefined);
+              void chat.attachFiles([photo]);
+            }}
+          />
+        )}
+      </Show>
       <AttachmentMenu
         open={attachmentsOpen()}
         onClose={() => setAttachmentsOpen(false)}

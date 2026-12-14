@@ -111,6 +111,10 @@ export function exportImageAsset(assetId: string, path: string): Promise<void> {
   return invoke("export_image_asset", { assetId, path });
 }
 
+export function shareImageAsset(assetId: string, shareMime: string): Promise<void> {
+  return invoke("export_image_asset", { assetId, path: "", shareMime });
+}
+
 export function imageAssetDataUrl(assetId: string): Promise<string> {
   return invoke<string>("image_asset_data_url", { assetId });
 }

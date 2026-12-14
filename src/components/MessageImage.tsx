@@ -1,6 +1,9 @@
-import { Button, Sheet, Spinner, toast } from "@rya-ui/solid";
+import { Button, Spinner, toast } from "@rya-ui/solid";
+import { Download, Share2 } from "lucide-solid";
+import { ImageDialog } from "./ImageDialog";
+import { env } from "../app/env";
 import { Show, createResource, createSignal, onMount, onCleanup } from "solid-js";
-import { exportImageAsset, imageAssetDataUrl } from "../bridge";
+import { exportImageAsset, imageAssetDataUrl, shareImageAsset } from "../bridge";
 import { platform } from "../platform";
 import { errorText } from "../errors";
 import { t } from "../i18n";
@@ -60,6 +63,24 @@ export function MessageImage(props: {
     onCleanup(() => observer.disconnect());
   });
   const unavailable = () => failed() || Boolean(data.error);
+
+  async function share() {
+    const url = src();
+    if (!url) return;
+    const type = url.slice(5, url.indexOf(";"));
+    try {
+      if (env.platform() === "android") return await shareImageAsset(props.assetId, type);
+      if (!navigator.share) return toast(t("image.noShare"), "danger");
+      const bytes = Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+      const file = new File([bytes], `${props.assetId}.${type.split("/")[1]}`, { type });
+      if (navigator.canShare && !navigator.canShare({ files: [file] }))
+        return toast(t("image.noShare"), "danger");
+      await navigator.share({ files: [file] });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError"))
+        toast(errorText(error), "danger");
+    }
+  }
 
   async function save() {
     const url = src();
@@ -130,19 +151,19 @@ export function MessageImage(props: {
         </Show>
       </span>
       <Show when={preview()}>
-        <Sheet
-          open={preview()}
-          onClose={() => setPreview(false)}
-          label={t("image.view")}
-          title={t("image.view")}
-        >
+        <ImageDialog label={t("image.view")} close={() => setPreview(false)}>
           <Show when={src()}>
             {(url) => <img class="image-full" src={url()} alt={props.alt} />}
           </Show>
-          <Button loading={saving()} onClick={() => void save()}>
-            {t("image.save")}
-          </Button>
-        </Sheet>
+          <div class="image-actions">
+            <Button loading={saving()} onClick={() => void save()}>
+              <Download aria-hidden="true" /> {t("common.save")}
+            </Button>
+            <Button variant="secondary" onClick={() => void share()}>
+              <Share2 aria-hidden="true" /> {t("image.share")}
+            </Button>
+          </div>
+        </ImageDialog>
       </Show>
     </>
   );

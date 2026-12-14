@@ -265,9 +265,18 @@ pub async fn export_image_asset(
     state: State<'_, AppStateHandle>,
     asset_id: String,
     path: String,
+    share_mime: Option<String>,
 ) -> Result<(), String> {
     blocking(&state, move |node| {
         let bytes = node.image_asset_bytes(&asset_id)?;
+        #[cfg(target_os = "android")]
+        if let Some(mime) = share_mime.filter(|mime| mime.starts_with("image/")) {
+            return crate::android::export_image(&bytes, &mime, "");
+        } else if path.starts_with("content://") {
+            return crate::android::export_image(&bytes, "", &path);
+        }
+        #[cfg(not(target_os = "android"))]
+        let _ = share_mime;
         std::fs::write(path, bytes).map_err(|error| {
             i18n::t_args(
                 "Failed to write image: {error}",

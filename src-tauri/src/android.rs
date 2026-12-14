@@ -77,6 +77,25 @@ pub fn recent_photos(request: bool) -> Result<String, String> {
     Ok(json)
 }
 
+pub fn export_image(bytes: &[u8], mime: &str, destination: &str) -> Result<(), String> {
+    with_bridge(|env, class, _| {
+        let data = env.byte_array_from_slice(bytes)?;
+        let mime = env.new_string(mime)?;
+        let path = env.new_string(destination)?;
+        env.call_static_method(
+            class,
+            jni_str!("exportImage"),
+            jni_sig!("([BLjava/lang/String;Ljava/lang/String;)V"),
+            &[
+                JValue::from(&data),
+                JValue::from(&mime),
+                JValue::from(&path),
+            ],
+        )?;
+        Ok(())
+    })
+}
+
 pub fn background_app() -> Result<(), String> {
     with_bridge(|env, class, _context| {
         env.call_static_method(class, jni_str!("backgroundAgentApp"), jni_sig!("()V"), &[])?;

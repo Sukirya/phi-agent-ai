@@ -54,6 +54,7 @@
 | 33 | Attach v1：服务端节点与设备附加 | 分布式 + 协议 | 已实现（后端、headless、集成测试；2026-12-06） | `phi-attach`、`50-distributed/attach-protocol.md` |
 | 34 | 前端 i18n 稳定键与类型化双语目录 | 工程 + 界面 | 已实现（2026-12-06；取代「英文原文即 key」） | `src/i18n/`、`70-quality/frontend-cleanup-2026-12-06.md` §1.4 |
 | 35 | 审批完全访问模式 | 安全 + 运行时 + 界面 | 已实现（2026-12-06） | `phi-contracts/src/services.rs`、`phi-plugins/src/loop_plugin/tool_pipeline.rs`、`phi-adapters/src/config.rs`、`phi-node/src/node.rs`、`src/scenes/settings/GeneralSection.tsx` |
+| 36 | 聊天图片操作和并行委派 | 交互 + 运行时 | 已实现 | `ImageDialog`、`CameraCrop`、`loop_plugin` |
 
 ---
 
@@ -470,6 +471,11 @@
 - **安全边界**：这是用户显式管理操作，模型、技能或工具请求不能隐式开启；每次决策仍写入 `ToolInvokeDecided` 审计事件，只是理由变为「完全访问模式已开启」。
 - **测试**：`phi-headless/tests/preferences.rs` 覆盖默认值、持久化与非法值；`phi-headless/tests/headless.rs` 覆盖完全访问下 `Ask` 直接执行，以及完全访问不能越过危险命令的 `Deny`。
 - **文档影响**：`AGENT.md` 设置章节、`docs/40-runtime/policy-and-approval.md` §5.3；README / README.zh-CN 安全说明同步。
+
+### 36. 图片交互与并行委派
+
+- 拍照后允许拖选裁剪，未调整则直接使用原文件。图片预览仅保留保存、系统分享；Android 通过 FileProvider 临时授予读取权限。
+- Fusion 不再使用会话级写租约。Lead 对独立范围并行分工，协调实际冲突并整合验证；只读委派、策略审批和节点数据目录锁不变。
 
 ## 3. 维护约定
 
