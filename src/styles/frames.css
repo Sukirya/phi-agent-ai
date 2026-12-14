@@ -61,7 +61,7 @@
     grid-template-rows: 100%;
     height: 100%;
     width: 100%;
-    background: var(--bg);
+    background: var(--bg-sidebar);
     transition: grid-template-columns var(--dur-panel) var(--ease-move);
   }
   .split-frame[data-collapsed] {
@@ -184,8 +184,6 @@
 
   .stack-frame {
     --drawer-w: min(84vw, 340px);
-    --drawer-dur: 240ms;
-    --drawer-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
     position: relative;
     width: 100%;
     height: 100%;
@@ -206,7 +204,7 @@
     display: flex;
     flex-direction: column;
     transform: translate3d(-24px, 0, 0);
-    transition: transform var(--drawer-dur) var(--drawer-ease);
+    transition: transform var(--nav-duration) var(--nav-ease);
     will-change: transform;
   }
   .stack-frame[data-open] .drawer-inner {
@@ -224,7 +222,7 @@
     height: 100%;
     overflow: hidden;
     transform: translate3d(0, 0, 0);
-    transition: transform var(--drawer-dur) var(--drawer-ease);
+    transition: transform var(--nav-duration) var(--nav-ease);
     will-change: transform;
   }
   .stack-frame[data-open] .stage-pane {
@@ -244,7 +242,7 @@
     transform: scale(1);
     border-radius: 0;
     box-shadow: none;
-    transition: transform var(--drawer-dur) var(--drawer-ease);
+    transition: transform var(--nav-duration) var(--nav-ease);
     will-change: transform;
   }
   .stack-frame[data-open] .stage-card,
@@ -277,7 +275,7 @@
     opacity: 0;
     pointer-events: none;
     z-index: 30;
-    transition: opacity var(--drawer-dur) var(--drawer-ease);
+    transition: opacity var(--nav-duration) var(--nav-ease);
   }
   .stack-frame[data-open] .stage-veil {
     opacity: 1;
@@ -388,34 +386,34 @@
 
 ::view-transition-group(split-sidebar),
 ::view-transition-group(split-main) {
-  animation-duration: 240ms;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-duration: var(--nav-duration);
+  animation-timing-function: var(--nav-ease);
 }
 
 html:active-view-transition-type(settings-enter)::view-transition-old(split-sidebar) {
-  animation: vt-fade-out-left 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: vt-fade-out-left var(--nav-duration) var(--nav-ease) both;
 }
 html:active-view-transition-type(settings-enter)::view-transition-new(split-sidebar) {
-  animation: vt-fade-in-right 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vt-fade-in-right var(--nav-duration) var(--nav-ease) both;
 }
 html:active-view-transition-type(settings-enter)::view-transition-old(split-main) {
-  animation: vt-fade-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: vt-fade-out var(--nav-duration) var(--nav-ease) both;
 }
 html:active-view-transition-type(settings-enter)::view-transition-new(split-main) {
-  animation: vt-fade-in-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vt-fade-in-up var(--nav-duration) var(--nav-ease) both;
 }
 
 html:active-view-transition-type(settings-leave)::view-transition-old(split-sidebar) {
-  animation: vt-fade-out-right 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: vt-fade-out-right var(--nav-duration) var(--nav-ease) both;
 }
 html:active-view-transition-type(settings-leave)::view-transition-new(split-sidebar) {
-  animation: vt-fade-in-left 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vt-fade-in-left var(--nav-duration) var(--nav-ease) both;
 }
 html:active-view-transition-type(settings-leave)::view-transition-old(split-main) {
-  animation: vt-fade-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: vt-fade-out var(--nav-duration) var(--nav-ease) both;
 }
 html:active-view-transition-type(settings-leave)::view-transition-new(split-main) {
-  animation: vt-fade-in-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vt-fade-in-up var(--nav-duration) var(--nav-ease) both;
 }
 
 html:active-view-transition-type(drill-in)::view-transition-old(split-sidebar),
@@ -426,23 +424,23 @@ html:active-view-transition-type(drill-out)::view-transition-new(split-sidebar) 
 }
 
 html:active-view-transition-type(drill-in)::view-transition-old(split-main) {
-  animation: vt-fade-out-left 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: vt-fade-out-left var(--nav-duration) var(--nav-ease) both;
 }
 html:active-view-transition-type(drill-in)::view-transition-new(split-main) {
-  animation: vt-fade-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vt-fade-in-right var(--nav-duration) var(--nav-ease) both;
 }
 html:active-view-transition-type(drill-out)::view-transition-old(split-main) {
-  animation: vt-fade-out-right 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: vt-fade-out-right var(--nav-duration) var(--nav-ease) both;
 }
 html:active-view-transition-type(drill-out)::view-transition-new(split-main) {
-  animation: vt-fade-in-left 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vt-fade-in-left var(--nav-duration) var(--nav-ease) both;
 }
 
 html:active-view-transition-type(section)::view-transition-old(split-main) {
-  animation: vt-fade-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: vt-fade-out var(--nav-duration) var(--nav-ease) both;
 }
 html:active-view-transition-type(section)::view-transition-new(split-main) {
-  animation: vt-fade-in-up 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vt-fade-in-up var(--nav-duration) var(--nav-ease) both;
 }
 
 @keyframes vt-fade-out {

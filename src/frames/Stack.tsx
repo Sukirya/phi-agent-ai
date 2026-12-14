@@ -10,7 +10,7 @@ import {
 } from "solid-js";
 import { env } from "../app/env";
 import { nav, type Page } from "../app/nav";
-import { createScrollMotion, ENTER_MS, EXIT_MS } from "./scrollMotion";
+import { createScrollMotion } from "./scrollMotion";
 
 export interface StackProps {
   root: () => JSX.Element;
@@ -139,6 +139,9 @@ export function Stack(props: StackProps) {
     });
   });
 
+  const navDuration = () =>
+    parseFloat(getComputedStyle(scroller).getPropertyValue("--nav-duration")) || 240;
+
   createEffect(
     on(
       nav.pages,
@@ -155,10 +158,14 @@ export function Stack(props: StackProps) {
             const multiStep = nextLen - prevLen > 1;
             const reduced = env.motion() === "reduced";
             syncInert(nextLen);
-            motion.to(nextLen * scroller.clientWidth, multiStep || reduced ? 0 : ENTER_MS, () => {
-              scrollingTo = null;
-              restoreFocus(nextLen);
-            });
+            motion.to(
+              nextLen * scroller.clientWidth,
+              multiStep || reduced ? 0 : navDuration(),
+              () => {
+                scrollingTo = null;
+                restoreFocus(nextLen);
+              },
+            );
           });
         } else if (nextLen < prevLen) {
           const atTarget = Math.abs(scroller.scrollLeft - nextLen * scroller.clientWidth) < 0.5;
@@ -173,7 +180,7 @@ export function Stack(props: StackProps) {
           } else {
             scrollingTo = nextLen;
             syncInert(nextLen);
-            motion.to(nextLen * scroller.clientWidth, EXIT_MS, () => {
+            motion.to(nextLen * scroller.clientWidth, navDuration(), () => {
               setRendered(nav.pages());
               syncInert(nav.pages().length);
               scrollingTo = null;

@@ -1,5 +1,7 @@
 @layer tokens {
   :root {
+    --nav-duration: 240ms;
+    --nav-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
     --safe-top: max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px));
     --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px));
 
@@ -28,7 +30,7 @@
 
   :root[data-motion="full"] .sheet[open] {
     translate: 0 0;
-    transition: translate 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: translate var(--nav-duration) var(--nav-ease);
     @starting-style {
       translate: 0 100dvh;
     }
@@ -36,6 +38,12 @@
 }
 
 @layer base {
+  html,
+  body,
+  #root {
+    background: var(--bg-sidebar);
+  }
+
   html {
     overflow: hidden;
     overscroll-behavior: none;

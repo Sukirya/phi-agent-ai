@@ -6,8 +6,6 @@ import { SessionList } from "../scenes/sessions/SessionList";
 import { Stack } from "./Stack";
 import { ownsHorizontalGesture } from "./touchOwnership";
 
-export const DRAWER_MS = 240;
-
 function clampProgress(value: number): number {
   return Math.max(0, Math.min(1, value));
 }

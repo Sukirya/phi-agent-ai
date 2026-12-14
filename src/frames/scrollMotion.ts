@@ -1,5 +1,15 @@
-export const ENTER_MS = 250;
-export const EXIT_MS = 220;
+// Match the drawer's --nav-ease for programmatic scroll positions.
+function navEase(x: number) {
+  if (x <= 0 || x >= 1) return x;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 16; i++) {
+    const t = (lo + hi) / 2;
+    if (0.6 * t * (1 - t) + t ** 3 < x) lo = t;
+    else hi = t;
+  }
+  return 1 - 0.6 * lo * (1 - lo) ** 2 - (1 - lo) ** 3;
+}
 
 export function createScrollMotion(element: HTMLElement) {
   let frame = 0;
@@ -28,7 +38,7 @@ export function createScrollMotion(element: HTMLElement) {
     const start = performance.now();
     const tick = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - (1 - progress) ** 3;
+      const eased = navEase(progress);
       element.scrollTo({ left: from + (left - from) * eased, behavior: "instant" });
       if (progress < 1) frame = requestAnimationFrame(tick);
       else {

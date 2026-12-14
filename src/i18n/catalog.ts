@@ -198,7 +198,7 @@ export const messages = {
   "activity.delegate": ["Delegate task", "委派任务"],
   "activity.editFile": ["Edit file", "编辑文件"],
   "activity.error": ["Error", "错误"],
-  "activity.failedCount": ["{n} failed", "{n} 个失败"],
+  "activity.called": ["Tools called: {n}", "已调用 {n} 个工具"],
   "activity.findFiles": ["Find files", "查找文件"],
   "activity.input": ["Input", "输入"],
   "activity.listDirectory": ["List directory", "列出目录"],

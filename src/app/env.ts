@@ -17,7 +17,7 @@ export interface Capabilities {
 
 export const SPLIT_MIN_WIDTH = 760;
 
-const WINDOW_BACKGROUND = { light: "#ffffff", dark: "#18181b" } as const;
+const WINDOW_BACKGROUND = { light: "#f7f8fa", dark: "#141417" } as const;
 const PLATFORMS: readonly HostPlatform[] = ["windows", "macos", "linux", "android", "ios", "web"];
 
 function queryParam(name: string): string | null {

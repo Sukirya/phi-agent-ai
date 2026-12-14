@@ -163,7 +163,7 @@ export function ActivityGroup(props: ActivityGroupProps) {
     let thoughtMs = 0;
     let hasThought = false;
     let running = false;
-    let failed = 0;
+    let calls = 0;
     let liveTitle = "";
     const counts = new Map<string, number>();
 
@@ -175,12 +175,12 @@ export function ActivityGroup(props: ActivityGroupProps) {
         thoughtMs += item.durationMs;
       } else if (item.kind === "result") {
         addCount(t("activity.toolResult"));
-        if (item.isError) failed += 1;
+        calls += 1;
       } else {
         const label = toolTitle(item.name);
         addCount(label);
         const res = props.resultFor(item.toolUseId);
-        if (res?.isError) failed += 1;
+        calls += 1;
         if (!res && props.runActive()) {
           running = true;
           liveTitle = label;
@@ -189,7 +189,7 @@ export function ActivityGroup(props: ActivityGroupProps) {
     }
 
     if (running) {
-      return { title: liveTitle || t("activity.thinking"), live: true, failed };
+      return { title: liveTitle || t("activity.thinking"), live: true, calls };
     }
 
     const parts: string[] = [];
@@ -201,7 +201,7 @@ export function ActivityGroup(props: ActivityGroupProps) {
     return {
       title: parts.join(" · ") || t("activity.toolCalls"),
       live: false,
-      failed,
+      calls,
     };
   });
 
@@ -219,7 +219,6 @@ export function ActivityGroup(props: ActivityGroupProps) {
       class="activity"
       open={open()}
       data-live={summary().live || undefined}
-      data-failed={summary().failed > 0 || undefined}
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
         if (event.currentTarget.open) setEverOpen(true);
@@ -235,11 +234,10 @@ export function ActivityGroup(props: ActivityGroupProps) {
           </Show>
         </span>
         <span class="activity-title" data-shimmer={summary().live || undefined}>
-          {summary().title}
+          {!open() && summary().calls
+            ? t("activity.called", { n: summary().calls })
+            : summary().title}
         </span>
-        <Show when={summary().failed > 0}>
-          <span class="pill">{t("activity.failedCount", { n: summary().failed })}</span>
-        </Show>
         <span class="activity-chevron" aria-hidden="true">
           <IconChevronRight />
         </span>
