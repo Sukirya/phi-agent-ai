@@ -160,9 +160,9 @@ Sidekick **没有** `Agent`，因此深度固定为 1。
 - `description` / `prompt` 必填，命名与 Claude Code 的 `Agent` 工具一致；`prompt` 写清目标、约束、验收与上下文（旧的 `brief` 结构化对象仍作为兼容回退）。
 - `model` 必填。候选来自运行开始时固定的 ModelRoster；Lead 自己不能选 scale 高于自己的模型（`may_delegate_to`）。
 - `thinking` 可选；缺省用 provider 默认。
-- `work_mode` 可选；`shared` 需要写租约，`read_only` 不提供写工具。
+- `work_mode` 可选；`shared` 允许并行写入，`read_only` 不提供写工具。
 - `wait` 默认 `false`，便于一次派发多个 Sidekick；`true` 表示派发后同步等待首份报告（内部等待，不再暴露独立的等待工具）。
-- 无效模型、越级、写租约被占用都**明确报错**，不回退到其他模型。
+- 无效模型、越级都**明确报错**，不回退到其他模型。
 
 `Agent` 返回：
 
@@ -214,18 +214,16 @@ Sidekick **没有** `Agent`，因此深度固定为 1。
 - `SandboxPort` 的路径解析、审批摘要绑定、结果未知处理全部复用现有链路。
 - Sidekick 不能调用 `Agent`、`TaskStop`、审批接口或 shell 之外的越权通道。
 
-### 6.2 工作模式与写租约
+### 6.2 工作模式与并行写入
 
 | 模式 | 能力 | 说明 |
 |---|---|---|
 | `read_only` | `Read` / `Glob` / `Grep` / `MemorySearch` | 不暴露 `Write` / `Edit` 与 `Bash`；用于调研、审查、并行只读任务 |
-| `shared` | 全部工具 | 必须持有该 Session / workspace 的**写租约**；同一时刻只有一个持有者 |
+| `shared` | 策略允许的工具 | 同一工作区可并行写入独立范围 |
 | `isolated_write` | 预留 | worktree 分叉 + 合并，第一版不做 |
 
-- 写租约在 `Agent` 时申请；被占用则明确失败，Lead 可以等持有者结束、取消它，或改用 `read_only`。
-- 租约在子 Run 终态、取消或失败后释放；释放前不允许另一个 shared Agent 写入。
-- `Bash` 视为写操作，受租约约束；`read_only` Agent 连 Bash 也不暴露，避免用 shell 绕过。
-- 这是第一版的诚实边界：**并行只读安全，并行写不安全**。真正并行写要等 worktree + 合并语义。
+- Lead 按独立修改范围分派任务，允许多个 `shared` Sidekick 并行工作，由 Lead 整合结果并验证。
+- 仅在改动确实冲突时协调；不使用全局写租约。`read_only` 仍不暴露 `Bash`、`Write` 或 `Edit`。
 
 ### 6.3 取消
 
@@ -313,7 +311,7 @@ phi-headless agents cancel <agent_id>
 |---|---|---|
 | P0 | 本文件 + ADR-0012/0013/0014；事件与契约草案 | 文档评审通过 |
 | P1 | 消息线程、`AgentInstance`、子 Run、同步 `Agent`、模型 roster 与 scale 校验 | headless 集成测试：单 Sidekick 完成写文件并回报 |
-| P2 | 异步 `Agent`、多 Sidekick、收尾等待、`SendMessage`、`TaskStop`、写租约 | 并发只读 / 单写者 / 取消传播测试 |
+| P2 | 异步 `Agent`、多 Sidekick、收尾等待、`SendMessage`、`TaskStop` | 并发只读 / 并行写入 / 取消传播测试 |
 | P3 | 桌面监督界面、协作面板、按 Agent 的用量面板、审批标注 | 手动验收 + UI 测试 |
 | P4 | Matter 与超级 Agent：看板、日程、长期委派、主动性 | 后续单独设计 |
 
