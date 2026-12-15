@@ -26,6 +26,16 @@ test("model search respects providers, availability and sidekick scale", () => {
   assert.equal(pickerGroups(providers, "Two", 3).length, 0);
 });
 
+test("audio and video without text retain their user message", () => {
+  const media = ["audio/wav", "video/mp4"].map((mime, index) => ({
+    type: "media", mime, name: `file-${index}`, asset_id: String(index),
+  }));
+  const rows = createTranscriptProjection().rows(detail([message("m", "t", media)], []), options);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].kind, "user");
+  assert.deepEqual(rows[0].message.blocks, media);
+});
+
 test("model favorites are scoped to the provider and persist", () => {
   const previous = globalThis.window;
   globalThis.window = new Window();

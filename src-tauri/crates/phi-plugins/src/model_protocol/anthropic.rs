@@ -92,6 +92,7 @@ pub(super) fn message_to_anthropic(
                     None
                 }
             }
+            ContentBlock::Media { .. } => None,
             ContentBlock::Image { asset_id, mime } => images.get(asset_id).map(|bytes| {
                 json!({
                     "type": "image",

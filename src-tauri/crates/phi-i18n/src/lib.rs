@@ -476,6 +476,10 @@ fn zh(msgid: &str) -> Option<&'static str> {
         }
         "Use a positive image size such as 1024x1024" => "请填写正整数宽高，例如 1024x1024",
         "Requested image size exceeds {limit}" => "请求的图片尺寸超过上限 {limit}",
+        "Expected WAV, MP3 or MP4 media" => "请选择 WAV、MP3 或 MP4 文件",
+        "Native media requires GPT-6.3 Astra or later on OpenAI Chat" => {
+            "原生音视频需要使用 OpenAI Chat 通道的 GPT-6.3 Astra 或更高版本的 Astra 模型"
+        }
         "Image count must be positive" => "图片张数必须为正整数",
         "Image prompt is empty" => "图片提示词为空",
         "Image prompt is too long (max 4000 characters)" => "图片提示词过长（最多 4000 字符）",

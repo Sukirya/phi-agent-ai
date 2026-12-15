@@ -73,6 +73,39 @@ fn request() -> ModelRequest {
 }
 
 #[test]
+fn only_eligible_astra_chat_requests_include_native_media() {
+    let mut p = profile(Protocol::OpenAiChat);
+    let mut req = request();
+    req.messages = vec![ChatMessage {
+        role: Role::User,
+        blocks: ["audio/wav", "audio/mpeg", "video/mp4"]
+            .into_iter()
+            .map(|mime| ContentBlock::Media {
+                asset_id: "sample".into(),
+                mime: mime.into(),
+                name: "clip".into(),
+            })
+            .collect(),
+    }];
+    req.images = Arc::new(HashMap::from([("sample".into(), vec![1, 2, 3])]));
+    for id in ["gpt-6.3-astra", "gpt-6.10-astra", "openai/gpt-7-astra"] {
+        p.model = id.into();
+        let plan = build_http(&p, &req, false).unwrap();
+        let messages = plan.body["messages"].as_array().unwrap();
+        let parts = &messages.last().unwrap()["content"];
+        assert_eq!(parts[0]["input_audio"]["format"], "wav");
+        assert_eq!(parts[1]["input_audio"]["format"], "mp3");
+        assert_eq!(parts[2]["video_url"]["url"], "data:video/mp4;base64,AQID");
+    }
+    for id in ["gpt-6.2-astra", "gpt-6.5-luna", "gpt-7-astral"] {
+        p.model = id.into();
+        let body = build_http(&p, &req, false).unwrap().body.to_string();
+        assert!(!body.contains("AQID"));
+        assert!(body.contains("clip"));
+    }
+}
+
+#[test]
 fn endpoint_url_handles_v1_and_full_endpoints() {
     let mut p = profile(Protocol::OpenAiChat);
     assert_eq!(

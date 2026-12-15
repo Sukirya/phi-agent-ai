@@ -110,7 +110,7 @@ fn message_cost(message: &ChatMessage) -> usize {
                 text_cost(name) + text_cost(&input.to_string())
             }
             ContentBlock::ToolResult { content, .. } => text_cost(content),
-            ContentBlock::Image { .. } => 1_500,
+            ContentBlock::Image { .. } | ContentBlock::Media { .. } => 1_500,
         })
         .sum::<usize>();
     (content + 8).max(1)

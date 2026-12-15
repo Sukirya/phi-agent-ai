@@ -70,6 +70,18 @@ fn messages_to_chat(messages: &[ChatMessage], images: &HashMap<String, Vec<u8>>)
                             texts.push(text.clone());
                             parts.push(json!({ "type": "text", "text": text }));
                         }
+                        ContentBlock::Media { asset_id, mime, .. } => {
+                            if let Some(bytes) = images.get(asset_id) {
+                                let data = base64::engine::general_purpose::STANDARD.encode(bytes);
+                                has_image = true;
+                                parts.push(if mime == "video/mp4" {
+                                    json!({"type": "video_url", "video_url": {"url": format!("data:{mime};base64,{data}")}})
+                                } else {
+                                    let format = if mime == "audio/wav" { "wav" } else { "mp3" };
+                                    json!({"type": "input_audio", "input_audio": {"data": data, "format": format}})
+                                });
+                            }
+                        }
                         ContentBlock::Image { asset_id, mime } => {
                             if let Some(bytes) = images.get(asset_id) {
                                 has_image = true;

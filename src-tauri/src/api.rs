@@ -243,6 +243,9 @@ pub async fn import_attachment_bytes(
     name: String,
     bytes: Vec<u8>,
     image: bool,
+    media: Option<bool>,
+    provider_id: Option<String>,
+    model: Option<String>,
 ) -> Result<serde_json::Value, String> {
     if bytes.len() > 20 * 1024 * 1024 {
         return Err(i18n::t("Attachment exceeds 20 MB"));
@@ -251,6 +254,11 @@ pub async fn import_attachment_bytes(
         if image {
             node.add_image_attachment_bytes(bytes, &name, Some(&session_id))
                 .map(|asset| serde_json::json!({"image": asset}))
+        } else if media.unwrap_or(false)
+            && node.supports_native_media(provider_id.as_deref(), model.as_deref())
+        {
+            node.add_media_attachment_bytes(bytes, &name, &session_id)
+                .map(|asset| serde_json::json!({"media": asset}))
         } else {
             node.add_file_attachment_bytes(bytes, &name)
                 .map(|path| serde_json::json!({"path": path, "name": name}))

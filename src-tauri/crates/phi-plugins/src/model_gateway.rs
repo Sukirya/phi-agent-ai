@@ -236,7 +236,7 @@ impl ModelGateway {
                     ContentBlock::RedactedThinking { data } => data.chars().count(),
                     ContentBlock::ToolUse { input, .. } => input.to_string().chars().count(),
                     ContentBlock::ToolResult { content, .. } => content.chars().count(),
-                    ContentBlock::Image { .. } => 0,
+                    ContentBlock::Image { .. } | ContentBlock::Media { .. } => 0,
                 })
                 .sum();
             ((chars / 4) as u64).clamp(1, u64::from(req.max_output_tokens))

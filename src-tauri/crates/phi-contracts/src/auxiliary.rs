@@ -102,8 +102,14 @@ pub trait ImagePort: Send + Sync {
     fn bytes(&self, asset_id: &str) -> Result<Vec<u8>, String>;
     /// Metadata for an existing asset.
     fn asset(&self, asset_id: &str) -> Result<ImageAsset, String>;
-    /// Copy a user-selected image into the asset store. The image plugin owns
-    /// format sniffing and size limits so every shell uses the same rules.
+    /// Explicit user uploads only. Other tools remain image-only.
+    fn store_media_bytes(
+        &self,
+        bytes: Vec<u8>,
+        name: &str,
+        session_id: &str,
+    ) -> Result<ImageAsset, String>;
+    /// Copy a user-selected image into the asset store after format sniffing.
     fn store_upload(&self, source: &Path, session_id: Option<&str>) -> Result<ImageAsset, String>;
     /// The in-memory counterpart of [`Self::store_upload`], for shells whose
     /// pickers hand back bytes instead of a filesystem path (Android content

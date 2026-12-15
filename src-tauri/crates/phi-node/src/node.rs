@@ -948,7 +948,6 @@ impl Node {
         if let Some(provider_id) = provider_id {
             self.providers.set_active(provider_id)?;
         }
-        let turn = session.start_turn(session_id)?;
         let mut blocks = Vec::new();
         if !text.is_empty() {
             blocks.push(ContentBlock::text(text));
@@ -960,9 +959,26 @@ impl Node {
                 .ok_or_else(|| i18n::t("Image attachments are not available"))?;
             for asset_id in attachment_ids {
                 let asset = image.asset(asset_id)?;
-                blocks.push(ContentBlock::image(asset.asset_id, asset.mime));
+                if matches!(
+                    asset.mime.as_str(),
+                    "audio/wav" | "audio/mpeg" | "video/mp4"
+                ) {
+                    if !self.supports_native_media(provider_id, model.as_deref()) {
+                        return Err(i18n::t(
+                            "Native media requires GPT-6.3 Astra or later on OpenAI Chat",
+                        ));
+                    }
+                    blocks.push(ContentBlock::Media {
+                        asset_id: asset.asset_id,
+                        mime: asset.mime,
+                        name: asset.prompt_preview,
+                    });
+                } else {
+                    blocks.push(ContentBlock::image(asset.asset_id, asset.mime));
+                }
             }
         }
+        let turn = session.start_turn(session_id)?;
         session.append_message(session_id, Some(&turn.turn_id), Role::User, blocks)?;
         runtime.start_run(StartRunRequest {
             fusion,
@@ -1088,6 +1104,38 @@ impl Node {
             .image()
             .ok_or_else(|| i18n::t("Image attachments are not available"))?
             .store_upload_bytes(bytes, name, session_id)
+    }
+
+    pub fn supports_native_media(&self, provider_id: Option<&str>, model: Option<&str>) -> bool {
+        let profile = match provider_id {
+            Some(id) => self
+                .providers
+                .snapshot()
+                .providers
+                .into_iter()
+                .find(|p| p.id == id),
+            None => self.providers.active(),
+        };
+        profile.is_some_and(|p| {
+            p.enabled
+                && p.protocol == phi_contracts::provider::Protocol::OpenAiChat
+                && phi_plugins::model_catalog::supports_native_media(
+                    &p.resolve_model(model.unwrap_or("default")),
+                )
+        })
+    }
+
+    pub fn add_media_attachment_bytes(
+        &self,
+        bytes: Vec<u8>,
+        name: &str,
+        session_id: &str,
+    ) -> Result<ImageAsset, String> {
+        self.require_writable()?;
+        self.services
+            .image()
+            .ok_or_else(|| i18n::t("Image attachments are not available"))?
+            .store_media_bytes(bytes, name, session_id)
     }
 
     /// Explicit user-selected files are copied into an isolated workspace

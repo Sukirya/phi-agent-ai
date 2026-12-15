@@ -26,7 +26,9 @@ pub(super) fn images_for(
     let mut images = HashMap::new();
     for message in messages {
         for block in &message.blocks {
-            if let ContentBlock::Image { asset_id, .. } = block {
+            if let ContentBlock::Image { asset_id, .. } | ContentBlock::Media { asset_id, .. } =
+                block
+            {
                 if !images.contains_key(asset_id) {
                     let Some(image) = image_port.as_ref() else {
                         return Err(i18n::t("Image attachments are not available"));

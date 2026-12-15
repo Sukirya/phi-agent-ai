@@ -413,7 +413,7 @@ pub fn conservative_request_tokens(req: &ModelRequest) -> (u64, u64) {
                 ContentBlock::RedactedThinking { data } => data.len(),
                 ContentBlock::ToolUse { input, .. } => input.to_string().len(),
                 ContentBlock::ToolResult { content, .. } => content.len(),
-                ContentBlock::Image { .. } => 0,
+                ContentBlock::Image { .. } | ContentBlock::Media { .. } => 0,
             };
         }
     }

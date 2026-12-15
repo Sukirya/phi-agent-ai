@@ -58,6 +58,7 @@
 | 37 | 扩展设置入口 | 界面 | 插件只读，其余目录未接入 | `ExtensionSection`、`Node::active_plugins` |
 | 38 | Fusion 角色模型选择 | 界面 + 运行时 | 已实现 | `ModelMenu`、`SidekickSelection` |
 | 39 | 按调用选择生图参数 | 界面 + 运行时 | 已实现 | `ImageGenerate`、`ImageRoleDetail` |
+| 40 | Astra 原生音视频附件 | 界面 + 运行时 | OpenAI Chat 适配，待供应商联调 | `ContentBlock::Media`、`openai_chat` |
 
 ---
 
@@ -493,6 +494,11 @@
 
 - 保留生图启用、供应商、模型和外发授权。废弃旧 `size`、`quality`、`format`、`maxPerTurn`、`maxBytes` 配置；旧文件仍可加载。工具可按需指定尺寸、质量与数量，OpenAI Images 未指定时不发送这些选项，按实际返回张数记录用量。Gemini 仍由供应商决定输出。
 - 可选 `maxSize`（headless `image configure --max-size WIDTHxHEIGHT`）只约束 OpenAI Images 请求：未选尺寸时使用该值，选了尺寸则分别检查宽高，不缩放返回文件。
+
+### 40. Astra 原生音视频附件
+
+- 从文件入口选择 WAV、MP3、MP4。仅 OpenAI Chat 通道且映射后的模型为 GPT-6.3 及以上 Astra 时，按 `input_audio` 或 `video_url` 传递媒体；具体支持取决于供应商，尚待联调。其余组合在导入时沿用普通文件路径。
+- 切换到不支持的模型后，发送前拦截新的原生媒体；历史消息仅传文件名。沿用普通附件的 20 MB 导入上限，与生图输出无关。
 
 ## 3. 维护约定
 

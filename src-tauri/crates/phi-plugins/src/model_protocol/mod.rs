@@ -44,6 +44,28 @@ pub fn build_http(
     let headers = common::request_headers(profile, req)?;
     let prepared = common::prepare_request(profile, req)?;
 
+    // When switching models, retain the names of historical attachments
+    // without forwarding their bytes to an incompatible endpoint.
+    let mut text_only;
+    let req = if (profile.protocol != Protocol::OpenAiChat
+        || !crate::model_catalog::supports_native_media(&prepared.model))
+        && req
+            .messages
+            .iter()
+            .flat_map(|m| &m.blocks)
+            .any(|b| matches!(b, phi_domain::message::ContentBlock::Media { .. }))
+    {
+        use phi_domain::message::ContentBlock;
+        text_only = req.clone();
+        for block in text_only.messages.iter_mut().flat_map(|m| &mut m.blocks) {
+            if let ContentBlock::Media { name, .. } = block {
+                *block = ContentBlock::text(format!("[Media not included: {name}]"));
+            }
+        }
+        &text_only
+    } else {
+        req
+    };
     let body = match profile.protocol {
         Protocol::AnthropicMessages => anthropic::build_body(req, &prepared, stream),
         Protocol::OpenAiChat => openai_chat::build_body(profile, req, &prepared, stream),

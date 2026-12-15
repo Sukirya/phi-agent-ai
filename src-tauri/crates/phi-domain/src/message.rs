@@ -43,6 +43,11 @@ pub enum ContentBlock {
         asset_id: String,
         mime: String,
     },
+    Media {
+        asset_id: String,
+        mime: String,
+        name: String,
+    },
 }
 
 impl ContentBlock {

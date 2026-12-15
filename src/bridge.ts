@@ -101,10 +101,14 @@ export type FileAttachment = { path: string; name: string };
 export function importAttachmentBytes(
   sessionId: string,
   file: File,
-): Promise<{ image?: ImageAsset; path?: string; name?: string }> {
+  selection: import("./types").ModelSelection | null,
+): Promise<{ image?: ImageAsset; media?: ImageAsset; path?: string; name?: string }> {
   return file.arrayBuffer().then((buffer) =>
     invoke("import_attachment_bytes", {
       sessionId,
+      providerId: selection?.providerId,
+      model: selection?.modelId,
+      media: /\.(mp3|wav|mp4)$/i.test(file.name),
       name: file.name,
       bytes: Array.from(new Uint8Array(buffer)),
       image: file.type.startsWith("image/"),

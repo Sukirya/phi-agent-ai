@@ -117,6 +117,27 @@ fn version_after(id: &str, anchor: &str) -> Option<String> {
     }
 }
 
+/// Match the resolved wire id, not a provider's display name or alias.
+pub fn supports_native_media(id: &str) -> bool {
+    let id = id
+        .trim()
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let Some(rest) = id.strip_prefix("gpt-") else {
+        return false;
+    };
+    let Some((version, family)) = rest.split_once('-') else {
+        return false;
+    };
+    if family.split('-').next() != Some("astra") {
+        return false;
+    }
+    let (major, minor) = version.split_once('.').unwrap_or((version, "0"));
+    matches!((major.parse::<u32>(), minor.parse::<u32>()), (Ok(major), Ok(minor)) if (major, minor) >= (6, 3))
+}
+
 fn display_name(entry: &CatalogEntry, id: &str) -> String {
     if let (Some(anchor), Some(template)) = (entry.anchor.as_deref(), entry.display.as_deref()) {
         if let Some(version) = version_after(id, anchor) {

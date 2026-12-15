@@ -26,6 +26,27 @@ fn config(root: &std::path::Path) -> NodeConfig {
 }
 
 #[test]
+fn media_import_checks_file_headers_and_rejects_unsupported_sends() {
+    let root = temp_root("media");
+    let node = compose(config(&root)).expect("compose");
+    let session = node.create_session(None).unwrap();
+    assert!(
+        node.add_media_attachment_bytes(vec![1, 2], "bad.mp4", &session.id)
+            .is_err()
+    );
+    let asset = node
+        .add_media_attachment_bytes(b"RIFF0000WAVE".to_vec(), "clip.wav", &session.id)
+        .unwrap();
+    assert_eq!(asset.mime, "audio/wav");
+    let error = node
+        .send_message_full(&session.id, "", None, None, None, &[asset.asset_id])
+        .unwrap_err();
+    assert!(error.contains("Astra"), "{error}");
+    drop(node);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn settings_can_list_running_plugins() {
     let root = temp_root("plugins");
     let node = compose(config(&root)).expect("compose");

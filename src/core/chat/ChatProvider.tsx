@@ -292,9 +292,10 @@ export function ChatProvider(props: { children: JSX.Element }) {
           continue;
         }
         try {
-          const imported = await importAttachmentBytes(id, file);
+          const imported = await importAttachmentBytes(id, file, selection());
           if (!drafts[id]) continue;
-          if (imported.image) setDrafts(id, "attachments", (prev) => [...prev, imported.image!]);
+          const asset = imported.media ?? imported.image;
+          if (asset) setDrafts(id, "attachments", (prev) => [...prev, asset]);
           else if (imported.path)
             setDrafts(id, "files", (prev) => [
               ...prev,

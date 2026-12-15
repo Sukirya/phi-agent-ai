@@ -77,9 +77,23 @@ export function Composer() {
   return (
     <div class="composer-wrap">
       <div class="composer">
-        <Show when={chat.attachments().length > 0}>
+        <For each={chat.attachments().filter((asset) => !asset.mime.startsWith("image/"))}>
+          {(asset) => (
+            <div class="composer-file">
+              <IconFile />
+              <span>{asset.promptPreview}</span>
+              <IconButton
+                size="sm"
+                label={t("composer.removeFile")}
+                icon={<IconX />}
+                onClick={() => chat.removeAttachment(asset.assetId)}
+              />
+            </div>
+          )}
+        </For>
+        <Show when={chat.attachments().some((asset) => asset.mime.startsWith("image/"))}>
           <div class="composer-attachments" aria-label={t("composer.attachedImages")}>
-            <For each={chat.attachments()}>
+            <For each={chat.attachments().filter((asset) => asset.mime.startsWith("image/"))}>
               {(asset) => (
                 <div class="attach-thumb">
                   <MessageImage

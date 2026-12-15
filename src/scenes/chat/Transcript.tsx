@@ -256,6 +256,9 @@ export function Transcript(props: TranscriptProps) {
                 {userText(row.message)}
               </div>
             </Show>
+            <For each={row.message.blocks.filter((block) => block.type === "media")}>
+              {(block) => <div class="user-bubble">{block.name}</div>}
+            </For>
             <Show when={row.message.blocks.some((block) => block.type === "image")}>
               <div class="user-image-strip" aria-label={t("composer.attachedImages")}>
                 <For each={row.message.blocks.filter((block) => block.type === "image")}>

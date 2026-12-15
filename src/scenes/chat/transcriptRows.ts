@@ -244,7 +244,10 @@ export function createTranscriptProjection() {
         if (Number.isFinite(messageTs)) previousTs = messageTs;
 
         if (message.role === "user") {
-          if (userText(message) || message.blocks.some((block) => block.type === "image"))
+          if (
+            userText(message) ||
+            message.blocks.some((block) => block.type === "image" || block.type === "media")
+          )
             raw.push(userRow(message));
           for (const [index, block] of message.blocks.entries()) {
             if (block.type === "tool_result" && !toolUseIds.has(block.tool_use_id)) {

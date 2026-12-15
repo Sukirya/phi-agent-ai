@@ -596,6 +596,38 @@ impl ImagePort for ImagePlugin {
         self.store_upload_bytes(bytes, name, session_id)
     }
 
+    fn store_media_bytes(
+        &self,
+        bytes: Vec<u8>,
+        name: &str,
+        session_id: &str,
+    ) -> Result<ImageAsset, String> {
+        let mime = if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WAVE") {
+            "audio/wav"
+        } else if bytes.starts_with(b"ID3")
+            || matches!(bytes.as_slice(), [0xff, b, ..] if b & 0xe6 == 0xe2)
+        {
+            "audio/mpeg"
+        } else if bytes.get(4..8) == Some(b"ftyp") && name.to_ascii_lowercase().ends_with(".mp4") {
+            "video/mp4"
+        } else {
+            return Err(i18n::t("Expected WAV, MP3 or MP4 media"));
+        };
+        self.assets.put(
+            &bytes,
+            ImageAsset {
+                asset_id: String::new(),
+                mime: mime.to_string(),
+                width: None,
+                height: None,
+                model: "upload".to_string(),
+                prompt_preview: name.chars().take(120).collect(),
+                session_id: Some(session_id.to_string()),
+                created_at: self.clock.now_rfc3339(),
+            },
+        )
+    }
+
     fn store_upload_bytes(
         &self,
         bytes: Vec<u8>,
