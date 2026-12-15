@@ -4,10 +4,9 @@
 //! locally and returned as asset references, never as base64 in the model
 //! context.
 
-use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -38,10 +37,6 @@ use phi_kernel::registry::Contribution;
 
 use crate::memory::redact_secrets;
 use crate::tools::tool_definition::tool;
-
-const MAX_BYTES_LIMIT: u64 = 50 * 1024 * 1024;
-const DEFAULT_MAX_BYTES: u64 = 20 * 1024 * 1024;
-const DEFAULT_MAX_PER_TURN: u32 = 4;
 
 /// Wire shape used for one image call. The gateway provider supplies the
 /// endpoint and credential; the base URL decides whether the provider speaks
@@ -81,46 +76,53 @@ fn gemini_image_url(base_url: &str, model: &str) -> String {
     format!("{base}/models/{model}:generateContent")
 }
 
-/// Drops per-turn counters left over from earlier turns of one session.
-/// Counters are keyed by `"{session_id}:{turn_id}"`, so only the current turn
-/// is still relevant. Counters of other sessions are left untouched.
-fn prune_session_turn_counts(
-    counts: &mut HashMap<String, u32>,
-    session_id: &str,
-    current_turn_key: &str,
-) {
-    let session_prefix = format!("{session_id}:");
-    counts.retain(|key, _| key == current_turn_key || !key.starts_with(&session_prefix));
+fn dimensions(value: &str) -> Result<(u32, u32), String> {
+    let parse = || {
+        let (width, height) = value.split_once('x')?;
+        Some((width.parse().ok()?, height.parse().ok()?))
+    };
+    parse()
+        .filter(|&(w, h)| w > 0 && h > 0)
+        .ok_or_else(|| i18n::t("Use a positive image size such as 1024x1024"))
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+fn openai_body(
+    model: &str,
+    max_size: Option<&str>,
+    request: &ImageRequest,
+) -> Result<Value, String> {
+    let mut body = json!({"model": model, "prompt": request.prompt, "response_format": "b64_json"});
+    if let Some(count) = request.count {
+        body["n"] = json!(count);
+    }
+    if let Some(quality) = &request.quality {
+        body["quality"] = json!(quality);
+    }
+    let size = request.size.as_deref().filter(|s| *s != "auto");
+    if let (Some(limit), Some(size)) = (max_size, size) {
+        let (width, height) = dimensions(size)?;
+        let (max_w, max_h) = dimensions(limit)?;
+        if width > max_w || height > max_h {
+            return Err(i18n::t_args(
+                "Requested image size exceeds {limit}",
+                &[("limit", limit.to_string())],
+            ));
+        }
+    }
+    if let Some(size) = size.or(max_size) {
+        body["size"] = json!(size);
+    }
+    Ok(body)
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct ImageConfig {
     enabled: bool,
     provider_id: Option<String>,
     model: String,
-    size: Option<String>,
-    quality: Option<String>,
-    format: String,
-    max_per_turn: u32,
-    max_bytes: u64,
+    max_size: Option<String>,
     egress_granted: bool,
-}
-
-impl Default for ImageConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            provider_id: None,
-            model: String::new(),
-            size: None,
-            quality: None,
-            format: "png".to_string(),
-            max_per_turn: DEFAULT_MAX_PER_TURN,
-            max_bytes: DEFAULT_MAX_BYTES,
-            egress_granted: false,
-        }
-    }
 }
 
 /// One image call's resolved gateway binding.
@@ -139,7 +141,6 @@ pub struct ImagePlugin {
     bus: Arc<EventBus>,
     clock: Arc<dyn ClockPort>,
     log: Arc<dyn LogPort>,
-    turn_counts: Mutex<HashMap<String, u32>>,
 }
 
 impl ImagePlugin {
@@ -159,7 +160,6 @@ impl ImagePlugin {
             bus,
             clock,
             log,
-            turn_counts: Mutex::new(HashMap::new()),
         }
     }
 
@@ -214,11 +214,7 @@ impl ImagePlugin {
             provider_id: config.provider_id.clone(),
             provider_name,
             model: config.model.clone(),
-            size: config.size.clone(),
-            quality: config.quality.clone(),
-            format: config.format.clone(),
-            max_per_turn: config.max_per_turn,
-            max_bytes: config.max_bytes,
+            max_size: config.max_size.clone(),
             egress_granted: config.egress_granted,
             reason,
         }
@@ -237,40 +233,18 @@ impl ImagePlugin {
                 ));
             }
         }
-        let format = if input.format.trim().is_empty() {
-            "png".to_string()
-        } else {
-            input.format.trim().to_ascii_lowercase()
-        };
-        if !matches!(format.as_str(), "png" | "jpeg" | "webp" | "gif" | "svg") {
-            return Err(i18n::t_args(
-                "Unsupported image format {format}; expected png, jpeg, webp, gif or svg",
-                &[("format", format)],
-            ));
+        let max_size = input
+            .max_size
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty());
+        if let Some(limit) = &max_size {
+            dimensions(limit)?;
         }
         Ok(ImageConfig {
             enabled: input.enabled,
             provider_id,
             model: input.model.trim().to_string(),
-            size: input
-                .size
-                .map(|value| value.trim().to_string())
-                .filter(|value| !value.is_empty()),
-            quality: input
-                .quality
-                .map(|value| value.trim().to_string())
-                .filter(|value| !value.is_empty()),
-            format,
-            max_per_turn: if input.max_per_turn == 0 {
-                DEFAULT_MAX_PER_TURN
-            } else {
-                input.max_per_turn.clamp(1, 8)
-            },
-            max_bytes: if input.max_bytes == 0 {
-                DEFAULT_MAX_BYTES
-            } else {
-                input.max_bytes.clamp(1024 * 1024, MAX_BYTES_LIMIT)
-            },
+            max_size,
             egress_granted: input.egress_granted,
         })
     }
@@ -313,18 +287,7 @@ impl ImagePlugin {
         request: &ImageRequest,
     ) -> Result<(Vec<(Vec<u8>, String)>, Option<ImageUsage>), String> {
         let url = openai_image_url(&endpoint.profile.base_url);
-        let mut body = json!({
-            "model": endpoint.model,
-            "prompt": request.prompt,
-            "n": request.count,
-            "response_format": "b64_json",
-        });
-        if let Some(size) = request.size.as_ref().or(config.size.as_ref()) {
-            body["size"] = json!(size);
-        }
-        if let Some(quality) = config.quality.as_ref() {
-            body["quality"] = json!(quality);
-        }
+        let body = openai_body(&endpoint.model, config.max_size.as_deref(), request)?;
         let builder = Self::with_provider_headers(
             Self::authorize(
                 self.client.post(url),
@@ -384,12 +347,10 @@ impl ImagePlugin {
         if images.is_empty() {
             return Err(i18n::t("The image provider returned no images"));
         }
-        Ok((
-            images,
-            Some(ImageUsage {
-                images: request.count,
-            }),
-        ))
+        let usage = ImageUsage {
+            images: images.len() as u32,
+        };
+        Ok((images, Some(usage)))
     }
 
     async fn call_gemini(
@@ -524,10 +485,11 @@ impl ImagePort for ImagePlugin {
         if prompt.chars().count() > 4000 {
             return Err(i18n::t("Image prompt is too long (max 4000 characters)"));
         }
-        let count = request.count.clamp(1, 4);
+        if request.count == Some(0) {
+            return Err(i18n::t("Image count must be positive"));
+        }
         let request = ImageRequest {
             prompt: prompt.clone(),
-            count,
             ..request
         };
         let result = tokio::select! {
@@ -543,15 +505,6 @@ impl ImagePort for ImagePlugin {
         let now = self.clock.now_rfc3339();
         let mut assets = Vec::new();
         for (bytes, provider_mime) in images {
-            if bytes.len() as u64 > config.max_bytes {
-                return Err(i18n::t_args(
-                    "Image is too large ({bytes} bytes; max {max})",
-                    &[
-                        ("bytes", bytes.len().to_string()),
-                        ("max", config.max_bytes.to_string()),
-                    ],
-                ));
-            }
             let sniffed = Self::sniff_mime(&bytes)
                 .ok_or_else(|| i18n::t("The image provider returned an unsupported file format"))?;
             let mime = if provider_mime.trim().is_empty() {
@@ -649,16 +602,6 @@ impl ImagePort for ImagePlugin {
         name: &str,
         session_id: Option<&str>,
     ) -> Result<ImageAsset, String> {
-        let max_bytes = self.config.snapshot().max_bytes;
-        if bytes.len() as u64 > max_bytes {
-            return Err(i18n::t_args(
-                "Image is too large ({bytes} bytes; max {max})",
-                &[
-                    ("bytes", bytes.len().to_string()),
-                    ("max", max_bytes.to_string()),
-                ],
-            ));
-        }
         let mime = Self::sniff_mime(&bytes)
             .filter(|mime| *mime != "image/svg+xml")
             .ok_or_else(|| i18n::t("Unsupported image format; use PNG, JPEG, WebP or GIF"))?;
@@ -696,11 +639,12 @@ impl ToolPort for ImagePlugin {
     fn definitions(&self) -> Vec<ToolDefinition> {
         vec![tool(
             "ImageGenerate",
-            "Generate one or more images with the user-configured image model. The model is fixed by the user; you choose only the prompt and, optionally, a supported size. Returns local asset ids that the host can render.",
+            "Generate one or more images with the user-configured image model. Choose the prompt and optionally size, quality and count, or omit them for provider defaults. Returns local asset ids that the host can render.",
             json!({
                 "prompt": { "type": "string", "description": "What to draw" },
                 "size": { "type": "string", "description": "Optional provider-supported size" },
-                "count": { "type": "integer", "minimum": 1, "maximum": 4 }
+                "quality": { "type": "string", "description": "Optional provider-supported quality" },
+                "count": { "type": "integer", "minimum": 1 }
             }),
             vec!["prompt"],
             SideEffect::None,
@@ -748,28 +692,12 @@ impl ToolPort for ImagePlugin {
             });
         }
         let config = self.config.snapshot();
-        let requested = call
+        let count = call
             .input
             .get("count")
-            .and_then(Value::as_u64)
-            .unwrap_or(1)
-            .clamp(1, 4) as u32;
-        let turn_key = format!("{}:{}", ctx.session_id, ctx.turn_id);
-        {
-            let mut counts = self.turn_counts.lock().unwrap();
-            prune_session_turn_counts(&mut counts, &ctx.session_id, &turn_key);
-            let used = counts.get(&turn_key).copied().unwrap_or(0);
-            if used + requested > config.max_per_turn {
-                return Ok(ToolOutput {
-                    content: format!(
-                        "Image generation limit reached for this turn ({used}+{requested} > {max})",
-                        max = config.max_per_turn
-                    ),
-                    is_error: true,
-                    images: Vec::new(),
-                });
-            }
-        }
+            .map(|value| serde_json::from_value::<u32>(value.clone()))
+            .transpose()
+            .map_err(|_| i18n::t("Image count must be positive"))?;
         let request = ImageRequest {
             prompt: prompt.to_string(),
             size: call
@@ -778,7 +706,12 @@ impl ToolPort for ImagePlugin {
                 .and_then(Value::as_str)
                 .map(|value| value.trim().to_string())
                 .filter(|value| !value.is_empty()),
-            count: requested,
+            count,
+            quality: call
+                .input
+                .get("quality")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             reference_assets: call
                 .input
                 .get("reference_assets")
@@ -812,12 +745,6 @@ impl ToolPort for ImagePlugin {
                 });
             }
         };
-        self.turn_counts
-            .lock()
-            .unwrap()
-            .entry(turn_key)
-            .and_modify(|count| *count += response.assets.len() as u32)
-            .or_insert(response.assets.len() as u32);
         let model = response
             .assets
             .first()
@@ -889,7 +816,6 @@ mod tests {
             enabled: true,
             provider_id,
             model: model.to_string(),
-            format: "png".to_string(),
             egress_granted: true,
             ..Default::default()
         }
@@ -1043,31 +969,32 @@ mod tests {
     }
 
     #[test]
-    fn pruning_keeps_only_the_current_turn_of_the_session() {
-        let mut counts = HashMap::from([
-            ("session-a:turn-1".to_string(), 2u32),
-            ("session-a:turn-2".to_string(), 1u32),
-            ("session-b:turn-1".to_string(), 3u32),
-        ]);
-
-        prune_session_turn_counts(&mut counts, "session-a", "session-a:turn-2");
-
-        assert_eq!(counts.len(), 2);
-        assert_eq!(counts.get("session-a:turn-2"), Some(&1));
-        assert_eq!(counts.get("session-b:turn-1"), Some(&3));
-        assert!(!counts.contains_key("session-a:turn-1"));
-    }
-
-    #[test]
-    fn pruning_does_not_match_sessions_with_a_shared_prefix() {
-        let mut counts = HashMap::from([
-            ("session:turn-1".to_string(), 1u32),
-            ("session-extra:turn-1".to_string(), 2u32),
-        ]);
-
-        prune_session_turn_counts(&mut counts, "session", "session:turn-1");
-
-        assert_eq!(counts.len(), 2);
-        assert_eq!(counts.get("session-extra:turn-1"), Some(&2));
+    fn generation_options_are_optional_and_respect_requested_bounds() {
+        let mut request = ImageRequest {
+            prompt: "a cube".into(),
+            size: None,
+            count: None,
+            quality: None,
+            reference_assets: vec![],
+        };
+        let body = openai_body("model", None, &request).unwrap();
+        for field in ["n", "quality", "size"] {
+            assert!(body.get(field).is_none());
+        }
+        let limit = Some("1536x1024");
+        assert_eq!(
+            openai_body("model", limit, &request).unwrap()["size"],
+            "1536x1024"
+        );
+        request.count = Some(6);
+        request.size = Some("512x512".into());
+        request.quality = Some("high".into());
+        let body = openai_body("model", limit, &request).unwrap();
+        assert_eq!(body["size"], "512x512");
+        assert_eq!(body["n"], 6);
+        assert_eq!(body["quality"], "high");
+        request.size = Some("1024x1536".into());
+        assert!(openai_body("model", limit, &request).is_err());
+        assert!(dimensions("0x2").is_err());
     }
 }

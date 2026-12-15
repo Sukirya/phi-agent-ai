@@ -57,6 +57,7 @@
 | 36 | 聊天图片操作和并行委派 | 交互 + 运行时 | 已实现 | `ImageDialog`、`CameraCrop`、`loop_plugin` |
 | 37 | 扩展设置入口 | 界面 | 插件只读，其余目录未接入 | `ExtensionSection`、`Node::active_plugins` |
 | 38 | Fusion 角色模型选择 | 界面 + 运行时 | 已实现 | `ModelMenu`、`SidekickSelection` |
+| 39 | 按调用选择生图参数 | 界面 + 运行时 | 已实现 | `ImageGenerate`、`ImageRoleDetail` |
 
 ---
 
@@ -487,6 +488,11 @@
 
 - Lead 与 Sidekick 分别选择模型、供应商和推理强度。星标按供应商和模型 ID 存储；搜索和收藏不提交角色选择。
 - 委派默认由 Lead 决定，指定 Sidekick 后按该轮绑定的供应商执行，保留既有能力等级上限。关闭 Fusion 不发送 Sidekick 偏好。
+
+### 39. 按调用选择生图参数
+
+- 保留生图启用、供应商、模型和外发授权。废弃旧 `size`、`quality`、`format`、`maxPerTurn`、`maxBytes` 配置；旧文件仍可加载。工具可按需指定尺寸、质量与数量，OpenAI Images 未指定时不发送这些选项，按实际返回张数记录用量。Gemini 仍由供应商决定输出。
+- 可选 `maxSize`（headless `image configure --max-size WIDTHxHEIGHT`）只约束 OpenAI Images 请求：未选尺寸时使用该值，选了尺寸则分别检查宽高，不缩放返回文件。
 
 ## 3. 维护约定
 

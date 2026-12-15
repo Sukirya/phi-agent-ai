@@ -40,11 +40,8 @@ import { THINKING_LEVELS, type ThinkingLevel } from "../../types";
 import { SettingsChoice as ChoiceRow } from "./SettingsChoice";
 import { SettingsPage } from "./SettingsPage";
 
-const IMAGE_FORMATS = ["png", "jpeg", "webp", "gif", "svg"] as const;
 const PROBE_STATE =
   "The agent asks to write a short file inside the workspace. The path is new and the change is easy to revert.";
-const DEFAULT_MAX_MB = 20;
-
 function effortLabel(value: ThinkingLevel): string {
   switch (value) {
     case "off":
@@ -130,11 +127,7 @@ function ImageRoleDetail(props: { page: Page }) {
     enabled: false,
     providerId: "",
     model: "",
-    size: "",
-    quality: "",
-    format: "png",
-    maxPerTurn: "4",
-    maxMb: String(DEFAULT_MAX_MB),
+    maxSize: "",
     egressGranted: false,
   });
 
@@ -145,11 +138,7 @@ function ImageRoleDetail(props: { page: Page }) {
       enabled: next.enabled,
       providerId: next.providerId ?? "",
       model: next.model,
-      size: next.size ?? "",
-      quality: next.quality ?? "",
-      format: next.format,
-      maxPerTurn: String(next.maxPerTurn),
-      maxMb: String(Math.round((next.maxBytes / (1024 * 1024)) * 10) / 10),
+      maxSize: next.maxSize ?? "",
       egressGranted: next.egressGranted,
     });
     commit();
@@ -171,19 +160,11 @@ function ImageRoleDetail(props: { page: Page }) {
 
   async function save() {
     await run(async () => {
-      const parsedPerTurn = Number.parseInt(draft.maxPerTurn, 10);
-      const parsedMb = Number.parseFloat(draft.maxMb);
       const updated = await configureImage({
         enabled: draft.enabled,
         providerId: draft.providerId || null,
         model: draft.model.trim(),
-        size: draft.size.trim() || null,
-        quality: draft.quality.trim() || null,
-        format: draft.format,
-        maxPerTurn: Number.isFinite(parsedPerTurn) ? parsedPerTurn : 4,
-        maxBytes: Number.isFinite(parsedMb)
-          ? Math.round(Math.max(1, Math.min(50, parsedMb)) * 1024 * 1024)
-          : DEFAULT_MAX_MB * 1024 * 1024,
+        maxSize: draft.maxSize.trim() || null,
         egressGranted: draft.egressGranted,
       });
       apply(updated);
@@ -268,48 +249,13 @@ function ImageRoleDetail(props: { page: Page }) {
               </ListGroup>
 
               <ListGroup title={t("roles.parameters")}>
-                <FieldRow title={t("roles.defaultSize")}>
+                <FieldRow title={t("roles.maxSize")} description={t("roles.maxSizeHint")}>
                   <TextField
-                    value={draft.size}
-                    onInput={(value) => setDraft("size", value)}
+                    value={draft.maxSize}
+                    onInput={(value) => setDraft("maxSize", value)}
                     mono
                     placeholder="1024x1024"
-                    aria-label={t("roles.defaultSize")}
-                  />
-                </FieldRow>
-                <FieldRow title={t("roles.defaultQuality")}>
-                  <TextField
-                    value={draft.quality}
-                    onInput={(value) => setDraft("quality", value)}
-                    mono
-                    placeholder="high"
-                    aria-label={t("roles.defaultQuality")}
-                  />
-                </FieldRow>
-                <ChoiceRow
-                  title={t("roles.format")}
-                  value={draft.format}
-                  options={IMAGE_FORMATS.map((value) => ({ value, label: value.toUpperCase() }))}
-                  onChange={(value) => setDraft("format", value)}
-                />
-                <FieldRow title={t("roles.imagesPerTurn")}>
-                  <TextField
-                    type="number"
-                    min={1}
-                    max={8}
-                    value={draft.maxPerTurn}
-                    onInput={(value) => setDraft("maxPerTurn", value)}
-                    aria-label={t("roles.imagesPerTurn")}
-                  />
-                </FieldRow>
-                <FieldRow title={t("roles.maxFileSize")}>
-                  <TextField
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={draft.maxMb}
-                    onInput={(value) => setDraft("maxMb", value)}
-                    aria-label={t("roles.maxFileSize")}
+                    aria-label={t("roles.maxSize")}
                   />
                 </FieldRow>
               </ListGroup>

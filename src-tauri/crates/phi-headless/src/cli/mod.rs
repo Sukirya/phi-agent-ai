@@ -81,7 +81,7 @@ pub(crate) enum Command {
         prompt: String,
         session_id: Option<String>,
         size: Option<String>,
-        count: u32,
+        count: Option<u32>,
         out: Option<PathBuf>,
     },
     ImageList {

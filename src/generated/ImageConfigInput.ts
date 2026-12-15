@@ -7,4 +7,4 @@ export type ImageConfigInput = { enabled: boolean,
 /**
  * Gateway provider id; `None` uses the active provider.
  */
-providerId: string | null, model: string, size: string | null, quality: string | null, format: string, maxPerTurn: number, maxBytes: number, egressGranted: boolean, };
+providerId: string | null, model: string, maxSize: string | null, egressGranted: boolean, };

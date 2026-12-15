@@ -23,11 +23,7 @@ pub struct ImageConfigInput {
     /// Gateway provider id; `None` uses the active provider.
     pub provider_id: Option<String>,
     pub model: String,
-    pub size: Option<String>,
-    pub quality: Option<String>,
-    pub format: String,
-    pub max_per_turn: u32,
-    pub max_bytes: u64,
+    pub max_size: Option<String>,
     pub egress_granted: bool,
 }
 
@@ -42,11 +38,7 @@ pub struct ImageStatus {
     /// Display name of the provider that serves image calls; empty when none.
     pub provider_name: String,
     pub model: String,
-    pub size: Option<String>,
-    pub quality: Option<String>,
-    pub format: String,
-    pub max_per_turn: u32,
-    pub max_bytes: u64,
+    pub max_size: Option<String>,
     pub egress_granted: bool,
     /// Localized reason when the surface is not ready.
     pub reason: Option<String>,
@@ -57,7 +49,8 @@ pub struct ImageStatus {
 pub struct ImageRequest {
     pub prompt: String,
     pub size: Option<String>,
-    pub count: u32,
+    pub quality: Option<String>,
+    pub count: Option<u32>,
     #[serde(default)]
     pub reference_assets: Vec<String>,
 }

@@ -532,8 +532,11 @@ export const messages = {
     "The decision model is not available on this node.",
     "此节点不提供决策模型。",
   ],
-  "roles.defaultQuality": ["Default quality", "默认质量"],
-  "roles.defaultSize": ["Default size", "默认尺寸"],
+  "roles.maxSize": ["Maximum request size", "最大请求尺寸"],
+  "roles.maxSizeHint": [
+    "Optional width × height for OpenAI Images. Leave blank to let the model choose.",
+    "仅适用于 OpenAI Images，按宽 x 高填写。留空由模型决定。",
+  ],
   "roles.description": [
     "Assign models to image generation, decisions and background tasks.",
     "为图像生成、决策审核与后台任务指定模型。",
@@ -560,7 +563,6 @@ export const messages = {
     "Disabled roles fall back to manual flow or skip automatic background work.",
     "未启用的角色将退回手动流程或跳过后台自动任务。",
   ],
-  "roles.format": ["Format", "格式"],
   "roles.imageEgress": ["Allow image prompts to leave this device", "允许图片提示词离开本机"],
   "roles.imageEgressHint": [
     "Prompts and any reference images are sent to the provider above.",
@@ -570,8 +572,6 @@ export const messages = {
     "Image generation is not available on this node.",
     "此节点不提供生图。",
   ],
-  "roles.imagesPerTurn": ["Images per turn", "每轮图片数"],
-  "roles.maxFileSize": ["Max file size (MB)", "单文件上限（MB）"],
   "roles.minChars": ["Minimum characters", "最小字符数"],
   "roles.modelId": ["Model id", "模型 ID"],
   "roles.parameters": ["Parameters", "参数"],

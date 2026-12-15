@@ -26,7 +26,7 @@ pub(super) async fn generate(
     prompt: String,
     session_id: Option<String>,
     size: Option<String>,
-    count: u32,
+    count: Option<u32>,
     out: Option<PathBuf>,
 ) -> Result<i32, String> {
     let node = open_node(global, true)?;
@@ -37,6 +37,7 @@ pub(super) async fn generate(
                 prompt,
                 size,
                 count,
+                quality: None,
                 reference_assets: Vec::new(),
             },
         )

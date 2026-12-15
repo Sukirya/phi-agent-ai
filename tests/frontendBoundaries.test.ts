@@ -288,11 +288,7 @@ test("role edits register a leave guard and saving commits the draft", async () 
     enabled: false,
     model: "initial",
     providerId: null,
-    size: null,
-    quality: null,
-    format: "png",
-    maxPerTurn: 4,
-    maxBytes: 1048576,
+    maxSize: null,
     egressGranted: false,
     ready: false,
     configured: false,
@@ -321,6 +317,8 @@ test("role edits register a leave guard and saving commits the draft", async () 
     .click();
   await flush();
   expect(save.mock.calls[0][0].model).toBe("updated");
+  expect(save.mock.calls[0][0].maxSize).toBeNull();
+  expect(save.mock.calls[0][0]).not.toHaveProperty("maxBytes");
   expect(nav.isGuarded(page)).toBe(false);
   nav.back();
   await flush();

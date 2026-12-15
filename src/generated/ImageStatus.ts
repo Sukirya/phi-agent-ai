@@ -8,7 +8,7 @@ providerId: string | null,
 /**
  * Display name of the provider that serves image calls; empty when none.
  */
-providerName: string, model: string, size: string | null, quality: string | null, format: string, maxPerTurn: number, maxBytes: number, egressGranted: boolean,
+providerName: string, model: string, maxSize: string | null, egressGranted: boolean,
 /**
  * Localized reason when the surface is not ready.
  */

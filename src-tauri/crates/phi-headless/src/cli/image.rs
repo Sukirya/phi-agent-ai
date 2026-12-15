@@ -19,7 +19,6 @@ pub(super) fn parse_image(rest: &[String]) -> Result<Command, String> {
         "configure" => {
             let mut input = ImageConfigInput {
                 enabled: true,
-                format: "png".to_string(),
                 ..Default::default()
             };
             let mut index = 0;
@@ -28,26 +27,8 @@ pub(super) fn parse_image(rest: &[String]) -> Result<Command, String> {
                     input.provider_id = Some(value);
                 } else if let Some(value) = take_flag(args, &mut index, "--model")? {
                     input.model = value;
-                } else if let Some(value) = take_flag(args, &mut index, "--size")? {
-                    input.size = Some(value);
-                } else if let Some(value) = take_flag(args, &mut index, "--quality")? {
-                    input.quality = Some(value);
-                } else if let Some(value) = take_flag(args, &mut index, "--format")? {
-                    input.format = value;
-                } else if let Some(value) = take_flag(args, &mut index, "--max-per-turn")? {
-                    input.max_per_turn = value.parse().map_err(|_| {
-                        i18n::t_args(
-                            "Invalid number for {flag}: {value}",
-                            &[("flag", "--max-per-turn".to_string()), ("value", value)],
-                        )
-                    })?;
-                } else if let Some(value) = take_flag(args, &mut index, "--max-bytes")? {
-                    input.max_bytes = value.parse().map_err(|_| {
-                        i18n::t_args(
-                            "Invalid number for {flag}: {value}",
-                            &[("flag", "--max-bytes".to_string()), ("value", value)],
-                        )
-                    })?;
+                } else if let Some(value) = take_flag(args, &mut index, "--max-size")? {
+                    input.max_size = Some(value);
                 } else if args[index] == "--grant-egress" {
                     input.egress_granted = true;
                     index += 1;
@@ -68,7 +49,7 @@ pub(super) fn parse_image(rest: &[String]) -> Result<Command, String> {
             let mut prompt = None;
             let mut session_id = None;
             let mut size = None;
-            let mut count = 1;
+            let mut count = None;
             let mut out = None;
             let mut index = 0;
             while index < args.len() {
@@ -79,12 +60,12 @@ pub(super) fn parse_image(rest: &[String]) -> Result<Command, String> {
                 } else if let Some(value) = take_flag(args, &mut index, "--size")? {
                     size = Some(value);
                 } else if let Some(value) = take_flag(args, &mut index, "--count")? {
-                    count = value.parse().map_err(|_| {
+                    count = Some(value.parse().map_err(|_| {
                         i18n::t_args(
                             "Invalid number for {flag}: {value}",
                             &[("flag", "--count".to_string()), ("value", value)],
                         )
-                    })?;
+                    })?);
                 } else if let Some(value) = take_flag(args, &mut index, "--out")? {
                     out = Some(PathBuf::from(value));
                 } else {

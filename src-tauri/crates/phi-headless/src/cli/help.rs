@@ -34,8 +34,7 @@ Commands:
   agents list <session-id>
   agents show <agent-id>
   image configure [--provider-id ID] --model MODEL
-      [--size S] [--quality Q] [--format F]
-      [--max-per-turn N] [--max-bytes N] [--grant-egress] [--disabled]
+      [--max-size WIDTHxHEIGHT] [--grant-egress] [--disabled]
   image show
   image generate --prompt TEXT [--session ID] [--size S] [--count N] [--out PATH]
   image list [--session ID]
