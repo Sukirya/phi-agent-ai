@@ -596,6 +596,10 @@ impl Node {
         self.kernel.mode()
     }
 
+    pub fn active_plugins(&self) -> Vec<String> {
+        self.kernel.active_plugins()
+    }
+
     pub fn mode_reason(&self) -> String {
         self.kernel.mode_reason()
     }

@@ -26,6 +26,15 @@ fn config(root: &std::path::Path) -> NodeConfig {
 }
 
 #[test]
+fn settings_can_list_running_plugins() {
+    let root = temp_root("plugins");
+    let node = compose(config(&root)).expect("compose");
+    assert!(!node.active_plugins().is_empty());
+    drop(node);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn preferences_default_and_persist_across_restarts() {
     let root = temp_root("persist");
     {

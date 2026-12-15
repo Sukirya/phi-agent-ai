@@ -9,7 +9,8 @@ import {
   confirmDialog,
   toast,
 } from "@rya-ui/solid";
-import { Show, createEffect, createSignal, on } from "solid-js";
+import { For, Show, createEffect, createSignal, on } from "solid-js";
+import { EXTENSIONS } from "../../core/settings/schema";
 import { nav, type Page } from "../../app/nav";
 import { useEditGuard } from "../../core/settings/editGuard";
 import { env } from "../../app/env";
@@ -241,6 +242,13 @@ export function GeneralSection(props: { page: Page; index?: boolean }) {
           <NavRow title={t("providers.title")} onClick={() => nav.showSection("providers")} />
           <NavRow title={t("roles.title")} onClick={() => nav.showSection("roles")} />
           <NavRow title={t("memory.title")} onClick={() => nav.showSection("memory")} />
+        </ListGroup>
+        <ListGroup title={t("settings.group.extensions")}>
+          <For each={EXTENSIONS}>
+            {(section) => (
+              <NavRow title={t(section.title)} onClick={() => nav.showSection(section.id)} />
+            )}
+          </For>
         </ListGroup>
       </Show>
       <ListGroup title={t("settings.interface")}>

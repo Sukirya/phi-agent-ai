@@ -88,6 +88,10 @@ export function sendMessage(input: SendMessageInput): Promise<SendResult> {
   return invoke<SendResult>("send_message", input);
 }
 
+export function activePlugins(): Promise<string[]> {
+  return invoke("active_plugins");
+}
+
 export function addImageAttachment(sessionId: string | null, path: string): Promise<ImageAsset> {
   return invoke<ImageAsset>("add_image_attachment", { sessionId, path });
 }

@@ -34,6 +34,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             api::background_app,
+            api::active_plugins,
             api::recent_photos,
             api::get_bootstrap,
             api::set_language,

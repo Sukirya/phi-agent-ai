@@ -1,4 +1,5 @@
 import { For } from "solid-js";
+import { BookOpen, Puzzle, Webhook, Wrench } from "lucide-solid";
 import { nav, type SectionId } from "../../app/nav";
 import {
   IconChevronLeft,
@@ -21,6 +22,14 @@ function sectionIcon(id: SectionId) {
       return <IconCpu />;
     case "memory":
       return <IconDatabase />;
+    case "skills":
+      return <BookOpen />;
+    case "tools":
+      return <Wrench />;
+    case "hooks":
+      return <Webhook />;
+    case "plugins":
+      return <Puzzle />;
   }
 }
 

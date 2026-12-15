@@ -1,5 +1,6 @@
 import type { Page } from "./nav";
 import { ArtifactView } from "../scenes/chat/ArtifactView";
+import { ExtensionSection } from "../scenes/settings/ExtensionSection";
 import { GeneralSection } from "../scenes/settings/GeneralSection";
 import { MemorySection } from "../scenes/settings/MemorySection";
 import { ProviderEditor } from "../scenes/settings/ProviderEditor";
@@ -27,6 +28,8 @@ export function createPageScene(page: Page) {
           return <RolesSection />;
         case "memory":
           return <MemorySection />;
+        default:
+          return <ExtensionSection section={page.section} />;
       }
   }
 }

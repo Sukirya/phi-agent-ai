@@ -55,6 +55,7 @@
 | 34 | 前端 i18n 稳定键与类型化双语目录 | 工程 + 界面 | 已实现（2026-12-06；取代「英文原文即 key」） | `src/i18n/`、`70-quality/frontend-cleanup-2026-12-06.md` §1.4 |
 | 35 | 审批完全访问模式 | 安全 + 运行时 + 界面 | 已实现（2026-12-06） | `phi-contracts/src/services.rs`、`phi-plugins/src/loop_plugin/tool_pipeline.rs`、`phi-adapters/src/config.rs`、`phi-node/src/node.rs`、`src/scenes/settings/GeneralSection.tsx` |
 | 36 | 聊天图片操作和并行委派 | 交互 + 运行时 | 已实现 | `ImageDialog`、`CameraCrop`、`loop_plugin` |
+| 37 | 扩展设置入口 | 界面 | 插件只读，其余目录未接入 | `ExtensionSection`、`Node::active_plugins` |
 
 ---
 
@@ -476,6 +477,10 @@
 
 - 拍照后允许拖选裁剪，未调整则直接使用原文件。图片预览仅保留保存、系统分享；Android 通过 FileProvider 临时授予读取权限。
 - Fusion 不再使用会话级写租约。Lead 对独立范围并行分工，协调实际冲突并整合验证；只读委派、策略审批和节点数据目录锁不变。
+
+### 37. 扩展设置入口
+
+- 移动端设置索引和桌面侧栏均提供 Skills、自定义 Tools、Hooks 和插件页面。插件页读取当前节点的运行列表；没有目录接口时不显示虚构数据或安装开关。
 
 ## 3. 维护约定
 

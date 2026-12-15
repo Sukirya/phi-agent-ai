@@ -3,7 +3,8 @@ import { isNativeDesktop, platform as nativePlatform } from "../platform";
 import type { ArtifactSummary } from "../types";
 import { env } from "./env";
 
-export type SectionId = "general" | "providers" | "roles" | "memory";
+export type ExtensionId = "skills" | "tools" | "hooks" | "plugins";
+export type SectionId = "general" | "providers" | "roles" | "memory" | ExtensionId;
 export type Pool = "chat" | "image" | "decision";
 export type RoleId = "image" | "decision" | "session_title" | "memory_maintenance" | "summarizer";
 

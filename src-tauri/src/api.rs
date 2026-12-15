@@ -52,6 +52,11 @@ where
 }
 
 #[tauri::command]
+pub fn active_plugins(state: State<'_, AppStateHandle>) -> Vec<String> {
+    state.0.active_plugins()
+}
+
+#[tauri::command]
 pub async fn recent_photos(request: bool) -> Result<String, String> {
     #[cfg(target_os = "android")]
     return tauri::async_runtime::spawn_blocking(move || crate::android::recent_photos(request))

@@ -2,7 +2,34 @@ import type { Pool, RoleId, SectionId } from "../../app/nav";
 import type { Gateway } from "../../bridge";
 import type { MessageKey } from "../../i18n";
 
-export type SettingsGroupId = "preferences" | "models" | "data";
+export type SettingsGroupId = "preferences" | "models" | "data" | "extensions";
+
+export const EXTENSIONS = [
+  {
+    id: "skills",
+    group: "extensions",
+    title: "extensions.skills",
+    description: "extensions.noSkills",
+  },
+  {
+    id: "tools",
+    group: "extensions",
+    title: "extensions.tools",
+    description: "extensions.noTools",
+  },
+  {
+    id: "hooks",
+    group: "extensions",
+    title: "extensions.hooks",
+    description: "extensions.noHooks",
+  },
+  {
+    id: "plugins",
+    group: "extensions",
+    title: "extensions.plugins",
+    description: "extensions.active",
+  },
+] as const satisfies readonly SettingsSectionSpec[];
 
 export interface SettingsSectionSpec {
   id: SectionId;
@@ -19,6 +46,7 @@ export interface SettingsGroupSpec {
 export const SETTINGS_GROUPS: readonly SettingsGroupSpec[] = [
   { id: "preferences", label: "settings.group.preferences" },
   { id: "models", label: "settings.group.models" },
+  { id: "extensions", label: "settings.group.extensions" },
   { id: "data", label: "settings.group.data" },
 ];
 
@@ -41,6 +69,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
     title: "roles.title",
     description: "roles.description",
   },
+  ...EXTENSIONS,
   {
     id: "memory",
     group: "data",
