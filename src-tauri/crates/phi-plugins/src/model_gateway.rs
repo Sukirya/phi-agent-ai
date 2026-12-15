@@ -776,6 +776,7 @@ mod tests {
                 name: Some("Sidekick".into()),
                 protocol: Some("openai_chat".into()),
                 base_url: Some("https://example.invalid/v1".into()),
+                api_key: Some("literal:test-key".into()),
                 model: Some("sidekick-model".into()),
                 models: Some(vec![ModelSpec::from_id("sidekick-model")]),
                 ..Default::default()

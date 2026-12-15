@@ -43,7 +43,8 @@ fn media_import_checks_file_headers_and_rejects_unsupported_sends() {
         .unwrap_err();
     assert!(error.contains("Astra"), "{error}");
     drop(node);
-    std::fs::remove_dir_all(root).unwrap();
+    // Windows can retain the node's journal handle after the test ends.
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -52,7 +53,8 @@ fn settings_can_list_running_plugins() {
     let node = compose(config(&root)).expect("compose");
     assert!(!node.active_plugins().is_empty());
     drop(node);
-    std::fs::remove_dir_all(root).unwrap();
+    // Windows can retain the node's journal handle after the test ends.
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]
