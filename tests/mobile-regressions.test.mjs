@@ -1,10 +1,46 @@
 // Run with: node --conditions=browser --import ./tests/node-ts-loader.mjs --test ./tests/mobile-regressions.test.mjs
+import { pickerGroups, useModelFavorites } from "../src/core/chat/modelSelection.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import { createTranscriptProjection } from "../src/scenes/chat/transcriptRows.ts";
 import { ownsHorizontalGesture } from "../src/frames/touchOwnership.ts";
 import { visibleAppHeight } from "../src/app/viewport.ts";
+
+test("model search respects providers, availability and sidekick scale", () => {
+  const models = [
+    { id: "m", name: "One", enabled: true, scale: 2 },
+    { id: "xl", name: "Two", enabled: true, scale: 5 },
+    { id: "off", enabled: false, scale: 1 },
+  ];
+  const providers = [
+    { id: "a", name: "First", models, enabled: true },
+    { id: "b", name: "Second", models, enabled: true },
+    { id: "c", name: "Disabled", models, enabled: false },
+  ];
+  const result = pickerGroups(providers, " SECOND ", 3);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].provider.id, "b");
+  assert.deepEqual(result[0].models, [models[0]]);
+  assert.equal(pickerGroups(providers, "Two", 5).length, 2);
+  assert.equal(pickerGroups(providers, "Two", 3).length, 0);
+});
+
+test("model favorites are scoped to the provider and persist", () => {
+  const previous = globalThis.window;
+  globalThis.window = new Window();
+  try {
+    const favorites = useModelFavorites();
+    favorites.toggle("a", "model");
+    assert.equal(favorites.has("b", "model"), false);
+    assert.equal(useModelFavorites().has("a", "model"), true);
+    favorites.toggle("a", "model");
+    assert.equal(useModelFavorites().has("a", "model"), false);
+  } finally {
+    globalThis.window.close();
+    globalThis.window = previous;
+  }
+});
 
 const options = { streamVisible: false, runActive: false };
 const message = (id, turnId, blocks = [{ type: "text", text: id }]) => ({

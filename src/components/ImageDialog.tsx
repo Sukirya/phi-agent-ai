@@ -2,7 +2,12 @@ import { useRya } from "@rya-ui/solid";
 import { onCleanup, onMount, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 
-export function ImageDialog(props: { label: string; close: () => void; children: JSX.Element }) {
+export function ModalDialog(props: {
+  class: string;
+  label: string;
+  close: () => void;
+  children: JSX.Element;
+}) {
   const rya = useRya();
   let dialog!: HTMLDialogElement;
   onMount(() => {
@@ -16,7 +21,7 @@ export function ImageDialog(props: { label: string; close: () => void; children:
   return (
     <Portal>
       <dialog
-        class="image-dialog"
+        class={props.class}
         ref={dialog}
         aria-label={props.label}
         onCancel={(event) => {
@@ -31,4 +36,8 @@ export function ImageDialog(props: { label: string; close: () => void; children:
       </dialog>
     </Portal>
   );
+}
+
+export function ImageDialog(props: { label: string; close: () => void; children: JSX.Element }) {
+  return <ModalDialog {...props} class="image-dialog" />;
 }

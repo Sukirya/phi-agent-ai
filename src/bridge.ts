@@ -82,6 +82,7 @@ export type SendMessageInput = {
   thinking?: ThinkingLevel;
   attachmentIds?: string[];
   fusion?: boolean;
+  sidekick?: import("./types").ModelSelection;
 };
 
 export function sendMessage(input: SendMessageInput): Promise<SendResult> {

@@ -176,6 +176,7 @@ pub async fn send_message(
     thinking: Option<String>,
     attachment_ids: Option<Vec<String>>,
     fusion: Option<bool>,
+    sidekick: Option<phi_contracts::ports::SidekickSelection>,
 ) -> Result<SendResult, String> {
     let run_id = blocking(&state, move |node| {
         #[cfg(target_os = "android")]
@@ -192,6 +193,7 @@ pub async fn send_message(
             thinking.as_deref(),
             attachment_ids.as_deref().unwrap_or(&[]),
             fusion.unwrap_or(true),
+            sidekick,
         )
     })
     .await?;

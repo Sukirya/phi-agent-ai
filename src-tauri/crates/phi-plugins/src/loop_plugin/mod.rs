@@ -127,8 +127,11 @@ impl RuntimePort for LoopPlugin {
                 ));
             }
             let work_mode = req.work_mode;
-            let resolved = model.resolve_model(req.model.as_deref().unwrap_or(""));
-            let roster = model.roster();
+            let resolved = model.resolve_model_on(
+                req.provider_id.as_deref(),
+                req.model.as_deref().unwrap_or(""),
+            );
+            let roster = model.roster_on(req.provider_id.as_deref());
             let spec = roster
                 .iter()
                 .find(|model| model.id.eq_ignore_ascii_case(&resolved))
@@ -179,9 +182,12 @@ impl RuntimePort for LoopPlugin {
                     )],
                 ));
             }
-            let resolved = model.resolve_model(req.model.as_deref().unwrap_or("default"));
+            let resolved = model.resolve_model_on(
+                req.provider_id.as_deref(),
+                req.model.as_deref().unwrap_or("default"),
+            );
             let lead_scale = model
-                .roster()
+                .roster_on(req.provider_id.as_deref())
                 .iter()
                 .find(|model| model.id.eq_ignore_ascii_case(&resolved))
                 .map(|model| model.scale)
@@ -269,6 +275,8 @@ impl RuntimePort for LoopPlugin {
 
         let ctx = RunContext {
             fusion: req.fusion,
+            provider_id: req.provider_id,
+            sidekick: req.sidekick,
             bus: self.bus.clone(),
             ids: self.ids.clone(),
             blob: self.blob.clone(),
@@ -334,6 +342,8 @@ impl RuntimePort for LoopPlugin {
 
 struct RunContext {
     fusion: bool,
+    provider_id: Option<String>,
+    sidekick: Option<phi_contracts::ports::SidekickSelection>,
     bus: Arc<EventBus>,
     ids: Arc<dyn IdPort>,
     blob: Arc<dyn BlobPort>,

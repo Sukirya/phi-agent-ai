@@ -54,16 +54,24 @@ pub(super) fn role_prompt(
                 "## Delegation\n\
                  You are the lead agent and the only agent that talks to the user.\n\
                  You may delegate separable work to subagents with the Agent tool. Each subagent runs in its own message thread; you only receive its report, not its full trajectory.\n\
-                 Choose the subagent model yourself from the list below. A subagent must not be more capable than you (scale must be <= your scale). The runtime rejects invalid choices; it never silently falls back.\n\
+                 Use the available subagent models listed below. A subagent must not be more capable than you (scale must be <= your scale). The runtime rejects invalid choices; it never silently falls back.\n\
                  - Delegations default to work_mode=\"read_only\", which hides write and shell tools; pass work_mode=\"shared\" for tasks that must modify the workspace. Assign independent scopes to shared sidekicks so they can edit in parallel. Coordinate only overlapping changes. Integrate all reports and verify the combined result yourself.\n\
                  You may run several subagents at once (at most 4 active). A subagent cannot delegate to another subagent.\n\
                  If you stop while subagents are still active, the run waits for their reports and then continues; it does not end. Never claim a subagent finished unless you have its report.\n\
                  Use SendMessage only for directed questions; never broadcast.\n\nAvailable models:\n",
             );
+            if let Some(pick) = &ctx.sidekick {
+                prompt.push_str(&format!(
+                    "- {} (user-selected for every delegation, thinking: {})\n",
+                    pick.model_id,
+                    pick.thinking.as_str()
+                ));
+                return prompt;
+            }
             let roster = ctx
                 .services
                 .model()
-                .map(|model| model.roster())
+                .map(|model| model.roster_on(ctx.provider_id.as_deref()))
                 .unwrap_or_default();
             for model in roster {
                 let tags = if model.tags.is_empty() {

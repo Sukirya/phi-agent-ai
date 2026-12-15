@@ -393,6 +393,8 @@ pub(super) async fn execute_tool(
         parent_run_id: ctx.parent_run_id.clone(),
         work_mode: ctx.work_mode,
         lead_scale: ctx.lead_scale,
+        provider_id: ctx.provider_id.clone(),
+        sidekick: ctx.sidekick.clone(),
         image: ctx.services.image(),
     };
     let started = Instant::now();

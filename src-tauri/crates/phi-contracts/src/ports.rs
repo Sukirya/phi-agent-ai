@@ -84,6 +84,8 @@ pub struct ToolContext {
     pub parent_run_id: Option<String>,
     pub work_mode: WorkMode,
     pub lead_scale: u8,
+    pub provider_id: Option<String>,
+    pub sidekick: Option<SidekickSelection>,
     /// Optional image asset store. Tools that return image content (for
     /// example `Read`) store the bytes here and attach an asset reference so
     /// the model request can resolve it later.
@@ -287,7 +289,7 @@ impl ModelError {
 pub trait ModelPort: Send + Sync {
     fn status(&self) -> ModelStatus;
     /// Models available for delegation. Empty when no provider is configured.
-    fn roster(&self) -> Vec<ModelSpec> {
+    fn roster_on(&self, _provider_id: Option<&str>) -> Vec<ModelSpec> {
         Vec::new()
     }
     /// Resolve a requested model id (`default` selects the primary model).
@@ -555,8 +557,18 @@ pub trait ContextPort: Send + Sync {
 
 // ─────────────────────────── runtime ───────────────────────────
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SidekickSelection {
+    pub provider_id: String,
+    pub model_id: String,
+    pub thinking: ThinkingEffort,
+}
+
 #[derive(Clone, Debug)]
 pub struct StartRunRequest {
+    pub provider_id: Option<String>,
+    pub sidekick: Option<SidekickSelection>,
     /// Whether the lead may delegate to sidekicks for this run.
     pub fusion: bool,
     pub session_id: String,

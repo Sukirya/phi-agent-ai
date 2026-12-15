@@ -876,6 +876,7 @@ impl Node {
             thinking,
             attachment_ids,
             true,
+            None,
         )
     }
 
@@ -888,6 +889,7 @@ impl Node {
         thinking: Option<&str>,
         attachment_ids: &[String],
         fusion: bool,
+        sidekick: Option<phi_contracts::ports::SidekickSelection>,
     ) -> Result<String, String> {
         self.require_writable()?;
         if self.kernel.mode() != RunMode::Normal {
@@ -964,6 +966,10 @@ impl Node {
         session.append_message(session_id, Some(&turn.turn_id), Role::User, blocks)?;
         runtime.start_run(StartRunRequest {
             fusion,
+            provider_id: provider_id
+                .map(str::to_owned)
+                .or_else(|| self.providers.active_id()),
+            sidekick: if fusion { sidekick } else { None },
             session_id: session_id.to_string(),
             turn_id: turn.turn_id,
             workspace,

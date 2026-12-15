@@ -89,7 +89,10 @@ impl SubagentToolsPlugin {
             return Self::bad("Runtime is not available".to_string());
         };
 
-        let model_id = Self::required_str(&call.input, "model")?;
+        let model_id = match &ctx.sidekick {
+            Some(pick) => pick.model_id.as_str(),
+            None => Self::required_str(&call.input, "model")?,
+        };
         let description = call
             .input
             .get("description")
@@ -130,16 +133,20 @@ impl SubagentToolsPlugin {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .trim();
-        let thinking = match call.input.get("thinking").and_then(Value::as_str) {
-            Some(value) if !value.trim().is_empty() => match ThinkingEffort::parse(value) {
-                Some(thinking) => Some(thinking),
-                None => {
-                    return Self::bad(format!(
-                        "Unknown thinking effort {value}; expected off, low, medium, high, xhigh or max"
-                    ));
-                }
-            },
-            _ => None,
+        let thinking = if let Some(pick) = &ctx.sidekick {
+            Some(pick.thinking)
+        } else {
+            match call.input.get("thinking").and_then(Value::as_str) {
+                Some(value) if !value.trim().is_empty() => match ThinkingEffort::parse(value) {
+                    Some(thinking) => Some(thinking),
+                    None => {
+                        return Self::bad(format!(
+                            "Unknown thinking effort {value}; expected off, low, medium, high, xhigh or max"
+                        ));
+                    }
+                },
+                _ => None,
+            }
         };
         let work_mode = match call.input.get("work_mode").and_then(Value::as_str) {
             Some(value) if !value.trim().is_empty() => match WorkMode::parse(value) {
@@ -169,8 +176,14 @@ impl SubagentToolsPlugin {
             ));
         }
 
-        let roster = model.roster();
-        let resolved_model = model.resolve_model(model_id);
+        let provider_id = ctx
+            .sidekick
+            .as_ref()
+            .map(|pick| &pick.provider_id)
+            .or(ctx.provider_id.as_ref())
+            .cloned();
+        let roster = model.roster_on(provider_id.as_deref());
+        let resolved_model = model.resolve_model_on(provider_id.as_deref(), model_id);
         let Some(spec) = roster
             .iter()
             .find(|candidate| candidate.id.eq_ignore_ascii_case(&resolved_model))
@@ -256,6 +269,8 @@ impl SubagentToolsPlugin {
 
         let request = StartRunRequest {
             fusion: false,
+            provider_id: provider_id.clone(),
+            sidekick: ctx.sidekick.clone(),
             session_id: ctx.session_id.clone(),
             turn_id: ctx.turn_id.clone(),
             workspace: ctx.workspace.clone(),
@@ -432,6 +447,12 @@ impl SubagentToolsPlugin {
             .and_then(ThinkingEffort::parse);
         let request = StartRunRequest {
             fusion: false,
+            provider_id: ctx
+                .sidekick
+                .as_ref()
+                .map(|pick| pick.provider_id.clone())
+                .or_else(|| ctx.provider_id.clone()),
+            sidekick: ctx.sidekick.clone(),
             session_id: recipient.session_id.clone(),
             turn_id: recipient.turn_id.clone(),
             workspace: ctx.workspace.clone(),
@@ -443,7 +464,7 @@ impl SubagentToolsPlugin {
             root_agent_id: Some(recipient.root_agent_id.clone()),
             report_to: recipient.report_to.clone(),
             work_mode: recipient.work_mode,
-            lead_scale: None,
+            lead_scale: Some(ctx.lead_scale),
         };
         match runtime.start_run(request) {
             Ok(run_id) => Ok(ToolOutput {

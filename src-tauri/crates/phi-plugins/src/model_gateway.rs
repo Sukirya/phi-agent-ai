@@ -508,8 +508,17 @@ impl ModelPort for ModelGateway {
         Ok(self.status())
     }
 
-    fn roster(&self) -> Vec<ModelSpec> {
-        let Some(profile) = self.providers.active() else {
+    fn roster_on(&self, provider_id: Option<&str>) -> Vec<ModelSpec> {
+        let profile = match provider_id {
+            Some(id) => self
+                .providers
+                .snapshot()
+                .providers
+                .into_iter()
+                .find(|p| p.id == id && p.enabled),
+            None => self.providers.active(),
+        };
+        let Some(profile) = profile else {
             return Vec::new();
         };
         let mut models: Vec<ModelSpec> = profile
@@ -762,9 +771,22 @@ mod tests {
                 ..Default::default()
             })
             .unwrap();
+        let other = providers
+            .upsert(ProviderInput {
+                name: Some("Sidekick".into()),
+                protocol: Some("openai_chat".into()),
+                base_url: Some("https://example.invalid/v1".into()),
+                model: Some("sidekick-model".into()),
+                models: Some(vec![ModelSpec::from_id("sidekick-model")]),
+                ..Default::default()
+            })
+            .unwrap();
         providers.set_active(&view.id).unwrap();
 
         let gateway = ModelGateway::new(providers, Arc::new(StreamHub::default()));
+        assert_eq!(gateway.roster_on(Some(&other.id))[0].id, "sidekick-model");
+        assert_eq!(gateway.roster_on(None)[0].id, "main-model");
+        assert!(gateway.roster_on(Some("missing")).is_empty());
         let req = ModelRequest {
             model: "disabled-model".into(),
             system: "hello".into(),

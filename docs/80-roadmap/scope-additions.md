@@ -56,6 +56,7 @@
 | 35 | 审批完全访问模式 | 安全 + 运行时 + 界面 | 已实现（2026-12-06） | `phi-contracts/src/services.rs`、`phi-plugins/src/loop_plugin/tool_pipeline.rs`、`phi-adapters/src/config.rs`、`phi-node/src/node.rs`、`src/scenes/settings/GeneralSection.tsx` |
 | 36 | 聊天图片操作和并行委派 | 交互 + 运行时 | 已实现 | `ImageDialog`、`CameraCrop`、`loop_plugin` |
 | 37 | 扩展设置入口 | 界面 | 插件只读，其余目录未接入 | `ExtensionSection`、`Node::active_plugins` |
+| 38 | Fusion 角色模型选择 | 界面 + 运行时 | 已实现 | `ModelMenu`、`SidekickSelection` |
 
 ---
 
@@ -481,6 +482,11 @@
 ### 37. 扩展设置入口
 
 - 移动端设置索引和桌面侧栏均提供 Skills、自定义 Tools、Hooks 和插件页面。插件页读取当前节点的运行列表；没有目录接口时不显示虚构数据或安装开关。
+
+### 38. Fusion 角色模型选择
+
+- Lead 与 Sidekick 分别选择模型、供应商和推理强度。星标按供应商和模型 ID 存储；搜索和收藏不提交角色选择。
+- 委派默认由 Lead 决定，指定 Sidekick 后按该轮绑定的供应商执行，保留既有能力等级上限。关闭 Fusion 不发送 Sidekick 偏好。
 
 ## 3. 维护约定
 

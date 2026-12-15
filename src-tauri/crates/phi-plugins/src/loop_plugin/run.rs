@@ -287,7 +287,7 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
     // over-trims or overflows the real context.
     let requested_model = ctx.resolved_model.clone();
     let context_window = model
-        .roster()
+        .roster_on(ctx.provider_id.as_deref())
         .into_iter()
         .find(|spec| spec.id.eq_ignore_ascii_case(&requested_model))
         .and_then(|spec| spec.context_window)
@@ -466,7 +466,9 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
             };
 
             let call_started = Instant::now();
-            let result = model.invoke(request, ctx.cancel.clone()).await;
+            let result = model
+                .invoke_on(ctx.provider_id.as_deref(), request, ctx.cancel.clone())
+                .await;
             let duration_ms = call_started.elapsed().as_millis() as u64;
 
             match result {

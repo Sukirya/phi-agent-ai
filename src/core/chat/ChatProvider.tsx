@@ -68,6 +68,9 @@ export interface ChatStore {
   creatingSession: Accessor<boolean>;
   deletingSession: Accessor<string | null>;
   selection: Accessor<ModelSelection | null>;
+  sidekick: Accessor<ModelSelection | null>;
+  updateSidekick: (selection: ModelSelection | null) => void;
+  leadScale: Accessor<number>;
   fusion: Accessor<boolean>;
   setFusion: (enabled: boolean) => void;
   updateSelection: (selection: ModelSelection) => void;
@@ -146,7 +149,8 @@ export function ChatProvider(props: { children: JSX.Element }) {
     notifyError,
     onRunSucceeded: scheduleSettle,
   });
-  const { selection, updateSelection } = useModelSelection(boot);
+  const { selection, updateSelection, sidekick, updateSidekick, leadScale } =
+    useModelSelection(boot);
   const [fusion, updateFusion] = createSignal(
     (() => {
       try {
@@ -339,6 +343,7 @@ export function ChatProvider(props: { children: JSX.Element }) {
       const result = await sendMessage({
         sessionId: id,
         fusion: fusion(),
+        sidekick: fusion() ? (sidekick() ?? undefined) : undefined,
         text,
         ...(pick
           ? { providerId: pick.providerId, model: pick.modelId, thinking: pick.thinking }
@@ -545,6 +550,9 @@ export function ChatProvider(props: { children: JSX.Element }) {
     creatingSession,
     deletingSession,
     selection,
+    sidekick,
+    updateSidekick,
+    leadScale,
     fusion,
     setFusion,
     updateSelection,
