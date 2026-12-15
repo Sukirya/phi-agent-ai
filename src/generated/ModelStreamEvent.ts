@@ -5,4 +5,4 @@ export type ModelStreamEvent = { runId: string, callId: string,
 /**
  * Monotonic index within the response (content block / output index).
  */
-index: number, kind: StreamKind, text?: string, toolUseId?: string | null, toolName?: string | null, };
+index: number, sequence: number, kind: StreamKind, text?: string, toolUseId?: string | null, toolName?: string | null, };

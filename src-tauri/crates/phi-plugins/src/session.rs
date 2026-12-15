@@ -40,6 +40,9 @@ fn thread_of(message: &StoredMessage) -> &str {
 
 #[derive(Clone)]
 struct RunRecord {
+    live_call: Option<String>,
+    live_text: String,
+    live_sequence: u32,
     id: String,
     turn_id: String,
     state: RunState,
@@ -721,6 +724,32 @@ impl SessionPlugin {
     }
 }
 
+impl phi_contracts::stream::StreamPort for SessionPlugin {
+    fn on_model_event(&self, event: &phi_contracts::stream::ModelStreamEvent) {
+        if event.kind != phi_contracts::stream::StreamKind::Text {
+            return;
+        }
+        let mut projection = self.state.write().unwrap();
+        let Projection {
+            sessions,
+            run_sessions,
+            ..
+        } = &mut *projection;
+        if let Some(run) = run_sessions
+            .get(&event.run_id)
+            .and_then(|id| sessions.get_mut(id))
+            .and_then(|s| s.runs.get_mut(&event.run_id))
+        {
+            if run.live_call.as_deref() == Some(event.call_id.as_str())
+                && event.sequence == run.live_sequence + 1
+            {
+                run.live_text.push_str(&event.text);
+                run.live_sequence = event.sequence;
+            }
+        }
+    }
+}
+
 impl EventSink for SessionPlugin {
     fn on_event(&self, record: &EventRecord) {
         let mut projection = self.state.write().unwrap();
@@ -814,6 +843,19 @@ fn apply_record(projection: &mut Projection, record: &EventRecord) -> Result<(),
             kind,
         } => {
             if let Some(session) = projection.sessions.get_mut(&session_id) {
+                // Promote the transient response to durable blocks under the same lock.
+                if role == Role::Assistant {
+                    let thread = thread_id.as_deref().unwrap_or(MAIN_THREAD);
+                    for run in session.runs.values_mut().filter(|run| {
+                        run.live_call.is_some()
+                            && run.thread_id == thread
+                            && Some(&run.turn_id) == turn_id.as_ref()
+                    }) {
+                        run.live_call = None;
+                        run.live_text = String::new();
+                        run.live_sequence = 0;
+                    }
+                }
                 session.messages.push(StoredMessage {
                     id: message_id,
                     turn_id,
@@ -921,6 +963,9 @@ fn apply_record(projection: &mut Projection, record: &EventRecord) -> Result<(),
                 session.runs.insert(
                     run_id.clone(),
                     RunRecord {
+                        live_call: None,
+                        live_text: String::new(),
+                        live_sequence: 0,
                         id: run_id,
                         turn_id,
                         state: RunState::Scheduled,
@@ -995,6 +1040,7 @@ fn apply_record(projection: &mut Projection, record: &EventRecord) -> Result<(),
             );
         }
         DomainEvent::ModelCallIssued {
+            call_id,
             run_id,
             system_chars,
             tools_chars,
@@ -1003,6 +1049,12 @@ fn apply_record(projection: &mut Projection, record: &EventRecord) -> Result<(),
             ..
         } => {
             update_run(projection, record, &run_id, |run| {
+                run.live_call = Some(call_id);
+                run.live_sequence = 0;
+                run.live_text.clear();
+                run.retry_at = None;
+                run.retry_attempt = None;
+                run.retry_error = None;
                 run.system_chars = system_chars;
                 run.tools_chars = tools_chars;
                 run.history_chars = history_chars;
@@ -1119,6 +1171,11 @@ fn update_run(
     if let Some(session) = projection.sessions.get_mut(&record.aggregate_id) {
         if let Some(run) = session.runs.get_mut(run_id) {
             mutate(run);
+            if run.is_terminal() {
+                run.live_call = None;
+                run.live_text = String::new();
+                run.live_sequence = 0;
+            }
             run.updated_at = record.ts.clone();
         }
         session.updated_at = record.ts.clone();
@@ -1200,6 +1257,9 @@ fn agent_view(agent: &AgentRecord) -> AgentView {
 
 fn run_view(r: &RunRecord) -> RunView {
     RunView {
+        live_call: r.live_call.clone(),
+        live_text: r.live_text.clone(),
+        live_sequence: r.live_sequence,
         id: r.id.clone(),
         turn_id: r.turn_id.clone(),
         state: r.state.clone(),

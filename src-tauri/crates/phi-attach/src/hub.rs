@@ -303,6 +303,7 @@ mod tests {
             run_id: "run_1".to_string(),
             call_id: "call_1".to_string(),
             index: 0,
+            sequence: 1,
             kind: StreamKind::Text,
             text: text.to_string(),
             tool_use_id: None,

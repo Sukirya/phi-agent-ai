@@ -1,5 +1,14 @@
 import { toast } from "@rya-ui/solid";
-import { For, Show, createMemo, createSignal, createUniqueId, onCleanup, type JSX } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  onCleanup,
+  type JSX,
+} from "solid-js";
 import { t } from "../i18n";
 import { platform } from "../platform";
 import { IconCheck, IconCopy } from "./Icons";
@@ -312,8 +321,40 @@ export function Markdown(props: {
   const parse = createMarkdownParser();
   const key = props.stateKey ?? createUniqueId();
   const blocks = createMemo(() => parse(props.text));
+  let prose!: HTMLDivElement;
+  let previous = "";
+  createEffect(() => {
+    const text = props.text;
+    if (!props.streaming || !prose) return;
+    const start = text.startsWith(previous) ? previous.length : text.length;
+    previous = text;
+    if (start === text.length || document.documentElement.dataset.motion === "reduced") return;
+    // Animate only the newly rendered suffix; do not mutate Solid's text nodes.
+    const tail = prose.lastElementChild;
+    if (!tail || tail.querySelector("pre, .katex, svg, iframe") || !tail.animate) return;
+    const walker = document.createTreeWalker(tail, NodeFilter.SHOW_TEXT);
+    let node: Node | null = walker.lastChild();
+    while (node && node.lastChild) node = node.lastChild;
+    if (!(node instanceof Text) || !node.length) return;
+    const range = document.createRange();
+    range.setStart(node, Math.max(0, node.length - (text.length - start)));
+    range.setEnd(node, node.length);
+    const rect = range.getClientRects()[0];
+    if (!rect) return;
+    const box = tail.getBoundingClientRect();
+    const y = Math.max(0, rect.top - box.top);
+    const x = Math.max(0, rect.left - box.left);
+    const mask = `linear-gradient(#000 0 0) top / 100% ${y}px no-repeat, linear-gradient(#000 0 0) 0 ${y}px / ${x}px ${rect.height}px no-repeat, linear-gradient(rgba(0,0,0,var(--reveal)) 0 0)`;
+    tail.animate(
+      [
+        { mask, "--reveal": "0.35" },
+        { mask, "--reveal": "1" },
+      ],
+      { duration: 170, easing: "ease-out" },
+    );
+  });
   return (
-    <div class="prose">
+    <div ref={prose} class="prose">
       <BlockList
         stateKey={key}
         blocks={blocks()}

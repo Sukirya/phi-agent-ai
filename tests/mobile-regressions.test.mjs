@@ -157,3 +157,10 @@ test("code and gallery touches stay owned at both scroll boundaries", () => {
   assert.equal(ownsHorizontalGesture(root.querySelector("p"), root), false);
   window.happyDOM.abort();
 });
+
+test("reports and tool attachments never become user bubbles", () => {
+  const report = {...message("report", "t"), kind: "report", agentId: "child"};
+  const upload = {...message("upload", "t", [{type: "image", asset_id: "a"}]), kind: "tool"};
+  const rows = createTranscriptProjection().rows(detail([report, upload], []), options);
+  assert.deepEqual(rows.map(r => r.kind), ["text", "image"]);
+});

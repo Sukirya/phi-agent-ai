@@ -1,5 +1,5 @@
 import { IconButton, createOverlay } from "@rya-ui/solid";
-import { For, Show, createEffect, createSignal } from "solid-js";
+import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { env } from "../../app/env";
 import { prefs } from "../../app/prefs";
 import {
@@ -38,6 +38,16 @@ export function Composer() {
   });
   const [attachmentsOpen, setAttachmentsOpen] = createSignal(false);
 
+  let wrap!: HTMLDivElement;
+  createEffect(() => {
+    if (!attachmentsOpen()) return;
+    const outside = (event: Event) => {
+      if (!event.composedPath().includes(wrap)) setAttachmentsOpen(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    onCleanup(() => document.removeEventListener("pointerdown", outside, true));
+  });
+
   const receiveFiles = (event: Event & { currentTarget: HTMLInputElement }) => {
     const files = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = "";
@@ -75,7 +85,7 @@ export function Composer() {
   }
 
   return (
-    <div class="composer-wrap">
+    <div ref={wrap} class="composer-wrap">
       <div class="composer">
         <For each={chat.attachments().filter((asset) => !asset.mime.startsWith("image/"))}>
           {(asset) => (

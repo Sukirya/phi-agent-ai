@@ -315,6 +315,8 @@ const messages: MessageView[] = [
 ];
 
 const run: RunView = {
+  liveText: "",
+  liveSequence: 0,
   id: "run-1",
   turnId: "t1",
   state: "Succeeded",

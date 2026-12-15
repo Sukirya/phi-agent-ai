@@ -197,6 +197,9 @@ export function createTranscriptProjection() {
 
       const toolUseIds = new Set<string>();
       const toolResultIds = new Set<string>();
+      const activeTurn = detail.session.runs?.find(
+        (r) => isRunActive(r) && (!r.threadId || r.threadId === "main"),
+      )?.turnId;
       for (const message of messages) {
         for (const block of message.blocks) {
           if (block.type === "tool_use") toolUseIds.add(block.id);
@@ -207,7 +210,15 @@ export function createTranscriptProjection() {
       // already shows the live mark, so a separate waiting row would duplicate.
       let runningTool = false;
       for (const id of toolUseIds) {
-        if (!toolResultIds.has(id)) {
+        if (
+          !toolResultIds.has(id) &&
+          (!activeTurn ||
+            messages.some(
+              (m) =>
+                m.turnId === activeTurn &&
+                m.blocks.some((b) => b.type === "tool_use" && b.id === id),
+            ))
+        ) {
           runningTool = true;
           break;
         }
@@ -243,7 +254,14 @@ export function createTranscriptProjection() {
             : 0;
         if (Number.isFinite(messageTs)) previousTs = messageTs;
 
-        if (message.role === "user") {
+        if (
+          message.role === "user" &&
+          !message.agentId &&
+          !message.toAgentId &&
+          (!message.threadId || message.threadId === "main") &&
+          (!message.kind || message.kind === "user") &&
+          !message.blocks.some((block) => block.type === "tool_result")
+        ) {
           if (
             userText(message) ||
             message.blocks.some((block) => block.type === "image" || block.type === "media")
@@ -328,7 +346,13 @@ export function createTranscriptProjection() {
 
       // Waiting for the model: the run is live, no text is streaming, no tool
       // is executing and no approval is blocking it.
-      if (options.runActive && !options.streamVisible && !runningTool && liveApprovals.size === 0)
+      if (
+        options.runActive &&
+        !options.streamVisible &&
+        !runningTool &&
+        !notices.some(isRunActive) &&
+        liveApprovals.size === 0
+      )
         compressed.push(PENDING_ROW);
 
       return compressed;

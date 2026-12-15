@@ -1,4 +1,4 @@
-@property --stream-pulse {
+@property --reveal {
   syntax: "<number>";
   inherits: true;
   initial-value: 1;
@@ -921,33 +921,6 @@
     animation: msg-in var(--dur-enter) var(--ease-out) both;
   }
 
-  .row-streaming:not([data-ended]) {
-    animation:
-      msg-in var(--dur-enter) var(--ease-out) both,
-      stream-pulse 2.4s ease-in-out infinite;
-  }
-  .row-streaming:not([data-ended]) .prose > .stream-block:last-child {
-    opacity: var(--stream-pulse);
-  }
-  @keyframes stream-pulse {
-    0%,
-    100% {
-      --stream-pulse: 0.75;
-    }
-    50% {
-      --stream-pulse: 1;
-    }
-  }
-
-  .stream-block[data-settled] {
-    animation: stream-settle 260ms var(--ease-out) both;
-  }
-  @keyframes stream-settle {
-    from {
-      opacity: 0.45;
-    }
-  }
-
   .ripple-dots {
     display: inline-flex;
     align-items: center;
@@ -997,6 +970,7 @@
   }
 
   .row-pending {
+    gap: 8px;
     display: flex;
     align-items: center;
     min-height: 24px;

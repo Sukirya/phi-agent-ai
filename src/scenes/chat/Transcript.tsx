@@ -13,11 +13,7 @@ import { nav } from "../../app/nav";
 import { type ToolResultInfo } from "../../components/artifact";
 import { ArtifactCard } from "../../components/ArtifactCard";
 import { IconArrowDown, IconChevronRight } from "../../components/Icons";
-import {
-  createCoalesced,
-  createInlineUiSplitter,
-  type InlineUiSegment,
-} from "../../components/inlineUi";
+import { createInlineUiSplitter, type InlineUiSegment } from "../../components/inlineUi";
 import { CopyButton, Markdown } from "../../components/Markdown";
 import { GeneratedImages } from "../../components/GeneratedImages";
 import { MessageImage } from "../../components/MessageImage";
@@ -179,9 +175,9 @@ export function Transcript(props: TranscriptProps) {
   const [scrollerEl, setScrollerEl] = createSignal<HTMLDivElement>();
   const [awayFromBottom, setAwayFromBottom] = createSignal(false);
 
-  const coalescedText = createCoalesced(() => chat.streamText(), 64);
+  const liveText = chat.streamText;
   const splitter = createInlineUiSplitter();
-  const streamSegments = createMemo(() => splitter.update(coalescedText()));
+  const streamSegments = createMemo(() => splitter.update(liveText()));
 
   const run = () => chat.currentRun();
   const runActive = () => isRunActive(run());
@@ -240,7 +236,7 @@ export function Transcript(props: TranscriptProps) {
     setApprovalNotice(count > 0 ? t("chat.approvalsAnnounce", { count }) : "");
   });
 
-  const revision = () => `${coalescedText().length}:${chat.streamEnded() ? 1 : 0}`;
+  const revision = () => `${liveText().length}:${chat.streamEnded() ? 1 : 0}`;
   const openArtifactPath = () => {
     const top = nav.top();
     return top?.kind === "artifact" ? top.artifact.path : null;
@@ -257,7 +253,7 @@ export function Transcript(props: TranscriptProps) {
               </div>
             </Show>
             <For each={row.message.blocks.filter((block) => block.type === "media")}>
-              {(block) => <div class="user-bubble">{block.name}</div>}
+              {(block) => <div class="composer-file">{block.name}</div>}
             </For>
             <Show when={row.message.blocks.some((block) => block.type === "image")}>
               <div class="user-image-strip" aria-label={t("composer.attachedImages")}>
@@ -338,7 +334,9 @@ export function Transcript(props: TranscriptProps) {
         return (
           <div class="row-pending" role="status">
             <RippleDots />
-            <span class="sr-only">{t("chat.waiting")}</span>
+            <span class="activity-title" data-shimmer="">
+              {t("activity.thinking")}
+            </span>
           </div>
         );
       case "stream":

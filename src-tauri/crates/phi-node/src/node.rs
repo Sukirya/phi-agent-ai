@@ -290,7 +290,7 @@ pub fn compose(config: NodeConfig) -> Result<Arc<Node>, String> {
         bus.subscribe(sink);
     }
 
-    let streams = Arc::new(StreamHub::new(config.stream_sink));
+    let streams = Arc::new(StreamHub::new(config.stream_sink).with_projection(session.clone()));
     let sandbox = Arc::new(FsSandboxPlugin);
     let model_gateway = Arc::new(ModelGateway::new(providers.clone(), streams));
     let policy = Arc::new(DefaultPolicyPlugin::new(sandbox.clone()));

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, type Accessor } from "solid-js";
 import { onModelStream, onPhiEvent } from "../../bridge";
 import type { Run } from "../../types";
 import type { PendingCall } from "./sessionStream";
@@ -17,15 +17,29 @@ export type PhiStreamOptions = {
   refresh: (includeSession: boolean) => Promise<void>;
   notifyError: (error: unknown) => void;
 
+  onTerminal?: (sessionId: string, runId: string) => void;
   onRunSucceeded?: (sessionId: string) => void;
 };
 
 export function usePhiStream(options: PhiStreamOptions) {
   const [pendingCalls, setPendingCalls] = createSignal<PendingCall[]>([]);
-  const streamText = () =>
-    pendingCalls()
+  // Each snapshot owns its prefix. Only apply the contiguous, newer suffix
+  // for that same call; never guess identity from the text of a response.
+  const [suffix, setSuffix] = createSignal<{ call: string; sequence: number; text: string } | null>(
+    null,
+  );
+  const streamText = createMemo(() => {
+    const run = options.currentRun();
+    if (run?.liveSequence !== undefined) {
+      const delta = suffix();
+      return delta && run.liveCall === delta.call && delta.sequence > run.liveSequence
+        ? delta.text
+        : run.liveText;
+    }
+    return pendingCalls()
       .map((call) => call.text)
       .join("\n\n");
+  });
   const [streamRunId, setStreamRunId] = createSignal<string | null>(null);
   const [streamEnded, setStreamEnded] = createSignal(false);
   let refreshTimer: number | undefined;
@@ -62,6 +76,7 @@ export function usePhiStream(options: PhiStreamOptions) {
   }
 
   function resetStream() {
+    setSuffix(null);
     setPendingCalls([]);
     setStreamRunId(null);
     setStreamEnded(false);
@@ -110,6 +125,9 @@ export function usePhiStream(options: PhiStreamOptions) {
           ),
         );
       }
+      if (type && TERMINAL_EVENTS.has(type) && payload?.sessionId && payload.runId) {
+        options.onTerminal?.(payload.sessionId, payload.runId);
+      }
       if (type === "RunSucceeded" && payload?.sessionId) {
         options.onRunSucceeded?.(payload.sessionId);
       }
@@ -121,7 +139,15 @@ export function usePhiStream(options: PhiStreamOptions) {
       ) {
         setStreamEnded(true);
       }
-      if (type !== "ModelCallStarted" && type !== "ModelCallReturned") scheduleRefresh(here);
+      if (
+        here &&
+        (type === "ModelCallIssued" ||
+          type === "ModelCallFailed" ||
+          type === "MessageAppended" ||
+          (type && TERMINAL_EVENTS.has(type)))
+      ) {
+        void options.refresh(true).catch(options.notifyError);
+      } else if (type !== "ModelCallStarted" && type !== "ModelCallReturned") scheduleRefresh(here);
     })
       .then((fn) => {
         if (active) unlistenEvent = fn;
@@ -136,7 +162,29 @@ export function usePhiStream(options: PhiStreamOptions) {
       if (payload.kind === "text") {
         const text = payload.text ?? "";
         if (!text) return;
-        const runId = streamRunId() ?? options.currentRun()?.id;
+        const run = options.currentRun();
+        if (payload.sequence) {
+          if (!run || run.id !== payload.runId || run.liveCall !== payload.callId) {
+            // A delta may race session selection or the call-issued snapshot.
+            if (!run || run.id === payload.runId) scheduleRefresh();
+            return;
+          }
+          const prev = suffix();
+          const newer = prev?.call === run.liveCall && prev.sequence > run.liveSequence;
+          const last = newer ? prev.sequence : run.liveSequence;
+          if (payload.sequence <= last) return;
+          if (payload.sequence !== last + 1) {
+            scheduleRefresh();
+            return;
+          }
+          setSuffix({
+            call: payload.callId,
+            sequence: payload.sequence,
+            text: (newer ? prev.text : run.liveText) + text,
+          });
+          return;
+        }
+        const runId = streamRunId() ?? run?.id;
         if (payload.runId !== runId) return;
         setStreamRunId(payload.runId);
         const callId = payload.callId;

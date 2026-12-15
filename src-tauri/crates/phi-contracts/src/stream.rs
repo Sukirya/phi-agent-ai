@@ -25,6 +25,8 @@ pub struct ModelStreamEvent {
     pub call_id: String,
     /// Monotonic index within the response (content block / output index).
     pub index: u32,
+    #[serde(default)]
+    pub sequence: u32,
     pub kind: StreamKind,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub text: String,
@@ -43,14 +45,21 @@ pub trait StreamPort: Send + Sync {
 /// gateway stays non-streaming.
 #[derive(Default)]
 pub struct StreamHub {
+    projection: Option<Arc<dyn StreamPort>>,
     sink: RwLock<Option<Arc<dyn StreamPort>>>,
 }
 
 impl StreamHub {
     pub fn new(sink: Option<Arc<dyn StreamPort>>) -> Self {
         Self {
+            projection: None,
             sink: RwLock::new(sink),
         }
+    }
+
+    pub fn with_projection(mut self, projection: Arc<dyn StreamPort>) -> Self {
+        self.projection = Some(projection);
+        self
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -60,6 +69,9 @@ impl StreamHub {
     pub fn publish(&self, event: &ModelStreamEvent) {
         let sink = self.sink.read().unwrap().clone();
         if let Some(sink) = sink {
+            if let Some(projection) = &self.projection {
+                projection.on_model_event(event);
+            }
             sink.on_model_event(event);
         }
     }

@@ -143,6 +143,7 @@ impl ModelGateway {
         // Visible text already sent to the shell. If the stream fails, the
         // caller keeps this instead of losing the model's partial answer.
         let mut emitted_text = String::new();
+        let mut sequence = 0;
 
         loop {
             let chunk = tokio::select! {
@@ -168,12 +169,13 @@ impl ModelGateway {
                     .map_err(|error| error.with_partial_text(partial_text(&emitted_text)))?;
                 for delta in deltas {
                     if let StreamDelta::Text { text, .. } = &delta {
+                        sequence += 1;
                         emitted_text.push_str(text);
                     }
                     if matches!(&delta, StreamDelta::Done) {
                         done_emitted = true;
                     }
-                    self.publish_delta(req, delta);
+                    self.publish_delta(req, sequence, delta);
                 }
             }
         }
@@ -186,12 +188,13 @@ impl ModelGateway {
                 .map_err(|error| error.with_partial_text(partial_text(&emitted_text)))?;
             for delta in deltas {
                 if let StreamDelta::Text { text, .. } = &delta {
+                    sequence += 1;
                     emitted_text.push_str(text);
                 }
                 if matches!(&delta, StreamDelta::Done) {
                     done_emitted = true;
                 }
-                self.publish_delta(req, delta);
+                self.publish_delta(req, sequence, delta);
             }
         }
 
@@ -206,7 +209,7 @@ impl ModelGateway {
             .with_partial_text(partial_text(&emitted_text)));
         }
         if !done_emitted {
-            self.publish_delta(req, StreamDelta::Done);
+            self.publish_delta(req, sequence, StreamDelta::Done);
         }
         Ok(self.finish_response(req, parsed))
     }
@@ -253,12 +256,13 @@ impl ModelGateway {
         }
     }
 
-    fn publish_delta(&self, req: &ModelRequest, delta: StreamDelta) {
+    fn publish_delta(&self, req: &ModelRequest, sequence: u32, delta: StreamDelta) {
         if !self.streams.is_enabled() {
             return;
         }
         let event = match delta {
             StreamDelta::Text { index, text } => ModelStreamEvent {
+                sequence,
                 run_id: req.run_id.clone(),
                 call_id: req.call_id.clone(),
                 index,
@@ -268,6 +272,7 @@ impl ModelGateway {
                 tool_name: None,
             },
             StreamDelta::ToolStart { index, id, name } => ModelStreamEvent {
+                sequence,
                 run_id: req.run_id.clone(),
                 call_id: req.call_id.clone(),
                 index,
@@ -277,6 +282,7 @@ impl ModelGateway {
                 tool_name: Some(name),
             },
             StreamDelta::ToolArgs { index, delta } => ModelStreamEvent {
+                sequence,
                 run_id: req.run_id.clone(),
                 call_id: req.call_id.clone(),
                 index,
@@ -286,6 +292,7 @@ impl ModelGateway {
                 tool_name: None,
             },
             StreamDelta::ToolEnd { index } => ModelStreamEvent {
+                sequence,
                 run_id: req.run_id.clone(),
                 call_id: req.call_id.clone(),
                 index,
@@ -295,6 +302,7 @@ impl ModelGateway {
                 tool_name: None,
             },
             StreamDelta::Done => ModelStreamEvent {
+                sequence,
                 run_id: req.run_id.clone(),
                 call_id: req.call_id.clone(),
                 index: 0,

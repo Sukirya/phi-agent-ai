@@ -88,6 +88,12 @@ pub struct MessageView {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RunView {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live_call: Option<String>,
+    #[serde(default)]
+    pub live_text: String,
+    #[serde(default)]
+    pub live_sequence: u32,
     pub id: String,
     pub turn_id: String,
     pub state: RunState,
