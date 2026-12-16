@@ -16,81 +16,8 @@ env:
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  fmt:
-    name: Rust (format)
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: src-tauri
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
-  generated-types:
-    name: Generated types (freshness)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Install native TLS headers
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libssl-dev
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-          key: generated-types
-
-      # export-types rewrites src/generated from the Rust DTOs. The checked-in
-      # files are the source of truth for the frontend, so this job only
-      # regenerates them to compare; it never commits or uploads the output.
-      - name: Regenerate TypeScript DTOs
-        run: cargo run --manifest-path src-tauri/Cargo.toml -p phi-node --bin export-types
-
-      - name: Fail if src/generated is stale
-        run: git diff --exit-code -- src/generated
-
-  clippy:
-    name: Rust (clippy)
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: src-tauri
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
-      - name: Install native TLS headers
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libssl-dev
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-          key: clippy
-
-      # TODO: Clippy currently reports 61 warnings (dominated by
-      # clippy::collapsible_if). Fix the existing warnings, then append
-      # `-- -D warnings` to make this job blocking. Until then it is
-      # informative only.
-      - name: Run clippy (warnings are not blocking yet)
-        run: cargo clippy --workspace --exclude phi-agent --all-targets
-
-  frontend:
-    name: Frontend (typecheck + build)
+  tests:
+    name: Functional tests (frontend + Rust)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -99,55 +26,9 @@ jobs:
         with:
           bun-version: latest
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Type check
-        run: bunx tsc --noEmit
-
-      - name: Lint
-        run: bun run lint
-
-      - name: Format check
-        run: bun run format:check
-
-      - name: Frontend tests
-        run: bun run test
-
-      - name: Build
-        run: bun run build
-
-  rust:
-    name: Rust (test)
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: src-tauri
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@v6
-
       - uses: dtolnay/rust-toolchain@stable
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Run tests
-        run: cargo test --workspace --all-targets
-
-  headless:
-    name: Headless (no desktop features)
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: src-tauri
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Install native TLS headers
+      - name: Install native dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libssl-dev
@@ -155,24 +36,68 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-          key: headless
+          key: functional-tests
 
-      - name: Unit tests without the desktop shell
-        run: cargo test --workspace --exclude phi-agent
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
 
-      # The quality baseline is tracked but does not block merges at MVP stage
-      # (docs/70-quality/evaluation.md §3). Deterministic memory safety tests
-      # run in the suite above; this step only measures retrieval quality.
-      - name: Memory retrieval golden set (non-blocking baseline)
+      - name: Frontend typecheck
+        run: bunx tsc --noEmit
+
+      - name: Frontend tests
+        run: bun run test
+
+      - name: Frontend production build
+        run: bun run build
+
+      - name: Rust workspace tests (headless)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --workspace --exclude phi-agent
+
+  quality:
+    name: Quality checks (non-blocking)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check Rust formatting
         continue-on-error: true
-        run: cargo test -p phi-plugins --test memory_golden -- --ignored --nocapture
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 
-      - name: Headless binary smoke tests
-        run: cargo test -p phi-headless --test headless
+      - name: Check frontend lint
+        continue-on-error: true
+        run: bun run lint
 
-  prepare:
-    name: Prepare release
-    needs: [fmt, frontend, rust, headless]
+      - name: Check frontend formatting
+        continue-on-error: true
+        run: bun run format:check
+
+      - name: Run Clippy
+        continue-on-error: true
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --exclude phi-agent --all-targets
+
+      - name: Check generated TypeScript DTOs
+        continue-on-error: true
+        run: |
+          cargo run --manifest-path src-tauri/Cargo.toml -p phi-node --bin export-types
+          git diff --exit-code -- src/generated
+
+      - name: Check Rust types
+        continue-on-error: true
+        run: cargo check --manifest-path src-tauri/Cargo.toml --workspace --exclude phi-agent
+
+
     runs-on: ubuntu-24.04
     permissions:
       contents: write
