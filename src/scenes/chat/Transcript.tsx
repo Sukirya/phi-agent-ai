@@ -277,7 +277,7 @@ export function Transcript(props: TranscriptProps) {
         return <GeneratedImages result={toolResults().get(row.toolUseId)} running={runActive()} />;
       case "image":
         return (
-          <div class="row-user" data-fresh={firstRender(row) || undefined}>
+          <div class="row-assistant">
             <MessageImage assetId={row.assetId} alt={t("image.attached")} variant="inline" />
           </div>
         );

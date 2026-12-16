@@ -1,5 +1,5 @@
 import { IconButton, createOverlay } from "@rya-ui/solid";
-import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
+import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { env } from "../../app/env";
 import { prefs } from "../../app/prefs";
 import {
@@ -39,10 +39,11 @@ export function Composer() {
   const [attachmentsOpen, setAttachmentsOpen] = createSignal(false);
 
   let wrap!: HTMLDivElement;
-  createEffect(() => {
-    if (!attachmentsOpen()) return;
-    const outside = (event: Event) => {
-      if (!event.composedPath().includes(wrap)) setAttachmentsOpen(false);
+  onMount(() => {
+    const outside = (event: PointerEvent) => {
+      if (!event.isPrimary || event.button !== 0 || event.composedPath().includes(wrap)) return;
+      if (document.activeElement === textarea) textarea.blur();
+      setAttachmentsOpen(false);
     };
     document.addEventListener("pointerdown", outside, true);
     onCleanup(() => document.removeEventListener("pointerdown", outside, true));

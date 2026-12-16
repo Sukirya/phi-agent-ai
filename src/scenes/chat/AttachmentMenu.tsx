@@ -56,7 +56,13 @@ export function AttachmentMenu(props: {
     on(
       () => props.open,
       (open) => {
-        if (open && gallerySupported()) void loadPhotos();
+        if (!gallerySupported()) return;
+        if (open) void loadPhotos();
+        else {
+          galleryRequest++;
+          setPhotosLoading(false);
+          setPhotos([]);
+        }
       },
     ),
   );
