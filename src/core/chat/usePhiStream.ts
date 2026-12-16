@@ -139,15 +139,8 @@ export function usePhiStream(options: PhiStreamOptions) {
       ) {
         setStreamEnded(true);
       }
-      if (
-        here &&
-        (type === "ModelCallIssued" ||
-          type === "ModelCallFailed" ||
-          type === "MessageAppended" ||
-          (type && TERMINAL_EVENTS.has(type)))
-      ) {
-        void options.refresh(true).catch(options.notifyError);
-      } else if (type !== "ModelCallStarted" && type !== "ModelCallReturned") scheduleRefresh(here);
+      // Coalesce adjacent call, message and terminal events into one snapshot.
+      if (type !== "ModelCallStarted" && type !== "ModelCallReturned") scheduleRefresh(here);
     })
       .then((fn) => {
         if (active) unlistenEvent = fn;
