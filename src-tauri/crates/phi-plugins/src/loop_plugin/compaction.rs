@@ -263,6 +263,17 @@ fn drop_expired_thinking(messages: &mut [ChatMessage], pinned: &HashSet<usize>) 
         if message.role != Role::Assistant || keep.contains(&index) || pinned.contains(&index) {
             continue;
         }
+        let has_tool_use = message
+            .blocks
+            .iter()
+            .any(|block| matches!(block, ContentBlock::ToolUse { .. }));
+        if has_tool_use {
+            // Tool-use blocks stay in the compacted request, so keep their
+            // signed thinking blocks too: Anthropic interleaved thinking and
+            // Gemini-backed Anthropic proxies require signatures on earlier
+            // tool calls.
+            continue;
+        }
         let has_plain = message.blocks.iter().any(|block| {
             !matches!(
                 block,
@@ -289,7 +300,10 @@ fn collect_calls(messages: &[ChatMessage]) -> HashMap<String, CallMeta> {
     let mut calls: HashMap<String, CallMeta> = HashMap::new();
     for message in messages {
         for block in &message.blocks {
-            if let ContentBlock::ToolUse { id, name, input, .. } = block {
+            if let ContentBlock::ToolUse {
+                id, name, input, ..
+            } = block
+            {
                 calls.insert(
                     id.clone(),
                     CallMeta {
@@ -671,7 +685,10 @@ mod tests {
             call("old_call", "Read", json!({ "path": "src/lib.rs" })),
         ]));
         messages.push(user(vec![result_block("old_call", "file body", false)]));
-        messages.push(assistant(vec![ContentBlock::text("I will run the test.")]));
+        messages.push(assistant(vec![
+            thinking.clone(),
+            ContentBlock::text("I will run the test."),
+        ]));
         messages.push(assistant(vec![call(
             "new_call",
             "Bash",
@@ -698,11 +715,17 @@ mod tests {
         );
         assert!(compacted.resume.contains("Bash"));
         assert!(compacted.resume.contains("Forget:"));
-        assert!(!compacted.messages.iter().any(|message| {
-            message
+        // The tool-calling assistant turn keeps its signed thinking block so
+        // its tool_use retains its thought signature.
+        assert!(compacted.messages[1].blocks.iter().any(
+            |block| matches!(block, ContentBlock::Thinking { signature, .. } if signature == "sig")
+        ));
+        // The older text-only assistant turn drops its expired thinking block.
+        assert!(
+            !compacted.messages[3]
                 .blocks
                 .iter()
                 .any(|block| matches!(block, ContentBlock::Thinking { .. }))
-        }));
+        );
     }
 }

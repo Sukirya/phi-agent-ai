@@ -14,19 +14,17 @@ use super::common::{
 };
 
 pub(super) fn build_body(req: &ModelRequest, prepared: &PreparedRequest, stream: bool) -> Value {
-    let last_assistant = req
-        .messages
-        .iter()
-        .rposition(|message| message.role == Role::Assistant);
     let mut body = json!({
         "model": &prepared.model,
         "max_tokens": prepared.max_tokens,
-        "messages": req.messages.iter().enumerate()
-            .map(|(index, message)| {
-                // Only the most recent assistant turn's thinking blocks
-                // are needed for tool-use continuation. Older ones are
-                // dropped so history edits do not invalidate the request.
-                message_to_anthropic(message, Some(index) == last_assistant, &req.images)
+        "messages": req.messages.iter()
+            .map(|message| {
+                // Keep signed thinking blocks on every assistant message:
+                // Anthropic interleaved thinking, prompt caching, and
+                // Gemini-backed Anthropic proxies (which map thinking
+                // signatures to functionCall thought_signature) all require
+                // earlier tool-calling turns to retain their signatures.
+                message_to_anthropic(message, &req.images)
             })
             .collect::<Vec<_>>(),
         "stream": stream,
@@ -59,7 +57,6 @@ pub(super) fn build_body(req: &ModelRequest, prepared: &PreparedRequest, stream:
 
 pub(super) fn message_to_anthropic(
     message: &ChatMessage,
-    keep_thinking: bool,
     images: &HashMap<String, Vec<u8>>,
 ) -> Value {
     let content: Vec<Value> = message
@@ -72,7 +69,7 @@ pub(super) fn message_to_anthropic(
                 signature,
             } => {
                 // An unsigned thinking block cannot be replayed.
-                if keep_thinking && !signature.is_empty() {
+                if !signature.is_empty() {
                     Some(json!({
                         "type": "thinking",
                         "thinking": thinking,
@@ -83,7 +80,7 @@ pub(super) fn message_to_anthropic(
                 }
             }
             ContentBlock::RedactedThinking { data } => {
-                if keep_thinking && !data.is_empty() {
+                if !data.is_empty() {
                     Some(json!({
                         "type": "redacted_thinking",
                         "data": data,
@@ -258,6 +255,7 @@ enum BlockAccum {
         name: String,
         args: String,
         signature: String,
+        initial_input: Option<Value>,
     },
 }
 
@@ -287,14 +285,32 @@ impl StreamDecoder for AnthropicDecoder {
                 let index = value["index"].as_u64().unwrap_or(0) as u32;
                 match value["content_block"]["type"].as_str() {
                     Some("text") => {
-                        self.blocks.insert(index, BlockAccum::Text(String::new()));
+                        let initial = value["content_block"]["text"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_string();
+                        if !initial.is_empty() {
+                            deltas.push(StreamDelta::Text {
+                                index,
+                                text: initial.clone(),
+                            });
+                        }
+                        self.blocks.insert(index, BlockAccum::Text(initial));
                     }
                     Some("thinking") => {
+                        let thinking = value["content_block"]["thinking"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_string();
+                        let signature = value["content_block"]["signature"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_string();
                         self.blocks.insert(
                             index,
                             BlockAccum::Thinking {
-                                thinking: String::new(),
-                                signature: String::new(),
+                                thinking,
+                                signature,
                             },
                         );
                     }
@@ -319,6 +335,10 @@ impl StreamDecoder for AnthropicDecoder {
                             .as_str()
                             .unwrap_or_default()
                             .to_string();
+                        let initial_input = value["content_block"]
+                            .get("input")
+                            .filter(|input| !input.is_null())
+                            .cloned();
                         self.blocks.insert(
                             index,
                             BlockAccum::Tool {
@@ -326,6 +346,7 @@ impl StreamDecoder for AnthropicDecoder {
                                 name: name.clone(),
                                 args: String::new(),
                                 signature,
+                                initial_input,
                             },
                         );
                         deltas.push(StreamDelta::ToolStart { index, id, name });
@@ -365,20 +386,38 @@ impl StreamDecoder for AnthropicDecoder {
                         }
                     }
                     "thinking_delta" => {
-                        if let Some(thinking) = value["delta"]["thinking"].as_str() {
-                            if let Some(BlockAccum::Thinking {
-                                thinking: buffer, ..
-                            }) = self.blocks.get_mut(&index)
-                            {
+                        let entry =
+                            self.blocks
+                                .entry(index)
+                                .or_insert_with(|| BlockAccum::Thinking {
+                                    thinking: String::new(),
+                                    signature: String::new(),
+                                });
+                        if let BlockAccum::Thinking {
+                            thinking: buffer,
+                            signature: sig_buffer,
+                        } = entry
+                        {
+                            if let Some(thinking) = value["delta"]["thinking"].as_str() {
                                 buffer.push_str(thinking);
+                            }
+                            if let Some(signature) = value["delta"]["signature"].as_str() {
+                                sig_buffer.push_str(signature);
                             }
                         }
                     }
                     "signature_delta" => {
                         if let Some(signature) = value["delta"]["signature"].as_str() {
-                            if let Some(BlockAccum::Thinking {
+                            let entry =
+                                self.blocks
+                                    .entry(index)
+                                    .or_insert_with(|| BlockAccum::Thinking {
+                                        thinking: String::new(),
+                                        signature: String::new(),
+                                    });
+                            if let BlockAccum::Thinking {
                                 signature: buffer, ..
-                            }) = self.blocks.get_mut(&index)
+                            } = entry
                             {
                                 buffer.push_str(signature);
                             }
@@ -390,15 +429,29 @@ impl StreamDecoder for AnthropicDecoder {
             "content_block_stop" => {
                 let index = value["index"].as_u64().unwrap_or(0) as u32;
                 // Some Anthropic-compatible gateways attach the complete block
-                // (including a thought signature) on the stop event instead of
-                // the start event; capture it when present.
-                if let Some(BlockAccum::Tool { signature, .. }) = self.blocks.get_mut(&index) {
-                    if signature.is_empty()
-                        && let Some(picked) = value["content_block"]["thought_signature"].as_str()
-                    {
-                        *signature = picked.to_string();
+                // (including a thinking or tool thought signature) on the stop
+                // event instead of the start event; capture it when present.
+                match self.blocks.get_mut(&index) {
+                    Some(BlockAccum::Thinking {
+                        signature: buffer, ..
+                    }) if buffer.is_empty() => {
+                        if let Some(signature) = value
+                            .pointer("/content_block/signature")
+                            .and_then(Value::as_str)
+                        {
+                            buffer.push_str(signature);
+                        }
                     }
-                    deltas.push(StreamDelta::ToolEnd { index });
+                    Some(BlockAccum::Tool { signature, .. }) => {
+                        if signature.is_empty()
+                            && let Some(picked) =
+                                value["content_block"]["thought_signature"].as_str()
+                        {
+                            *signature = picked.to_string();
+                        }
+                        deltas.push(StreamDelta::ToolEnd { index });
+                    }
+                    _ => {}
                 }
             }
             "message_delta" => {
@@ -454,14 +507,30 @@ impl StreamDecoder for AnthropicDecoder {
                     name,
                     args,
                     signature,
+                    initial_input,
                 } => {
-                    let (input, error) = parse_arguments(&Value::String(args.clone()));
+                    let (input, error, raw_arguments) = if args.trim().is_empty() {
+                        match initial_input {
+                            Some(value) => {
+                                let raw = value.as_str().unwrap_or_default().to_string();
+                                let (input, error) = parse_arguments(&value);
+                                (input, error, raw)
+                            }
+                            None => {
+                                let (input, error) = parse_arguments(&Value::String(args.clone()));
+                                (input, error, args)
+                            }
+                        }
+                    } else {
+                        let (input, error) = parse_arguments(&Value::String(args.clone()));
+                        (input, error, args)
+                    };
                     if let Some(error) = error {
                         invalid_tool_calls.push(InvalidToolCall {
                             id: id.clone(),
                             name: name.clone(),
                             block_index: blocks.len(),
-                            raw_arguments: args,
+                            raw_arguments,
                             error,
                         });
                     }

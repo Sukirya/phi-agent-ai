@@ -418,10 +418,120 @@ fn anthropic_thinking_blocks_are_preserved_and_replayed() {
         role: Role::Assistant,
         blocks: response.blocks,
     };
-    let wire = message_to_anthropic(&message, true, &HashMap::new());
+    let wire = message_to_anthropic(&message, &HashMap::new());
     assert_eq!(wire["content"][0]["type"], "thinking");
     assert_eq!(wire["content"][0]["thinking"], "consider the file");
     assert_eq!(wire["content"][0]["signature"], "sig-1");
+}
+
+#[test]
+fn anthropic_request_preserves_thinking_signatures_across_multiple_tool_turns() {
+    let mut req = request();
+    req.messages = vec![
+        ChatMessage::user_text("inspect the repo"),
+        ChatMessage {
+            role: Role::Assistant,
+            blocks: vec![
+                ContentBlock::Thinking {
+                    thinking: "first step".into(),
+                    signature: "sig-1".into(),
+                },
+                ContentBlock::ToolUse {
+                    id: "call_1".into(),
+                    name: "Glob".into(),
+                    input: json!({"path": "."}),
+                    signature: String::new(),
+                },
+            ],
+        },
+        ChatMessage {
+            role: Role::User,
+            blocks: vec![ContentBlock::tool_result("call_1", "a.rs", false)],
+        },
+        ChatMessage {
+            role: Role::Assistant,
+            blocks: vec![
+                ContentBlock::RedactedThinking {
+                    data: "opaque-2".into(),
+                },
+                ContentBlock::ToolUse {
+                    id: "call_2".into(),
+                    name: "Read".into(),
+                    input: json!({"path": "a.rs"}),
+                    signature: String::new(),
+                },
+            ],
+        },
+        ChatMessage {
+            role: Role::User,
+            blocks: vec![ContentBlock::tool_result("call_2", "fn main() {}", false)],
+        },
+    ];
+    let plan = build_http(&profile(Protocol::AnthropicMessages), &req, true).unwrap();
+    let messages = plan.body["messages"].as_array().unwrap();
+    // Both the older assistant turn and the latest assistant turn keep their
+    // signed thinking blocks ahead of their tool_use blocks.
+    assert_eq!(messages[1]["content"][0]["type"], "thinking");
+    assert_eq!(messages[1]["content"][0]["signature"], "sig-1");
+    assert_eq!(messages[1]["content"][1]["type"], "tool_use");
+    assert_eq!(messages[3]["content"][0]["type"], "redacted_thinking");
+    assert_eq!(messages[3]["content"][0]["data"], "opaque-2");
+    assert_eq!(messages[3]["content"][1]["type"], "tool_use");
+}
+
+#[test]
+fn anthropic_sse_preserves_signature_in_block_start_and_inline_tool_input() {
+    let mut decoder = decoder(Protocol::AnthropicMessages);
+    let events = vec![
+        (
+            "content_block_start",
+            json!({
+                "type": "content_block_start",
+                "index": 0,
+                "content_block": {
+                    "type": "thinking",
+                    "thinking": "",
+                    "signature": "sig-start"
+                }
+            }),
+        ),
+        (
+            "content_block_stop",
+            json!({"type": "content_block_stop", "index": 0}),
+        ),
+        (
+            "content_block_start",
+            json!({
+                "type": "content_block_start",
+                "index": 1,
+                "content_block": {
+                    "type": "tool_use",
+                    "id": "call_1",
+                    "name": "Glob",
+                    "input": {"path": "."}
+                }
+            }),
+        ),
+        (
+            "content_block_stop",
+            json!({"type": "content_block_stop", "index": 1}),
+        ),
+        ("message_stop", json!({"type": "message_stop"})),
+    ];
+    for (event, value) in events {
+        decoder.feed(event, &value.to_string()).unwrap();
+    }
+    let response = decoder.finish().unwrap();
+    assert!(matches!(
+        &response.blocks[0],
+        ContentBlock::Thinking { thinking, signature }
+            if thinking.is_empty() && signature == "sig-start"
+    ));
+    assert!(matches!(
+        &response.blocks[1],
+        ContentBlock::ToolUse { id, name, input, .. }
+            if id == "call_1" && name == "Glob" && input["path"] == "."
+    ));
 }
 
 #[test]
@@ -798,6 +908,19 @@ fn sse_errors_retry_unless_the_provider_reports_a_permanent_failure() {
     let error = super::common::response_error(&nested);
     assert!(!error.retryable);
     assert!(error.message.contains("bad key"));
+
+    let upstream_400 = json!({
+        "type": "error",
+        "error": {
+            "type": "upstream_error",
+            "code": 400,
+            "status": "INVALID_ARGUMENT",
+            "message": "Function call is missing a thought_signature"
+        }
+    });
+    let error = super::common::response_error(&upstream_400);
+    assert!(!error.retryable);
+    assert!(error.message.contains("thought_signature"));
 }
 
 #[test]

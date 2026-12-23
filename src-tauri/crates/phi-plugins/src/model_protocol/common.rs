@@ -326,7 +326,13 @@ pub fn response_error(value: &Value) -> ModelError {
         .or_else(|| value.get("error"))
         .unwrap_or(value);
     let code = error.get("code").and_then(Value::as_str).unwrap_or("");
+    let numeric_code = error.get("code").and_then(Value::as_u64);
     let kind = error.get("type").and_then(Value::as_str).unwrap_or("");
+    let status_str = error
+        .get("status")
+        .or_else(|| value.get("status"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
     let permanent = [
         "invalid_api_key",
         "authentication_error",
@@ -337,13 +343,19 @@ pub fn response_error(value: &Value) -> ModelError {
         "context_length_exceeded",
         "insufficient_quota",
         "billing_hard_limit_reached",
+        "INVALID_ARGUMENT",
+        "UNAUTHENTICATED",
+        "PERMISSION_DENIED",
+        "NOT_FOUND",
     ];
     let status = error
         .get("status")
         .or_else(|| value.get("status"))
-        .and_then(Value::as_u64);
+        .and_then(Value::as_u64)
+        .or(numeric_code);
     let retryable = !permanent.contains(&code)
         && !permanent.contains(&kind)
+        && !permanent.contains(&status_str)
         && !matches!(status, Some(400 | 401 | 403 | 404 | 422));
     ModelError::new(
         i18n::t_args(
