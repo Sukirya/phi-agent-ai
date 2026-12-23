@@ -107,7 +107,7 @@ fn messages_to_responses(
                                 text.push_str(piece);
                             }
                         }
-                        ContentBlock::ToolUse { id, name, input } => calls.push(json!({
+                        ContentBlock::ToolUse { id, name, input, .. } => calls.push(json!({
                             "type": "function_call",
                             "call_id": id,
                             "name": name,
@@ -190,7 +190,12 @@ pub(super) fn parse(value: &Value) -> Result<ProtocolResponse, ModelError> {
                             error,
                         });
                     }
-                    blocks.push(ContentBlock::ToolUse { id, name, input });
+                    blocks.push(ContentBlock::ToolUse {
+                        id,
+                        name,
+                        input,
+                        signature: String::new(),
+                    });
                 }
                 _ => {}
             }
@@ -374,6 +379,7 @@ impl StreamDecoder for ResponsesDecoder {
                 id: tool.id,
                 name: tool.name,
                 input,
+                signature: String::new(),
             });
         }
         if blocks.is_empty() {

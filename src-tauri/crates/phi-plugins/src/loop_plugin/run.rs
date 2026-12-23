@@ -606,7 +606,7 @@ pub(super) async fn run_inner(ctx: &RunContext) -> RunOutcome {
             .blocks
             .iter()
             .filter_map(|block| match block {
-                ContentBlock::ToolUse { id, name, input } => {
+                ContentBlock::ToolUse { id, name, input, .. } => {
                     Some((id.clone(), name.clone(), input.clone()))
                 }
                 _ => None,

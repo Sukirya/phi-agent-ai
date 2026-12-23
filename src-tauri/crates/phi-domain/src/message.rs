@@ -30,6 +30,13 @@ pub enum ContentBlock {
         id: String,
         name: String,
         input: Value,
+        /// Opaque reasoning signature some providers (Gemini thought
+        /// signatures via Anthropic-compatible endpoints) attach to a tool
+        /// call. It must be passed back unmodified when replaying history or
+        /// the upstream rejects the request with HTTP 400. Absent for
+        /// providers that do not emit one.
+        #[serde(default)]
+        signature: String,
     },
     ToolResult {
         tool_use_id: String,
@@ -76,7 +83,7 @@ impl ContentBlock {
 
     pub fn as_tool_use(&self) -> Option<(&str, &str, &Value)> {
         match self {
-            ContentBlock::ToolUse { id, name, input } => Some((id, name, input)),
+            ContentBlock::ToolUse { id, name, input, .. } => Some((id, name, input)),
             _ => None,
         }
     }

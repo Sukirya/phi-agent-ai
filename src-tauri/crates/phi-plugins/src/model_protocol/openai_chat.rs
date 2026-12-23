@@ -132,7 +132,7 @@ fn messages_to_chat(messages: &[ChatMessage], images: &HashMap<String, Vec<u8>>)
                                 text.push_str(piece);
                             }
                         }
-                        ContentBlock::ToolUse { id, name, input } => tool_calls.push(json!({
+                        ContentBlock::ToolUse { id, name, input, .. } => tool_calls.push(json!({
                             "id": id,
                             "type": "function",
                             "function": {
@@ -215,7 +215,12 @@ pub(super) fn parse(value: &Value) -> Result<ProtocolResponse, ModelError> {
                     error,
                 });
             }
-            blocks.push(ContentBlock::ToolUse { id, name, input });
+            blocks.push(ContentBlock::ToolUse {
+                id,
+                name,
+                input,
+                signature: String::new(),
+            });
         }
     }
 
@@ -372,6 +377,7 @@ impl StreamDecoder for ChatDecoder {
                 id: tool.id,
                 name: tool.name,
                 input,
+                signature: String::new(),
             });
         }
         if blocks.is_empty() {

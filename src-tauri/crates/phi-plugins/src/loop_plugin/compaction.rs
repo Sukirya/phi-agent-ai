@@ -289,7 +289,7 @@ fn collect_calls(messages: &[ChatMessage]) -> HashMap<String, CallMeta> {
     let mut calls: HashMap<String, CallMeta> = HashMap::new();
     for message in messages {
         for block in &message.blocks {
-            if let ContentBlock::ToolUse { id, name, input } = block {
+            if let ContentBlock::ToolUse { id, name, input, .. } = block {
                 calls.insert(
                     id.clone(),
                     CallMeta {
@@ -544,6 +544,7 @@ mod tests {
             id: id.to_string(),
             name: name.to_string(),
             input,
+            signature: String::new(),
         }
     }
 

@@ -47,6 +47,7 @@ fn request() -> ModelRequest {
                     id: "call_1".into(),
                     name: "Glob".into(),
                     input: json!({"path": "."}),
+                    signature: String::new(),
                 }],
             },
             ChatMessage {

@@ -200,6 +200,7 @@ mod tests {
                 id: "call-1".to_string(),
                 name: "Glob".to_string(),
                 input: json!({}),
+                signature: String::new(),
             }],
         }];
         let trimmed = trim_history(history, 100_000);

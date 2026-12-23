@@ -1413,6 +1413,7 @@ mod tests {
                     id: "call-1".to_string(),
                     name: "Glob".to_string(),
                     input: json!({ "path": "." }),
+                    signature: String::new(),
                 }],
             )
             .unwrap();
@@ -1465,6 +1466,7 @@ mod tests {
                     id: "call-1".to_string(),
                     name: "Glob".to_string(),
                     input: json!({ "path": "." }),
+                    signature: String::new(),
                 }],
             )
             .unwrap();

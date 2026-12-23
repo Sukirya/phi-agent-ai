@@ -103,12 +103,26 @@ pub(super) fn message_to_anthropic(
                     }
                 })
             }),
-            ContentBlock::ToolUse { id, name, input } => Some(json!({
-                "type": "tool_use",
-                "id": id,
-                "name": name,
-                "input": input,
-            })),
+            ContentBlock::ToolUse {
+                id,
+                name,
+                input,
+                signature,
+            } => {
+                let mut call = json!({
+                    "type": "tool_use",
+                    "id": id,
+                    "name": name,
+                    "input": input,
+                });
+                // Gemini thought signatures travel on the tool_use block on
+                // Anthropic-compatible endpoints and must be replayed intact;
+                // omitting them makes the upstream reject the request.
+                if !signature.is_empty() {
+                    call["thought_signature"] = json!(signature);
+                }
+                Some(call)
+            }
             ContentBlock::ToolResult {
                 tool_use_id,
                 content,
@@ -152,6 +166,10 @@ pub(super) fn parse(value: &Value) -> Result<ProtocolResponse, ModelError> {
                 Some("tool_use") => {
                     let id = item["id"].as_str().unwrap_or_default().to_string();
                     let name = item["name"].as_str().unwrap_or_default().to_string();
+                    let signature = item["thought_signature"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string();
                     let (input, error) = parse_arguments(&item["input"]);
                     if let Some(error) = error {
                         invalid_tool_calls.push(InvalidToolCall {
@@ -162,7 +180,12 @@ pub(super) fn parse(value: &Value) -> Result<ProtocolResponse, ModelError> {
                             error,
                         });
                     }
-                    blocks.push(ContentBlock::ToolUse { id, name, input });
+                    blocks.push(ContentBlock::ToolUse {
+                        id,
+                        name,
+                        input,
+                        signature,
+                    });
                 }
                 Some("thinking") => {
                     let thinking = item["thinking"].as_str().unwrap_or_default();
@@ -234,6 +257,7 @@ enum BlockAccum {
         id: String,
         name: String,
         args: String,
+        signature: String,
     },
 }
 
@@ -291,12 +315,17 @@ impl StreamDecoder for AnthropicDecoder {
                             .as_str()
                             .unwrap_or_default()
                             .to_string();
+                        let signature = value["content_block"]["thought_signature"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_string();
                         self.blocks.insert(
                             index,
                             BlockAccum::Tool {
                                 id: id.clone(),
                                 name: name.clone(),
                                 args: String::new(),
+                                signature,
                             },
                         );
                         deltas.push(StreamDelta::ToolStart { index, id, name });
@@ -360,7 +389,15 @@ impl StreamDecoder for AnthropicDecoder {
             }
             "content_block_stop" => {
                 let index = value["index"].as_u64().unwrap_or(0) as u32;
-                if matches!(self.blocks.get(&index), Some(BlockAccum::Tool { .. })) {
+                // Some Anthropic-compatible gateways attach the complete block
+                // (including a thought signature) on the stop event instead of
+                // the start event; capture it when present.
+                if let Some(BlockAccum::Tool { signature, .. }) = self.blocks.get_mut(&index) {
+                    if signature.is_empty()
+                        && let Some(picked) = value["content_block"]["thought_signature"].as_str()
+                    {
+                        *signature = picked.to_string();
+                    }
                     deltas.push(StreamDelta::ToolEnd { index });
                 }
             }
@@ -412,7 +449,12 @@ impl StreamDecoder for AnthropicDecoder {
                         blocks.push(ContentBlock::RedactedThinking { data });
                     }
                 }
-                BlockAccum::Tool { id, name, args } => {
+                BlockAccum::Tool {
+                    id,
+                    name,
+                    args,
+                    signature,
+                } => {
                     let (input, error) = parse_arguments(&Value::String(args.clone()));
                     if let Some(error) = error {
                         invalid_tool_calls.push(InvalidToolCall {
@@ -423,7 +465,12 @@ impl StreamDecoder for AnthropicDecoder {
                             error,
                         });
                     }
-                    blocks.push(ContentBlock::ToolUse { id, name, input });
+                    blocks.push(ContentBlock::ToolUse {
+                        id,
+                        name,
+                        input,
+                        signature,
+                    });
                 }
             }
         }
