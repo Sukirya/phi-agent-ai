@@ -20,7 +20,7 @@ jobs:
     name: Functional tests (frontend + Rust)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-24.04
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -101,7 +101,7 @@ jobs:
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Resolve tag
         id: meta
@@ -137,7 +137,7 @@ jobs:
             args: "--target universal-apple-darwin"
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -193,7 +193,7 @@ jobs:
             \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) \
             -print0 | xargs -0 -r gh release upload "$TAG" --clobber
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: github.ref_type != 'tag'
         with:
           name: phi-agent-desktop-${{ matrix.platform }}
@@ -229,7 +229,7 @@ jobs:
             fi
           done
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Make Gradle wrapper executable
         run: chmod +x src-tauri/gen/android/gradlew
@@ -243,7 +243,7 @@ jobs:
         with:
           bun-version: latest
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -269,7 +269,7 @@ jobs:
           workspaces: src-tauri
           key: android
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -277,7 +277,7 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: src-tauri/android-runtime/.cache
           key: linux-engine-${{ runner.os }}-ndk27-${{ hashFiles('src-tauri/android-runtime/build.py', 'src-tauri/android-runtime/CMakeLists.txt', 'src-tauri/android-runtime/replace.h') }}
@@ -350,7 +350,7 @@ jobs:
           outputs=src-tauri/gen/android/app/build/outputs
           gh release upload "$TAG" --clobber "$outputs"/apk/**/release/*.apk "$outputs"/bundle/universalRelease/*.aab
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: github.ref_type != 'tag'
         with:
           name: phi-agent-android-release
